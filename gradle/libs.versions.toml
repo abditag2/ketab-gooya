@@ -16,6 +16,7 @@ work = "2.11.2"  # 2.12 needs compileSdk 37  # 2.11 needs compileSdk 37
 # OpenCV and ONNX Runtime results step by step.
 onnxruntime = "1.32.0"
 opencv = "5.1.0"
+media3 = "1.11.2"
 junit = "4.13.2"
 orgJson = "20260814"
 androidxTestJunit = "1.3.0"
@@ -32,6 +33,8 @@ androidx-compose-ui-tooling-preview = { module = "androidx.compose.ui:ui-tooling
 androidx-core = { module = "androidx.core:core-ktx", version.ref = "core" }
 androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 androidx-work-runtime = { module = "androidx.work:work-runtime-ktx", version.ref = "work" }
+androidx-media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "media3" }
+androidx-media3-session = { module = "androidx.media3:media3-session", version.ref = "media3" }
 onnxruntime-android = { module = "com.microsoft.onnxruntime:onnxruntime-android", version.ref = "onnxruntime" }
 opencv = { module = "org.opencv:opencv", version.ref = "opencv" }
 junit = { module = "junit:junit", version.ref = "junit" }

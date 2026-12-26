@@ -1,6 +1,9 @@
 package app.ketabgooya
 
 import app.ketabgooya.book.Chapters
+import app.ketabgooya.book.Draft
+import app.ketabgooya.book.FrontMatter
+import app.ketabgooya.book.Margins
 import app.ketabgooya.book.Part
 import app.ketabgooya.book.SpeechText
 import app.ketabgooya.book.TextFiles
@@ -86,5 +89,46 @@ class BookTextTest {
     assertEquals(listOf("اول", "دوم"), TextFiles.epub(f).map { it.text })
     assertFalse(TextFiles.isHeading("فصل بهار آمد."))
     f.delete()
+  }
+
+  @Test fun longChapterIsCutInNumberedPieces() {
+    val long = "متن ".repeat(300)
+    val c = Chapters.of(listOf(Part.Title("فصل اول")) + List(45) { Part.Paragraph(long) } + Part.Title("فصل دوم") + Part.Paragraph(long))
+    assertEquals(listOf("فصل اول (۱)", "فصل اول (۲)", "فصل اول (۳)", "فصل دوم"), c.map { it.title })
+    assertTrue(c.all { it.letters <= Chapters.MAX_CHARS })
+  }
+
+  @Test fun draftGoesOnAfterAStop() {
+    val long = "متن ".repeat(300)
+    val parts = (1..9).flatMap { listOf(Part.Title("فصل $it"), Part.Paragraph(long), Part.Paragraph(long)) }
+    val file = java.io.File.createTempFile("draft", ".json").apply { delete() }
+    for ((page, some) in parts.chunked(2).withIndex()) Draft(file).add(some, page + 1, page == parts.chunked(2).size - 1)  // a new object each time
+    val d = Draft(file)
+    assertEquals(Chapters.of(parts), d.chapters)
+    assertTrue(d.complete)
+    file.delete()
+  }
+
+  @Test fun imprintPagesAreLeftOut() {
+    fun page(vararg t: String) = t.map { Part.Paragraph(it) }
+    val story = page("تاکسی می‌ایستد. راننده با لهجه‌ی هندی‌اش چیزی می‌گوید. متوجه منظورش نمی‌شوم. ".repeat(8))
+    val pages = listOf(
+      page("ناپیدایی", "امین انصاری"), page("چاپ اول: لندن ۱۳۹۵", "شابک: ۵-۳۶"),
+      page("این کتاب توسط نشر نوگام به چاپ رسیده است. ".repeat(15)), page("علی", "رضا", "مریم"), story, story,
+    )
+    assertEquals(4, FrontMatter.end(pages, false))
+    assertEquals(null, FrontMatter.end(pages.take(4), false))  // must read on
+    assertEquals(0, FrontMatter.end(pages.take(4), true))  // a book of such pages only is read whole
+  }
+
+  @Test fun withoutHeadingsTheFirstPartsAreShort() {
+    val c = Chapters.of(List(100) { Part.Paragraph("متن ".repeat(100)) })
+    assertTrue(c[0].letters <= 6000 && c[1].letters in 6001..12_000 && c[2].letters > 12_000)
+  }
+
+  @Test fun misreadHeadersAreStillAlike() {
+    assertTrue(Margins.alike("امینانصاری", "امینانصارى"))
+    assertTrue(!Margins.alike("امینانصاری", "تاکسیمیایستد"))
+    assertTrue(!Margins.alike("بله", "خیر"))
   }
 }

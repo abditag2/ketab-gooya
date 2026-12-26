@@ -1,44 +1,48 @@
 package app.ketabgooya.ui
 
-import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Forward30
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay10
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -46,6 +50,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,26 +60,29 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.core.content.FileProvider
 import app.ketabgooya.Book
 import app.ketabgooya.Library
 import app.ketabgooya.Maker
-import app.ketabgooya.Models
 import app.ketabgooya.Player
 import app.ketabgooya.Stage
-import app.ketabgooya.AudioFile
 import app.ketabgooya.book.SpeechText.persianDigits
-import app.ketabgooya.voice.Voice
 import app.ketabgooya.voice.VoiceId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
+private enum class Sheet { CHAPTERS, SPEED, SLEEP, SAVE, VOICE, RENAME, DELETE }
+
+/** The player of one book. While its first chapter is being made it says so instead. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BookScreen(library: Library, player: Player, id: String, snackbar: SnackbarHostState, onBack: () -> Unit) {
@@ -82,172 +90,228 @@ fun BookScreen(library: Library, player: Player, id: String, snackbar: SnackbarH
   val book = books.find { it.id == id } ?: return
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
-  var deleting by remember { mutableStateOf(false) }
-  var saving by remember { mutableStateOf(false) }
+  var menu by remember { mutableStateOf(false) }
+  var sheet by remember { mutableStateOf<Sheet?>(null) }
+  val close = { sheet = null }
 
   Scaffold(
     topBar = {
       TopAppBar(
-        title = { Text(book.title, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold) },
+        title = {},
         navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") } },
-        actions = { IconButton({ deleting = true }) { Icon(Icons.Outlined.Delete, "حذف کتاب") } },
+        actions = {
+          IconButton({ menu = true }) { Icon(Icons.Default.MoreVert, "گزینه‌ها") }
+          DropdownMenu(menu, { menu = false }) {
+            @Composable fun item(text: String, then: () -> Unit) = DropdownMenuItem({ Text(text) }, { menu = false; then() })
+            if (book.ready.isNotEmpty()) item("ذخیره در گوشی") { sheet = Sheet.SAVE }
+            item("تغییر صدا") { sheet = Sheet.VOICE }
+            item("تغییر نام") { sheet = Sheet.RENAME }
+            if (book.working) item("توقف ساخت") { Maker.stop(context, id) }
+            item("حذف کتاب") { sheet = Sheet.DELETE }
+          }
+        },
       )
     },
-    bottomBar = { if (player.bookId == id) PlayerBar(player, book) },
     snackbarHost = { SnackbarHost(snackbar) },
   ) { padding ->
-    LazyColumn(Modifier.padding(padding), contentPadding = PaddingValues(bottom = 24.dp)) {
-      item {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-          Text(
-            status(book), style = MaterialTheme.typography.bodyLarge,
-            color = if (book.stage == Stage.FAILED) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-          )
-          Spacer(Modifier.height(12.dp))
-          when {
-            book.working -> {
-              LinearProgressIndicator({ progress(book) }, Modifier.fillMaxWidth(), trackColor = MaterialTheme.colorScheme.outlineVariant, drawStopIndicator = {})
-              Spacer(Modifier.height(8.dp))
-              Text("می‌توانید از برنامه بیرون بروید؛ کار ادامه پیدا می‌کند.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-              Spacer(Modifier.height(8.dp))
-              OutlinedButton({ Maker.stop(context, id) }) { Text("توقف") }
-            }
-            book.chapters.none { it.ready } -> {
-              VoicePicker(book, library, player)
-              Spacer(Modifier.height(16.dp))
-              Button({ Maker.start(context, id) }, Modifier.fillMaxWidth()) { Text(if (book.stage == Stage.FAILED) "دوباره امتحان کن" else "ساخت کتاب صوتی") }
-            }
-            else -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-              if (book.stage != Stage.DONE) Button({ Maker.start(context, id) }) { Text("ادامه") }
-              Button({
-                saving = true
-                scope.launch {
-                  val message = runCatching { withContext(Dispatchers.IO) { library.export(book) } }
-                    .fold({ "${persianDigits(it)} فایل در پوشه‌ی Music/کتاب گویا ذخیره شد." }, { "ذخیره نشد. فضای خالی گوشی را بررسی کنید." })
-                  saving = false
-                  snackbar.showSnackbar(message)
-                }
-              }, enabled = !saving) { Text("ذخیره‌ی فایل‌ها") }
-              OutlinedButton({ player.stop(); library.clearAudio(id); library.update(id) { it.copy(stage = Stage.STOPPED) } }) { Text("تغییر صدا") }
-            }
-          }
-          Spacer(Modifier.height(16.dp))
-        }
-      }
-      if (book.chapters.any { it.ready }) {
-        val (chapter, ms) = player.place(id)
-        if (player.bookId != id && ms > 0 && book.chapters.getOrNull(chapter)?.ready == true) item {
-          TextButton({ player.open(id, chapter, ms) }, Modifier.padding(horizontal = 8.dp)) {
-            Text("ادامه از ${book.chapters[chapter].title}، ${clock(ms)}")
-          }
-        }
-      }
-      itemsIndexed(book.chapters) { i, c ->
-        val current = player.bookId == id && player.chapter == i
-        Row(
-          Modifier.fillMaxWidth().clickable(enabled = c.ready) { if (current) player.toggle() else player.open(id, i) }.padding(horizontal = 16.dp, vertical = 12.dp),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Text(persianDigits(i + 1), Modifier.width(32.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-          Column(Modifier.weight(1f)) {
+    BoxWithConstraints(Modifier.padding(padding).fillMaxSize()) {
+      val letters = LocalDensity.current.fontScale.coerceIn(1f, 2f)
+      val cover = (maxHeight - 400.dp * letters).coerceIn(96.dp, 300.dp)  // the cover gives way to the buttons
+      Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 16.dp),
+        Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
+      ) {
+        Cover(book.title, Modifier.height(cover))
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+          Text(book.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+          if (book.ready.isNotEmpty()) {
+            val place = if (player.bookId == id) player.chapter else player.places[id]?.takeIf { !it.finished }?.chapter ?: 0
             Text(
-              c.title, maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = if (current) FontWeight.Bold else FontWeight.Normal,
-              color = if (current) MaterialTheme.colorScheme.primary else if (c.ready) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+              book.chapters.getOrNull(place)?.title.orEmpty(), color = MaterialTheme.colorScheme.onSurfaceVariant,
+              textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            if (c.ready) Text(duration(c.seconds), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-          }
-          if (c.ready) {
-            IconButton({ share(context, library.audio(id, i)) }) { Icon(Icons.Outlined.Share, "فرستادن ${c.title}", tint = MaterialTheme.colorScheme.onSurfaceVariant) }
-            Icon(if (current && player.playing) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = MaterialTheme.colorScheme.primary)
           }
         }
-        HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+        if (book.ready.isEmpty()) Making(book, onStart = { Maker.start(context, id) })
+        else Controls(book, player, onSheet = { sheet = it })
       }
     }
   }
-  if (deleting) AlertDialog(
-    { deleting = false },
-    confirmButton = {
-      TextButton({
-        deleting = false
-        if (player.bookId == id) player.stop()
-        onBack()
-        library.delete(id)
-      }) { Text("حذف", color = MaterialTheme.colorScheme.error) }
-    },
-    dismissButton = { TextButton({ deleting = false }) { Text("نه") } },
-    title = { Text("این کتاب حذف شود؟") },
-    text = { Text("صداهای ساخته‌شده هم پاک می‌شوند. فایل‌هایی که در پوشه‌ی Music ذخیره کرده‌اید می‌مانند.") },
-  )
-}
 
-private fun share(context: android.content.Context, file: File) {
-  val uri = FileProvider.getUriForFile(context, "${context.packageName}.files", file)
-  val send = Intent(Intent.ACTION_SEND).setType("audio/mp4").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-  context.startActivity(Intent.createChooser(send, null))
+  when (sheet) {
+    Sheet.CHAPTERS -> ModalBottomSheet(close) { ChapterList(book, player) { player.open(id, it); close() } }
+    Sheet.SPEED -> ModalBottomSheet(close) {
+      Choices("سرعت خواندن", listOf(0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f), player.speed, { speedName(it) }) { player.changeSpeed(it); close() }
+    }
+    Sheet.SLEEP -> ModalBottomSheet(close) {
+      Choices("تایمر خواب", listOf(0, 15, 30, 60, Player.END_OF_CHAPTER), player.sleep, ::sleepName) { player.sleep(it); close() }
+    }
+    Sheet.SAVE -> ModalBottomSheet(close) {
+      Choices("ذخیره در گوشی", listOf(true, false), null, { if (it) "کل کتاب در یک فایل" else "هر فصل در یک فایل" }) { one ->
+        close()
+        scope.launch {
+          val message = runCatching { withContext(Dispatchers.IO) { library.export(book, one) } }.onFailure { android.util.Log.e("KetabGooya", "save", it) }
+            .fold({ "در پوشه‌ی Music گوشی ذخیره شد." }, { "ذخیره نشد. شاید گوشی جای خالی ندارد." })
+          snackbar.showSnackbar(message)
+        }
+      }
+      if (book.working) Text("هنوز همه‌ی کتاب ساخته نشده؛ فقط فصل‌های آماده ذخیره می‌شوند.", Modifier.padding(24.dp, 0.dp, 24.dp, 24.dp), style = MaterialTheme.typography.bodySmall)
+    }
+    Sheet.VOICE -> ModalBottomSheet(close) {
+      var chosen by remember { mutableStateOf(book.voice) }
+      Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
+        Text("صدای این کتاب", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        VoicePicker(player, chosen) { chosen = it }
+        Text("کتاب از اول با صدای تازه ساخته می‌شود.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(12.dp))
+        Button({ close(); player.forget(id); library.remake(id, chosen); Maker.start(context, id) }, Modifier.fillMaxWidth()) { Text("ساختن با این صدا") }
+      }
+    }
+    Sheet.RENAME -> {
+      var name by remember { mutableStateOf(book.title) }
+      AlertDialog(
+        close, title = { Text("نام کتاب") }, text = { OutlinedTextField(name, { name = it.take(120) }, singleLine = true) },
+        confirmButton = { TextButton({ close(); library.update(id) { it.copy(title = name.trim()) } }, enabled = name.isNotBlank()) { Text("ذخیره") } },
+        dismissButton = { TextButton(close) { Text("نه") } },
+      )
+    }
+    Sheet.DELETE -> AlertDialog(
+      close, title = { Text("این کتاب حذف شود؟") }, text = { Text("صدایی که ساخته شده هم پاک می‌شود.") },
+      confirmButton = { TextButton({ close(); onBack(); player.forget(id); library.delete(id) }) { Text("حذف", color = MaterialTheme.colorScheme.error) } },
+      dismissButton = { TextButton(close) { Text("نه") } },
+    )
+    null -> {}
+  }
 }
-
-private const val SAMPLE = "شبِ سردِ زمستان بود و صدای باد در کوچه‌های باریک می‌پیچید. مادر چراغ را روشن کرد و کنار پنجره نشست."
 
 @Composable
-private fun VoicePicker(book: Book, library: Library, player: Player) {
+private fun Making(book: Book, onStart: () -> Unit) {
+  if (book.working) {
+    Bar(book.progress, MaterialTheme.colorScheme.secondary)
+    Text("فصل اول در حال ساخت است", fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+    Text(
+      "به‌محض این‌که آماده شد می‌توانید گوش کنید. اگر از برنامه بیرون بروید، کار ادامه پیدا می‌کند.",
+      textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+  } else {
+    if (book.stage == Stage.FAILED) Text(book.error, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
+    Button(onStart, contentPadding = PaddingValues(32.dp, 14.dp)) { Text(if (book.stage == Stage.FAILED) "دوباره امتحان کن" else "ساختن کتاب صوتی") }
+  }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun Controls(book: Book, player: Player, onSheet: (Sheet) -> Unit) {
   val context = LocalContext.current
-  val scope = rememberCoroutineScope()
-  var making by remember { mutableStateOf<VoiceId?>(null) }
-  Text("صدا", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-  for (v in VoiceId.entries.filter { Models.has(context, it) }) {
-    Row(
-      Modifier.fillMaxWidth().selectable(book.voice == v, role = Role.RadioButton) { library.update(book.id) { it.copy(voice = v) } }.padding(vertical = 4.dp),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      RadioButton(book.voice == v, null, Modifier.padding(12.dp))
-      Column(Modifier.weight(1f)) {
-        Text(v.title, fontWeight = FontWeight.Medium)
-        Text(v.note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+  val here = player.bookId == book.id
+  val place = player.places[book.id]?.takeIf { !it.finished }
+  val chapter = if (here) player.chapter else place?.chapter ?: 0
+  val length = if (here && player.duration > 0) player.duration else ((book.chapters.getOrNull(chapter)?.seconds ?: 0.0) * 1000).toInt()
+  val at = if (here) player.position else place?.ms ?: 0
+  var dragged by remember { mutableStateOf<Float?>(null) }
+
+  // like the tape it stands for, time runs left to right in every language
+  CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+    Column(Modifier.widthIn(max = 520.dp)) {
+      Slider(
+        dragged ?: at.toFloat(), { dragged = it }, Modifier.semantics { contentDescription = "جای پخش" }, enabled = here, valueRange = 0f..maxOf(1f, length.toFloat()),
+        onValueChangeFinished = { dragged?.let { player.seek(it.toInt()) }; dragged = null },
+        track = { SliderDefaults.Track(it, Modifier.height(6.dp), drawStopIndicator = null, thumbTrackGapSize = 0.dp, colors = colors()) },
+        thumb = { SliderDefaults.Thumb(remember { androidx.compose.foundation.interaction.MutableInteractionSource() }, thumbSize = androidx.compose.ui.unit.DpSize(20.dp, 20.dp), colors = colors()) },
+        colors = colors(),
+      )
+      Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+        val shown = dragged?.toInt() ?: at
+        Text(clock(shown), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(clock(length), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
       }
-      if (making == v) CircularProgressIndicator(Modifier.padding(12.dp).size(24.dp), strokeWidth = 2.dp)
-      else IconButton({
-        making = v
-        scope.launch {
-          val file = File(context.cacheDir, "sample-${v.name}.m4a")
-          runCatching {
-            if (!file.exists()) withContext(Dispatchers.Default) {
-              Models.voice(context, v).use { voice -> AudioFile(file, Voice.SAMPLE_RATE).use { out -> out.write(voice.speak(SAMPLE)); out.finish() } }
-            }
-            player.sample(file)
-          }.onFailure { android.util.Log.e("KetabGooya", "sample", it) }
-          making = null
+      Spacer(Modifier.height(8.dp))
+      Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
+        IconButton({ player.back() }, Modifier.size(64.dp), enabled = here) { Icon(Icons.Default.Replay10, "۱۰ ثانیه عقب", Modifier.size(40.dp)) }
+        val on = here && player.playing
+        FilledIconButton({ player.toggle(book.id) }, Modifier.size(80.dp)) {
+          Icon(if (on) Icons.Default.Pause else Icons.Default.PlayArrow, if (on) "مکث" else "پخش", Modifier.size(44.dp))
         }
-      }, enabled = making == null) { Icon(Icons.Default.PlayArrow, "نمونه‌ی صدای ${v.title}") }
+        IconButton({ player.forward() }, Modifier.size(64.dp), enabled = here) { Icon(Icons.Default.Forward30, "۳۰ ثانیه جلو", Modifier.size(40.dp)) }
+      }
     }
   }
+  Row(Modifier.fillMaxWidth().widthIn(max = 520.dp), Arrangement.spacedBy(8.dp)) {
+    Tile("سرعت", speedName(player.speed), Modifier.weight(1f)) { onSheet(Sheet.SPEED) }
+    Tile("فصل‌ها", persianDigits(book.ready.size), Modifier.weight(1f)) { onSheet(Sheet.CHAPTERS) }
+    Tile("تایمر خواب", sleepName(player.sleep), Modifier.weight(1f)) { onSheet(Sheet.SLEEP) }
+  }
+  when {
+    book.working -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
+      Text(
+        if (here && player.waiting) "فصل بعد تا کمی دیگر آماده می‌شود" else "بقیه‌ی کتاب در حال ساخت است", textAlign = TextAlign.Center,
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+      Spacer(Modifier.height(6.dp))
+      Bar(book.progress, MaterialTheme.colorScheme.secondary)
+    }
+    book.stage != Stage.DONE -> TextButton({ Maker.start(context, book.id) }) { Text("ساختن بقیه‌ی کتاب") }
+  }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun colors() = SliderDefaults.colors(inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant)
+
+@Composable
+private fun Tile(name: String, value: String, modifier: Modifier, onClick: () -> Unit) {
+  Surface(onClick, modifier, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+    Column(Modifier.heightIn(min = 64.dp).padding(4.dp, 10.dp), Arrangement.Center, Alignment.CenterHorizontally) {
+      Text(name, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      Text(value, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+    }
+  }
+}
+
+@Composable
+private fun <T> Choices(title: String, all: List<T>, now: T?, name: (T) -> String, onChoose: (T) -> Unit) {
+  Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+    Text(title, Modifier.padding(24.dp, 0.dp, 24.dp, 8.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+    for (x in all) Row(Modifier.fillMaxWidth().clickable { onChoose(x) }.padding(24.dp, 14.dp), verticalAlignment = Alignment.CenterVertically) {
+      Text(name(x), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = if (x == now) FontWeight.Bold else FontWeight.Normal)
+      if (x == now) Icon(Icons.Default.Check, "انتخاب شده", tint = MaterialTheme.colorScheme.primary)
+    }
+  }
+}
+
+@Composable
+private fun ChapterList(book: Book, player: Player, onOpen: (Int) -> Unit) {
+  val place = player.places[book.id]
+  val here = if (player.bookId == book.id) player.chapter else place?.takeIf { !it.finished }?.chapter ?: -1
+  LazyColumn(Modifier.fillMaxWidth(), rememberLazyListState(maxOf(0, here - 2)), PaddingValues(bottom = 24.dp)) {
+    itemsIndexed(book.chapters) { i, c ->
+      Row(Modifier.fillMaxWidth().clickable(c.ready) { onOpen(i) }.padding(24.dp, 14.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+        if (i < here || place?.finished == true) Icon(Icons.Default.Check, "شنیده شده", Modifier.size(20.dp), quiet)
+        else if (i == here) Icon(Icons.Default.PlayArrow, "این‌جا هستید", Modifier.size(20.dp), MaterialTheme.colorScheme.primary)
+        else Spacer(Modifier.width(20.dp))
+        Text(
+          c.title, Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis, fontWeight = if (i == here) FontWeight.Bold else FontWeight.Normal,
+          color = if (i == here) MaterialTheme.colorScheme.primary else if (c.ready) MaterialTheme.colorScheme.onSurface else quiet,
+        )
+        Text(if (c.ready) duration(c.seconds) else "در حال ساخت", style = MaterialTheme.typography.bodySmall, color = quiet)
+      }
+    }
+    if (book.working) item { Text("فصل‌های بعدی کم‌کم اضافه می‌شوند.", Modifier.padding(24.dp, 12.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+  }
+}
+
+private fun digits(s: String) = s.map { if (it in '0'..'9') '۰' + (it - '0') else if (it == '.') '٫' else it }.joinToString("")
+
+fun speedName(v: Float) = digits(v.toString().removeSuffix(".0")) + " برابر"
+
+private fun sleepName(m: Int) = when (m) {
+  0 -> "خاموش"
+  Player.END_OF_CHAPTER -> "آخر فصل"
+  else -> "${persianDigits(m)} دقیقه"
 }
 
 fun clock(ms: Int): String {
   val s = ms / 1000
-  return "%d:%02d".format(s / 60, s % 60).map { if (it in '0'..'9') '۰' + (it - '0') else it }.joinToString("")
-}
-
-@Composable
-private fun PlayerBar(player: Player, book: Book) {
-  Surface(color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)) {
-    Column(Modifier.navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp)) {
-      Text(book.chapters.getOrNull(player.chapter)?.title.orEmpty(), maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Medium)
-      Slider(player.position.toFloat(), { player.seek(it.toInt()) }, valueRange = 0f..maxOf(1f, player.duration.toFloat()))
-      Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        Text(clock(player.position), style = MaterialTheme.typography.bodySmall)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          IconButton({ player.seek(player.position - 10_000) }) { Icon(Icons.Default.Replay10, "۱۰ ثانیه عقب") }
-          FilledIconButton({ player.toggle() }, Modifier.padding(horizontal = 8.dp).size(52.dp)) {
-            Icon(if (player.playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (player.playing) "مکث" else "پخش")
-          }
-          IconButton({ player.seek(player.position + 30_000) }) { Icon(Icons.Default.Forward30, "۳۰ ثانیه جلو") }
-        }
-        val speeds = listOf(1f, 1.25f, 1.5f, 1.75f, 0.75f)
-        TextButton({ player.changeSpeed(speeds[(speeds.indexOf(player.speed) + 1) % speeds.size]) }) {
-          Text("${player.speed.toString().removeSuffix(".0").map { if (it in '0'..'9') '۰' + (it - '0') else if (it == '.') '٫' else it }.joinToString("")}×")
-        }
-      }
-    }
-  }
+  return digits(if (s >= 3600) "%d:%02d:%02d".format(java.util.Locale.ROOT, s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(java.util.Locale.ROOT, s / 60, s % 60))
 }

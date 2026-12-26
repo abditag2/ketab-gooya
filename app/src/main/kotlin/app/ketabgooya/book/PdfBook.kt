@@ -19,29 +19,49 @@ import java.io.File
  */
 class PdfBook(private val pdf: File, workDir: File) {
   private val job = BookJob(workDir)
-
-  fun pageCount(): Int = open().use { it.pageCount }
+  private var sized = false
 
   private fun open() = PdfRenderer(ParcelFileDescriptor.open(pdf, ParcelFileDescriptor.MODE_READ_ONLY))
 
-  /** Reads the pages not read before; [onPage] gets the number done and may return false to stop. */
-  fun read(models: () -> BookModels, onPage: (Int, Int) -> Boolean): Boolean = open().use { renderer ->
-    job.readPageSizes(pdf)
+  /**
+   * Reads on until [draft] has a new chapter or the book ends. Pages read before are not read again.
+   * [onPage] gets the pages read and the total, and may return false to stop; then this returns false.
+   */
+  fun read(draft: Draft, models: () -> BookModels, onPage: (Int, Int) -> Boolean): Boolean = open().use { renderer ->
+    if (!sized) job.readPageSizes(pdf)
+    sized = true
     val total = renderer.pageCount
-    for (i in 0 until total) {
-      if (!onPage(i, total)) return false
-      if (!job.isDone(i)) job.analyze(models(), renderer, i, pdf.path)
+    val before = draft.chapters.size
+    var end = draft.nextPage
+    while (!draft.complete && draft.chapters.size == before) {
+      val done = end
+      end = minOf(total, maxOf(end + BATCH, FIRST))
+      for (i in done until end) {
+        if (!onPage(i, total)) return false
+        if (!job.isDone(i)) job.analyze(models(), renderer, i, pdf.path)
+      }
+      if (!onPage(end, total)) return false
+      // The rules that find running headers and stamps compare pages with their neighbours, and a paragraph may go on
+      // over the page: so the last pages wait for the next round.
+      val sure = if (end == total) total else end - AHEAD
+      val from = maxOf(0, draft.nextPage - BEHIND)
+      val pages = (from until end).map(job::load)
+      Margins.mark(pages)
+      BookRules.fixBook(pages)
+      val blocks = BookRenderer().render(pages)
+      val parts = (draft.nextPage until sure).map { blocks[it - from].mapNotNull(::part) }
+      val start = if (draft.nextPage > 0) 0 else FrontMatter.end(parts, sure == total) ?: continue
+      draft.add(parts.drop(start).flatten(), sure, end == total)
     }
-    onPage(total, total)
-  }
-
-  fun parts(): List<Part> {
-    val pages = (0 until pageCount()).filter(job::isDone).map(job::load)
-    BookRules.fixBook(pages)
-    return BookRenderer().render(pages).flatten().mapNotNull(::part)
+    return true
   }
 
   companion object {
+    private const val FIRST = 8  // pages before the first decision
+    private const val BATCH = 4
+    private const val AHEAD = 2
+    private const val BEHIND = 30
+
     /** Notes, tables, pictures and code are for the eye: they are not read aloud. */
     fun part(b: Block): Part? = when (b.kind) {
       Block.Kind.HEADING -> Part.Title(b.text)

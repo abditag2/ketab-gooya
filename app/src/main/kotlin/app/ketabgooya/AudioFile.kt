@@ -2,9 +2,11 @@ package app.ketabgooya
 
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
+import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
 import java.io.File
+import java.nio.ByteBuffer
 
 /** Writes speech to an .m4a file (AAC, mono, 64 kbit/s: about 28 MB per hour). */
 class AudioFile(private val file: File, private val sampleRate: Int) : AutoCloseable {
@@ -83,5 +85,46 @@ class AudioFile(private val file: File, private val sampleRate: Int) : AutoClose
     codec.release()
     runCatching { muxer.release() }
     if (!finished) part.delete()
+  }
+
+  companion object {
+    /** Puts files made here one after another, without encoding them again. */
+    fun join(files: List<File>, out: File) {
+      val muxer = MediaMuxer(out.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+      try {
+        val buffer = ByteBuffer.allocate(1 shl 18)
+        val info = MediaCodec.BufferInfo()
+        var track = -1
+        var start = 0L
+        for (f in files) {
+          val x = MediaExtractor()
+          try {
+            x.setDataSource(f.path)
+            x.selectTrack(0)
+            val format = x.getTrackFormat(0)
+            if (track < 0) {
+              track = muxer.addTrack(format)
+              muxer.start()
+            }
+            val frame = 1024L * 1_000_000 / format.getInteger(MediaFormat.KEY_SAMPLE_RATE)  // an AAC frame
+            var last = 0L
+            while (true) {
+              val n = x.readSampleData(buffer, 0)
+              if (n < 0) break
+              last = x.sampleTime
+              info.set(0, n, start + last, MediaCodec.BUFFER_FLAG_KEY_FRAME)
+              muxer.writeSampleData(track, buffer, info)
+              x.advance()
+            }
+            start += last + frame
+          } finally {
+            x.release()
+          }
+        }
+        muxer.stop()
+      } finally {
+        muxer.release()
+      }
+    }
   }
 }

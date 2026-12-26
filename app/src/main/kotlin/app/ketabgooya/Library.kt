@@ -16,11 +16,13 @@ import java.util.UUID
 
 class App : Application() {
   val library by lazy { Library(this) }
+  val player by lazy { Player(this) }
 }
 
 val Context.library get() = (applicationContext as App).library
+val Context.player get() = (applicationContext as App).player
 
-enum class Stage { WAITING, READING, SPEAKING, DONE, STOPPED, FAILED }
+enum class Stage { WAITING, MAKING, DONE, STOPPED, FAILED }
 
 data class AudioChapter(val title: String, val seconds: Double, val ready: Boolean)
 
@@ -30,16 +32,18 @@ data class Book(
   val kind: String,  // pdf, epub or txt
   val voice: VoiceId,
   val stage: Stage = Stage.WAITING,
-  val done: Int = 0,  // pages or chapters, by stage
-  val total: Int = 0,
-  val fraction: Float = 0f,  // of the chapter being spoken
+  val progress: Float = 0f,  // of making the whole book
   val chapters: List<AudioChapter> = emptyList(),
   val error: String = "",
+  val run: Int = 0,  // goes up when making starts anew, so that older work knows it is over; not saved
 ) {
-  val working get() = stage == Stage.WAITING || stage == Stage.READING || stage == Stage.SPEAKING
+  val working get() = stage == Stage.WAITING || stage == Stage.MAKING
+
+  /** The chapters that can be heard: all before the first that is not ready. */
+  val ready get() = chapters.takeWhile { it.ready }
 }
 
-/** The books, each in its own folder: `source.<kind>`, `book.json`, `text/` (pages read from a PDF), `audio/`. */
+/** The books, each in its own folder: `source.<kind>`, `book.json`, `text/` (what was read), `audio/`. */
 class Library(private val context: Context) {
   private val root = File(context.filesDir, "books").apply { mkdirs() }
   private val state = MutableStateFlow(load())
@@ -47,6 +51,11 @@ class Library(private val context: Context) {
 
   private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
   private val fixes = MutableStateFlow(loadFixes())
+
+  /** The voice of new books. */
+  var voice: VoiceId
+    get() = VoiceId.entries.find { it.name == prefs.getString("voice", null) } ?: VoiceId.MANA
+    set(v) = prefs.edit().putString("voice", v.name).apply()
 
   /** Words the reader corrected: as printed to as it should be said. */
   val corrections: StateFlow<Map<String, String>> = fixes
@@ -57,7 +66,7 @@ class Library(private val context: Context) {
   fun audio(id: String, chapter: Int) = File(dir(id), "audio/%03d.m4a".format(chapter + 1))
   fun book(id: String) = state.value.find { it.id == id }
 
-  /** Copies a file into the library. Throws [IllegalArgumentException] with a message for the reader. */
+  /** Copies a file into the library, or finds the book when it is already there. Throws [IllegalArgumentException] with a message for the reader. */
   fun add(uri: Uri): Book {
     val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
       if (c.moveToFirst()) c.getString(0) else null
@@ -67,7 +76,12 @@ class Library(private val context: Context) {
     try {
       requireNotNull(context.contentResolver.openInputStream(uri)) { "فایل باز نشد." }.use { i -> part.outputStream().use { i.copyTo(it) } }
       val kind = kind(part, name)
-      val book = Book(id, name.substringBeforeLast('.').replace('_', ' ').trim().ifEmpty { "کتاب" }.take(120), kind, VoiceId.MANA, Stage.STOPPED)
+      state.value.find { source(it).length() == part.length() && source(it).inputStream().buffered().use { a -> part.inputStream().buffered().use { b -> same(a, b) } } }?.let {
+        dir(id).deleteRecursively()
+        return it
+      }
+      val title = name.substringBeforeLast('.').replace(Regex("[_\\-\\s]+"), " ").trim().ifEmpty { "کتاب" }.take(120)
+      val book = Book(id, title, kind, voice)
       check(part.renameTo(source(book)))
       synchronized(this) {
         save(book)
@@ -77,6 +91,14 @@ class Library(private val context: Context) {
     } catch (e: Throwable) {
       dir(id).deleteRecursively()
       throw e
+    }
+  }
+
+  private fun same(a: java.io.InputStream, b: java.io.InputStream): Boolean {
+    while (true) {
+      val x = a.read()
+      if (x != b.read()) return false
+      if (x < 0) return true
     }
   }
 
@@ -96,7 +118,7 @@ class Library(private val context: Context) {
   fun update(id: String, change: (Book) -> Book): Unit = synchronized(this) {
     val old = book(id) ?: return@synchronized
     val new = change(old)
-    if (new.copy(fraction = 0f) != old.copy(fraction = 0f)) save(new)
+    if (new.copy(progress = 0f) != old.copy(progress = 0f)) save(new)
     state.value = state.value.map { if (it.id == id) new else it }
   }
 
@@ -105,10 +127,10 @@ class Library(private val context: Context) {
     dir(id).deleteRecursively()
   }
 
-  /** Forgets the audio, so the book can be made again with another voice; the read pages stay. */
-  fun clearAudio(id: String) {
+  /** Forgets the audio so that the book is made again; what was read of it stays. */
+  fun remake(id: String, voice: VoiceId) = synchronized(this) {
+    update(id) { it.copy(voice = voice, stage = Stage.WAITING, progress = 0f, chapters = emptyList(), error = "", run = it.run + 1) }
     File(dir(id), "audio").deleteRecursively()
-    update(id) { it.copy(chapters = emptyList()) }
   }
 
   fun correct(word: String, say: String?) {
@@ -121,33 +143,41 @@ class Library(private val context: Context) {
     return o.keys().asSequence().associateWith { o.getString(it) }
   }
 
-  /** Copies the finished chapters to Music/کتاب گویا/<title>, where any player finds them. Returns how many. */
-  fun export(b: Book): Int {
-    val resolver = context.contentResolver
-    val folder = b.title.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), " ").trim().trim('.').ifEmpty { "کتاب" }.take(60)
-    var count = 0
-    b.chapters.forEachIndexed { i, c ->
-      val file = audio(b.id, i)
-      if (!c.ready || !file.exists()) return@forEachIndexed
-      val values = ContentValues().apply {
-        put(MediaStore.Audio.Media.DISPLAY_NAME, "%03d - %s.m4a".format(i + 1, c.title.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), " ").take(50).trim()))
-        put(MediaStore.Audio.Media.MIME_TYPE, "audio/mp4")
-        put(MediaStore.Audio.Media.TITLE, c.title)
-        put(MediaStore.Audio.Media.ALBUM, b.title)
-        put(MediaStore.Audio.Media.RELATIVE_PATH, "Music/کتاب گویا/$folder")
-        put(MediaStore.Audio.Media.IS_PENDING, 1)
-      }
-      val uri = checkNotNull(resolver.insert(MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values)) { "ذخیره نشد." }
+  /** Copies the audio to Music/کتاب گویا, where any player finds it: one file, or one for each chapter. */
+  fun export(b: Book, oneFile: Boolean) {
+    fun clean(t: String) = t.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), " ").trim().trim('.').ifEmpty { "کتاب" }.take(60)
+    val files = b.ready.indices.map { audio(b.id, it) }
+    if (oneFile) {
+      val whole = File(context.cacheDir, "whole.m4a")
       try {
-        checkNotNull(resolver.openOutputStream(uri)).use { out -> file.inputStream().use { it.copyTo(out) } }
-        resolver.update(uri, ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }, null, null)
-        count++
-      } catch (e: Exception) {
-        resolver.delete(uri, null, null)
-        throw e
+        AudioFile.join(files, whole)
+        publish(whole, clean(b.title), b.title, b.title, "Music/کتاب گویا")
+      } finally {
+        whole.delete()
       }
+    } else for ((i, c) in b.ready.withIndex()) {
+      publish(files[i], "%03d - %s".format(java.util.Locale.ROOT, i + 1, clean(c.title)), c.title, b.title, "Music/کتاب گویا/${clean(b.title)}")
     }
-    return count
+  }
+
+  private fun publish(file: File, name: String, title: String, album: String, folder: String) {
+    val resolver = context.contentResolver
+    val values = ContentValues().apply {
+      put(MediaStore.Audio.Media.DISPLAY_NAME, "$name.m4a")
+      put(MediaStore.Audio.Media.MIME_TYPE, "audio/mp4")
+      put(MediaStore.Audio.Media.TITLE, title)
+      put(MediaStore.Audio.Media.ALBUM, album)
+      put(MediaStore.Audio.Media.RELATIVE_PATH, folder)
+      put(MediaStore.Audio.Media.IS_PENDING, 1)
+    }
+    val uri = checkNotNull(resolver.insert(MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values)) { "not saved" }
+    try {
+      checkNotNull(resolver.openOutputStream(uri)).use { out -> file.inputStream().use { it.copyTo(out) } }
+      resolver.update(uri, ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }, null, null)
+    } catch (e: Exception) {
+      resolver.delete(uri, null, null)
+      throw e
+    }
   }
 
   private fun save(b: Book) {
@@ -155,7 +185,7 @@ class Library(private val context: Context) {
     val tmp = File(file.path + ".part")
     tmp.writeText(JSONObject().apply {
       put("title", b.title); put("kind", b.kind); put("voice", b.voice.name); put("stage", b.stage.name)
-      put("done", b.done); put("total", b.total); put("error", b.error)
+      put("progress", b.progress.toDouble()); put("error", b.error)
       put("chapters", JSONArray(b.chapters.map { JSONObject().put("title", it.title).put("seconds", it.seconds).put("ready", it.ready) }))
     }.toString())
     tmp.renameTo(file)
@@ -169,7 +199,7 @@ class Library(private val context: Context) {
         val c = o.getJSONArray("chapters")
         Book(
           file.parentFile!!.name, o.getString("title"), o.getString("kind"), VoiceId.valueOf(o.getString("voice")),
-          Stage.valueOf(o.getString("stage")), o.getInt("done"), o.getInt("total"), 0f,
+          Stage.entries.find { it.name == o.getString("stage") } ?: Stage.STOPPED, o.optDouble("progress", 0.0).toFloat(),
           List(c.length()) { c.getJSONObject(it).run { AudioChapter(getString("title"), getDouble("seconds"), getBoolean("ready")) } },
           o.optString("error"),
         )

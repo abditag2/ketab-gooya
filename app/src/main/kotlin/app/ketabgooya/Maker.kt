@@ -15,7 +15,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import app.ketabgooya.book.Chapter
-import app.ketabgooya.book.Chapters
+import app.ketabgooya.book.Draft
 import app.ketabgooya.book.PdfBook
 import app.ketabgooya.book.SpeechText
 import app.ketabgooya.book.TextFiles
@@ -25,8 +25,10 @@ import app.ketabgooya.voice.VoiceId
 import io.github.saeidh.ketab.core.book.BookModels
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.io.File
+import kotlin.math.exp
 
 /** The bundled models as files, which is how ONNX Runtime loads them without filling the Java heap. */
 object Models {
@@ -58,7 +60,7 @@ object Models {
 class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
   private val library = context.library
 
-  override suspend fun getForegroundInfo() = foreground("در حال آماده‌سازی", 0, 0)
+  override suspend fun getForegroundInfo() = foreground("کتاب گویا", 0f)
 
   override suspend fun doWork(): Result = withContext(Dispatchers.Default) {
     while (true) {
@@ -69,7 +71,7 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
         throw e  // stopped by the system: WorkManager starts it again and it goes on from there
       } catch (e: Throwable) {
         Log.e("KetabGooya", "could not make ${book.id}", e)
-        library.update(book.id) { it.copy(stage = Stage.FAILED, error = message(e)) }
+        library.update(book.id) { if (it.run == book.run) it.copy(stage = Stage.FAILED, error = message(e)) else it }
       }
     }
     Result.success()
@@ -83,88 +85,119 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
     else -> "این کتاب تبدیل نشد."
   }
 
-  private fun running(id: String) = !isStopped && library.book(id)?.working == true
+  private fun running(b: Book) = !isStopped && library.book(b.id).let { it != null && it.working && it.run == b.run }
 
+  /** Changes the book unless it was stopped, deleted or started anew meanwhile. */
+  private fun update(b: Book, change: (Book) -> Book) = library.update(b.id) { if (it.working && it.run == b.run) change(it) else it }
+
+  /** Reads until a chapter is complete, says it, and reads on: the first chapter is there long before the last page. */
   private suspend fun make(book: Book) {
-    val id = book.id
-    val chapters = read(book) ?: return checkStopped()
-    check(chapters.isNotEmpty()) { "در این کتاب متنی پیدا نشد." }
-    library.update(id) { b ->
-      if (!b.working) return@update b
-      val same = b.chapters.map { it.title } == chapters.map { it.title }
-      b.copy(stage = Stage.SPEAKING, total = chapters.size, chapters = if (same) b.chapters else chapters.map { AudioChapter(it.title, 0.0, false) })
-    }
-    Models.voice(applicationContext, book.voice).use { voice ->
-      for ((i, chapter) in chapters.withIndex()) {
-        if (library.book(id)?.chapters?.get(i)?.ready == true && library.audio(id, i).exists()) continue
-        show("${book.title}: فصل ${SpeechText.persianDigits(i + 1)} از ${SpeechText.persianDigits(chapters.size)}", i, chapters.size)
-        library.update(id) { it.copy(done = i, fraction = 0f) }
-        val seconds = speak(id, i, chapter, voice) ?: return checkStopped()
-        library.update(id) { b -> b.copy(done = i + 1, chapters = b.chapters.mapIndexed { k, c -> if (k == i) c.copy(seconds = seconds, ready = true) else c }) }
+    update(book) { it.copy(stage = Stage.MAKING) }
+    val source = library.source(book)
+    val draft = Draft(File(library.textDir(book.id), "chapters.json"))
+    val pdf = if (book.kind == "pdf") PdfBook(source, library.textDir(book.id)) else null
+    var models: BookModels? = null
+    var voice: Voice? = null
+    var read = if (draft.complete) 1f else 0f  // share of the pages
+    var shown = 0
+
+    // Until the first chapter is there the bar is about that chapter alone, then about the whole book.
+    var first = library.book(book.id)?.ready.isNullOrEmpty()
+    var before = 0f
+
+    suspend fun progress(spoken: Double) {
+      val p = if (first) {
+        val c = draft.chapters.firstOrNull()
+        if (c == null) 0.5f * (1 - exp(-read * pages / 10)) else before + (1 - before) * (spoken / c.letters).toFloat()
+      } else {
+        val known = if (draft.complete) 1.0 else (draft.nextPage.toDouble() / pages).coerceIn(0.01, 1.0)
+        (READING * read + (1 - READING) * spoken * known / maxOf(1, draft.letters)).toFloat()
+      }.coerceIn(0f, 0.99f)
+      if (first && draft.chapters.isEmpty()) before = p
+      update(book) { it.copy(progress = maxOf(it.progress, p)) }
+      if ((p * 100).toInt() > shown) {
+        shown = (p * 100).toInt()
+        show(book.title, p)
       }
     }
-    library.update(id) { it.copy(stage = Stage.DONE, done = chapters.size, fraction = 0f) }
+
+    show(book.title, book.progress)
+    try {
+      var next = 0
+      var spoken = 0.0
+      while (running(book)) {
+        while (next < draft.chapters.size) {
+          val chapter = draft.chapters[next]
+          val known = library.book(book.id)?.chapters?.getOrNull(next)
+          if (known?.ready != true || !library.audio(book.id, next).exists()) {
+            update(book) { b -> b.copy(chapters = b.chapters.take(next) + AudioChapter(chapter.title, 0.0, false)) }
+            val v = voice ?: Models.voice(applicationContext, book.voice).also { voice = it }
+            val seconds = speak(book, next, chapter, v) { progress(spoken + it * chapter.letters) } ?: return checkStopped()
+            update(book) { b -> b.copy(progress = if (first) 0f else b.progress, chapters = b.chapters.take(next) + AudioChapter(chapter.title, seconds, true)) }
+            if (first) shown = 0
+            first = false
+          }
+          spoken += chapter.letters
+          next++
+        }
+        if (draft.complete) break
+        if (pdf == null) {
+          draft.add(if (book.kind == "epub") TextFiles.epub(source) else TextFiles.txt(source.readBytes()), 0, true)
+        } else {
+          val more = pdf.read(draft, { models ?: PdfBook.models(Models.dir(applicationContext), Models.threads).also { models = it } }) { done, total ->
+            pages = total
+            read = done.toFloat() / total
+            runBlocking { progress(spoken) }
+            running(book)
+          }
+          if (!more) return checkStopped()
+        }
+        check(draft.chapters.isNotEmpty()) { "در این کتاب متنی پیدا نشد." }
+      }
+      if (!running(book)) return checkStopped()
+      update(book) { it.copy(stage = Stage.DONE, progress = 1f) }
+    } finally {
+      models?.close()
+      voice?.close()
+    }
   }
+
+  private var pages = 1
 
   private fun checkStopped() {
     if (isStopped) throw CancellationException("stopped")
   }
 
-  private suspend fun read(book: Book): List<Chapter>? {
-    val source = library.source(book)
-    val parts = when (book.kind) {
-      "txt" -> TextFiles.txt(source.readBytes())
-      "epub" -> TextFiles.epub(source)
-      else -> {
-        val pdf = PdfBook(source, library.textDir(book.id))
-        library.update(book.id) { if (it.working) it.copy(stage = Stage.READING, done = 0, total = 0) else it }  // else: stopped just now
-        show("${book.title}: خواندن صفحه‌ها", 0, 0)
-        var models: BookModels? = null
-        val complete = try {
-          pdf.read({ models ?: PdfBook.models(Models.dir(applicationContext), Models.threads).also { models = it } }) { done, total ->
-            library.update(book.id) { it.copy(done = done, total = total) }
-            running(book.id)
-          }
-        } finally {
-          models?.close()
-        }
-        if (!complete) return null
-        pdf.parts()
-      }
-    }
-    return Chapters.of(parts)
-  }
-
   /** The chapter's length in seconds, or null when it was stopped. */
-  private fun speak(id: String, index: Int, chapter: Chapter, voice: Voice): Double? {
-    val file = library.audio(id, index).apply { parentFile!!.mkdirs() }
+  private suspend fun speak(book: Book, index: Int, chapter: Chapter, voice: Voice, onPart: suspend (Double) -> Unit): Double? {
+    val file = library.audio(book.id, index).apply { parentFile!!.mkdirs() }
     val lines = chapter.paragraphs.flatMap(SpeechText::utterances)
     AudioFile(file, Voice.SAMPLE_RATE).use { out ->
       out.silence(300)
       for ((k, u) in lines.withIndex()) {
-        if (!running(id)) return null
+        if (!running(book)) return null
         out.write(voice.speak(u.text))
         out.silence(u.pauseMs)
-        library.update(id) { it.copy(fraction = (k + 1f) / lines.size) }
+        onPart((k + 1.0) / lines.size)
       }
       out.finish()
       return out.seconds
     }
   }
 
-  private fun foreground(text: String, done: Int, total: Int): ForegroundInfo {
+  private fun foreground(title: String, progress: Float): ForegroundInfo {
     val manager = applicationContext.getSystemService(NotificationManager::class.java)
     manager.createNotificationChannel(NotificationChannel(CHANNEL, "ساخت کتاب صوتی", NotificationManager.IMPORTANCE_LOW))
     val open = PendingIntent.getActivity(applicationContext, 0, Intent(applicationContext, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
     val n = NotificationCompat.Builder(applicationContext, CHANNEL).setSmallIcon(R.drawable.ic_book_wave)
-      .setContentTitle("ساخت کتاب صوتی").setContentText(text).setOngoing(true).setOnlyAlertOnce(true)
-      .setProgress(total, done, total == 0).setContentIntent(open).build()
+      .setContentTitle(title).setContentText("در حال ساخت کتاب صوتی").setOngoing(true).setOnlyAlertOnce(true)
+      .setProgress(100, (progress * 100).toInt(), progress == 0f).setSilent(true).setContentIntent(open).build()
     return ForegroundInfo(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
   }
 
-  private suspend fun show(text: String, done: Int, total: Int) {
+  private suspend fun show(title: String, progress: Float) {
     try {
-      setForeground(foreground(text, done, total))
+      setForeground(foreground(title, progress))
     } catch (e: IllegalStateException) {
       Log.w("KetabGooya", "no foreground service now", e)  // started again in the background: goes on without one
     }
@@ -172,13 +205,14 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
 
   companion object {
     private const val CHANNEL = "maker"
+    private const val READING = 0.2f  // reading's share of the work
 
     fun start(context: Context, id: String) {
-      context.library.update(id) { it.copy(stage = Stage.WAITING, error = "", fraction = 0f) }
+      context.library.update(id) { it.copy(stage = Stage.WAITING, error = "", run = it.run + 1) }
       // APPEND_OR_REPLACE: a book added while the worker is about to end still gets its turn
       WorkManager.getInstance(context).enqueueUniqueWork("maker", ExistingWorkPolicy.APPEND_OR_REPLACE, OneTimeWorkRequestBuilder<Maker>().build())
     }
 
-    fun stop(context: Context, id: String) = context.library.update(id) { it.copy(stage = Stage.STOPPED, fraction = 0f) }
+    fun stop(context: Context, id: String) = context.library.update(id) { if (it.working) it.copy(stage = Stage.STOPPED) else it }
   }
 }
