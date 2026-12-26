@@ -1,0 +1,4 @@
+<resources>
+  <style name="Theme.KetabGooya" parent="android:Theme.Material.Light.NoActionBar" />
+  <color name="icon_background">#0F4C5C</color>
+</resources>

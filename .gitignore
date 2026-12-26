@@ -1,0 +1,7 @@
+.gradle/
+build/
+local.properties
+upstream/
+.kotlin/
+app/src/main/assets/models/
+*.apk

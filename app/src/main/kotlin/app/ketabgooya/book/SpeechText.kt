@@ -1,0 +1,101 @@
+package app.ketabgooya.book
+
+/** Prepares printed text for a voice: removes what only makes sense on paper and cuts it into short utterances. */
+object SpeechText {
+  /** What the voice says in one go, and the silence after it. */
+  data class Utterance(val text: String, val pauseMs: Int)
+
+  private const val MAX_CHARS = 160
+  private const val PAUSE_CLAUSE = 180
+  private const val PAUSE_SENTENCE = 380
+  private const val PAUSE_PARAGRAPH = 750
+
+  private const val DIGIT = "[0-9۰-۹٠-٩]"
+  private const val LETTER = "[\\u0621-\\u064A\\u066E-\\u06D3\\u06FA-\\u06FC]"
+
+  private val BRACKET_MARK = Regex("\\s?[(\\[]\\s?(?:$DIGIT{1,3}|\\*+)\\s?[)\\]]")
+  private val GLUED_MARK = Regex("(?<=$LETTER)(?:$DIGIT{1,2}|\\*+)(?!$DIGIT)(?=[\\s.,،؛:!؟»)]|$)")
+  private val STARS = Regex("[*†‡■□●•▪◆]+")
+  private val URL = Regex("(?:https?://|www\\.)\\S+")
+  private val THOUSANDS = Regex("(?<=$DIGIT)[٬,](?=$DIGIT{3}(?!$DIGIT))")
+  private val DATE = Regex("(?<!$DIGIT)($DIGIT{1,4})\\s?/\\s?($DIGIT{1,2})\\s?/\\s?($DIGIT{1,4})(?!$DIGIT)")
+  private val RANGE = Regex("(?<=$DIGIT)\\s?[-–—]\\s?(?=$DIGIT)")
+  private val BROKEN_PREFIX = Regex("(?<=^|[\\s«(])(ن?می)[\\s\\u200c]+(?=$LETTER)")
+  private val SPACES = Regex("[\\s\\u00a0\\ufeff]+")
+  private val SENTENCE_END = Regex("(?<=[.!?؟…])[»\"”)\\]]*\\s+")
+  private val CLAUSE_END = Regex("(?<=[،؛:;,—])\\s+")
+  private val MONTHS = listOf(
+    "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند",
+  )
+  private val ABBREVIATIONS = listOf(
+    Regex("(?<!$LETTER)ه\\s?\\.\\s?ش(?!$LETTER)\\.?") to "هجری شمسی",
+    Regex("(?<!$LETTER)ه\\s?\\.\\s?ق(?!$LETTER)\\.?") to "هجری قمری",
+    Regex("(?<!$LETTER)ق\\s?\\.\\s?م(?!$LETTER)\\.?") to "قبل از میلاد",
+    Regex("\\(\\s?(ص)\\s?\\)") to "صلی الله علیه و آله",
+    Regex("\\(\\s?(ع)\\s?\\)") to "علیه السلام",
+    Regex("(?<!$LETTER)ص\\s?\\.\\s?(?=$DIGIT)") to "صفحه ",
+    Regex("(?<!$LETTER)ج\\s?\\.\\s?(?=$DIGIT)") to "جلد ",
+    Regex("(?<!$LETTER)دکتر\\s?\\.") to "دکتر",
+  )
+
+  fun persianDigits(n: Int): String = n.toString().map { if (it in '0'..'9') '۰' + (it - '0') else it }.joinToString("")
+
+  private fun number(s: String): Int = s.fold(0) { a, c -> a * 10 + Character.digit(c, 10) }
+
+  /** Cleans one paragraph; the words stay as printed. */
+  fun clean(paragraph: String): String {
+    var s = URL.replace(paragraph, " ")
+    for ((pattern, words) in ABBREVIATIONS) s = pattern.replace(s, words)
+    s = BRACKET_MARK.replace(s, "")
+    s = GLUED_MARK.replace(s, "")
+    s = STARS.replace(s, " ")
+    s = THOUSANDS.replace(s, "")
+    s = DATE.replace(s) { date(it) }
+    s = RANGE.replace(s, " تا ")
+    s = SPACES.replace(s, " ").trim()
+    return BROKEN_PREFIX.replace(s) { it.groupValues[1] + "\u200c" }
+  }
+
+  /** 1402/05/12 or 12/05/1402 in the Persian calendar is said with the month's name; other dates as three numbers. */
+  private fun date(m: MatchResult): String {
+    val (a, b, c) = m.destructured.toList().map(::number)
+    val (year, day) = if (m.groupValues[1].length == 4) a to c else c to a
+    val said = when {
+      b !in 1..12 || day !in 1..31 -> return m.value.replace("/", " ")
+      year in 1200..1499 -> "$day ${MONTHS[b - 1]} $year"
+      else -> "$day $b $year"
+    }
+    return said.map { if (it in '0'..'9') '۰' + (it - '0') else it }.joinToString("")
+  }
+
+  /** A paragraph as utterances of at most about [MAX_CHARS] letters, cut at sentence ends, then clauses, then words. */
+  fun utterances(paragraph: String): List<Utterance> {
+    val text = clean(paragraph)
+    val out = mutableListOf<Utterance>()
+    for (sentence in text.split(SENTENCE_END)) {
+      val pieces = pack(sentence.trim())
+      pieces.forEachIndexed { i, p ->
+        if (p.any { it.isLetterOrDigit() }) out += Utterance(p, if (i == pieces.lastIndex) PAUSE_SENTENCE else PAUSE_CLAUSE)
+      }
+    }
+    if (out.isNotEmpty()) out[out.lastIndex] = out.last().copy(pauseMs = PAUSE_PARAGRAPH)
+    return out
+  }
+
+  private fun pack(sentence: String): List<String> {
+    if (sentence.length <= MAX_CHARS) return listOf(sentence)
+    val atoms = sentence.split(CLAUSE_END).flatMap { clause ->
+      if (clause.length <= MAX_CHARS) listOf(clause) else clause.split(' ').chunkedBy(MAX_CHARS)
+    }
+    return atoms.chunkedBy(MAX_CHARS)
+  }
+
+  /** Joins neighbours with spaces while the result stays within [max] characters. */
+  private fun List<String>.chunkedBy(max: Int): List<String> {
+    val out = mutableListOf<String>()
+    for (s in this) {
+      if (out.isNotEmpty() && out.last().length + 1 + s.length <= max) out[out.lastIndex] = out.last() + " " + s else out += s
+    }
+    return out
+  }
+}
