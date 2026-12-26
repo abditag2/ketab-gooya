@@ -98,7 +98,7 @@ fun LibraryScreen(library: Library, snackbar: SnackbarHostState, onAdd: (Uri) ->
         Text("کتابتان را بشنوید", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Spacer(Modifier.height(8.dp))
         Text(
-          "یک PDF، EPUB یا فایل متنی انتخاب کنید تا به کتاب صوتی تبدیل شود. کتاب‌های اسکن‌شده هم خوانده می‌شوند. همه‌چیز روی گوشی انجام می‌شود و اینترنت لازم نیست.",
+          "یک PDF یا EPUB یا فایل متنی انتخاب کنید تا به کتاب صوتی تبدیل شود. کتاب‌های اسکن‌شده هم خوانده می‌شوند. همه‌چیز روی گوشی انجام می‌شود و اینترنت لازم نیست.",
           textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(24.dp))
@@ -116,7 +116,7 @@ fun LibraryScreen(library: Library, snackbar: SnackbarHostState, onAdd: (Uri) ->
 private fun BookCard(b: Book, onClick: () -> Unit) {
   Card(onClick, Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainer)) {
     Column(Modifier.padding(16.dp)) {
-      Text(b.title, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+      Text(b.title, Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, textAlign = TextAlign.Right, maxLines = 2, overflow = TextOverflow.Ellipsis)
       Spacer(Modifier.height(4.dp))
       Row(verticalAlignment = Alignment.CenterVertically) {
         Text(

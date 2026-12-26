@@ -46,10 +46,12 @@ class MainActivity : ComponentActivity() {
       current = openBook
       LaunchedEffect(incoming) {
         val uri = incoming ?: return@LaunchedEffect
-        incoming = null
         runCatching { withContext(Dispatchers.IO) { library.add(uri) } }
-          .onSuccess { openBook = it.id; corrections = false }
-          .onFailure { e -> snackbar.showSnackbar(e.message?.takeIf { m -> m.any { it in 'آ'..'ی' } } ?: "این فایل اضافه نشد.") }
+          .onSuccess { openBook = it.id; corrections = false; incoming = null }  // changing incoming cancels this block, so last
+          .onFailure { e ->
+            snackbar.showSnackbar(e.message?.takeIf { m -> m.any { it in 'آ'..'ی' } } ?: "این فایل اضافه نشد.")
+            incoming = null
+          }
       }
       LaunchedEffect(player.playing) {
         while (player.playing) {

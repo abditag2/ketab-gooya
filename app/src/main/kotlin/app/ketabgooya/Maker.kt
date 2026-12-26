@@ -90,6 +90,7 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
     val chapters = read(book) ?: return checkStopped()
     check(chapters.isNotEmpty()) { "در این کتاب متنی پیدا نشد." }
     library.update(id) { b ->
+      if (!b.working) return@update b
       val same = b.chapters.map { it.title } == chapters.map { it.title }
       b.copy(stage = Stage.SPEAKING, total = chapters.size, chapters = if (same) b.chapters else chapters.map { AudioChapter(it.title, 0.0, false) })
     }
@@ -116,7 +117,7 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
       "epub" -> TextFiles.epub(source)
       else -> {
         val pdf = PdfBook(source, library.textDir(book.id))
-        library.update(book.id) { it.copy(stage = Stage.READING, done = 0, total = 0) }
+        library.update(book.id) { if (it.working) it.copy(stage = Stage.READING, done = 0, total = 0) else it }  // else: stopped just now
         show("${book.title}: خواندن صفحه‌ها", 0, 0)
         var models: BookModels? = null
         val complete = try {
