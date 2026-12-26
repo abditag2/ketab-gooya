@@ -1,0 +1,27 @@
+name,set,first_pages,source
+nap,train,8 150,https://nogaam.com (Napeydaei)
+nesyan,train,20 200,https://nogaam.com/book/2474/
+femin,train,20 150,https://nogaam.com (Living a Feminist Life)
+neghab,train,24 150,https://nogaam.com (Neghab Oftad)
+eshgh,train,1 258,https://dl.charbzaban.com/charbzaban/eshgh-va-ghoror.pdf
+boof,train,2 70,https://archive.org/details/SadeghHedayatBoofeKoor
+bist,train,8 128,https://commons.wikimedia.org/wiki/File:BistMaqaleh.pdf
+journal,train,0 84,https://commons.wikimedia.org/wiki/File:مطالعات تاریخ فرهنگی - دوره ۳ - شماره ۹ - پاییز ۱۳۹۰.pdf
+j12,train,20 100,https://commons.wikimedia.org/wiki/File:مطالعات تاریخ فرهنگی - دوره ۱۲ - شماره ۴۳ - بهار ۱۳۹۹.pdf
+j15,train,4 70,https://commons.wikimedia.org/wiki/File:مطالعات تاریخ فرهنگی - دوره ۱۵ - شماره ۵۸ - زمستان ۱۴۰۲.pdf
+khuz,train,20 120,https://commons.wikimedia.org/wiki/File:سفرنامه خوزستان، نوشته رضاشاه.pdf
+maz,train,14 60,https://commons.wikimedia.org/wiki/File:سفرنامه مازندران، نوشته رضاشاه.pdf
+khor,train,28 300,https://commons.wikimedia.org/wiki/File:سفرنامه از خراسان تا بختیاری1.pdf
+zanan,tuned,20 60,https://archive.org/details/fxbymmbe_hi2_20181223
+najm,tuned,34 140,https://archive.org/details/SafarnamehKhouzestan
+france,tuned,30 90,https://archive.org/details/abu-abdurahman-kurdi-f_barid_20171229_0242
+elahiat,tuned,10 24,https://archive.org/details/20200408_20200408_1208
+avant,tuned,30 200,https://nogaam.com (Fifth Generation Avant-gardes 2)
+moori,tuned,20 40,https://nogaam.com (Moori)
+gods,unseen,8,https://nogaam.com/book/2486/
+soole,unseen,88,https://nogaam.com/book/2493/
+parvaneh,unseen,214,https://nogaam.com/book/2475/
+jang,unseen,1,https://archive.org/details/fxbymmbe_hi2_20181015
+khoshunat,unseen,20,https://archive.org/details/20200415_20200415_2333
+taef,unseen,30,https://archive.org/details/hvhjkl_mail
+hozur,unseen,4,https://archive.org/details/20190923_20190923_1116

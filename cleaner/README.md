@@ -1,0 +1,33 @@
+# The clean-up network
+
+Finds the lines of a scanned or printed page that should not be read aloud: running headers and footers, page numbers,
+stamps, advertisements and footnotes. It sees no picture and no wording, only 32 facts about each line (`facts.py`):
+where it stands, the gaps around it, whether it lies under the printed footnote line, whether it starts with a number
+that the text above refers to, and whether the neighbouring pages have the same text, or the next number, in the same
+place. Three networks of about 6,000 numbers each vote. The app runs them in plain Kotlin (`Cleaner.kt`).
+
+## Files
+
+| file | what it does |
+|---|---|
+| `books.csv` | the books, where they come from, which pages (12 from each first page on, counted from 0) and how they were used |
+| `labels/` | for each page: the height of each line and its class (0 text, 1 margin, 2 footnote, -1 not scored); marked by rules, then checked and corrected on the page pictures |
+| `data/real.npz`, `data/examples.npz` | the facts of the marked pages, and the training examples: numbers only |
+| `facts.py`, `net.py` | the facts and the network |
+| `train.py`, `score.py` | training and scoring; both work from `data/` alone |
+| `made_up.py` | made-up headers, page numbers, advertisements and footnotes for real pages |
+| `examples.py` | makes `data/` again from `work/pages/` (the recognised lines of the books, which are not in this repository) |
+| `app_test.py` | writes the answers that the app's test compares with |
+| `printed_lines.py`, `stamp.py` | the detector of printed lines; made-up margins printed onto real PDF pages, for tests |
+
+## Use
+
+    pip install -r requirements.txt
+    python score.py                    # how good the app's network is
+    python train.py                    # train it again and put it into the app (about 2 minutes)
+    python train.py --without zanan    # train without a book and score on it
+
+`set` in `books.csv`: *train* books were trained on; *tuned* books were first kept apart, showed what was missing, and
+were then trained on too; *unseen* books were never trained on. Only the last say how well a new book will do.
+
+The books belong to their authors and publishers. This folder holds links, line heights and numbers, no text and no pages.

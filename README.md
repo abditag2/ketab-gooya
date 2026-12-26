@@ -5,9 +5,18 @@ An Android app that turns Persian books (PDF, scans, EPUB, TXT) into audiobook f
     scripts/fetch_models.sh      # once; 218 MB, checksums in scripts/models.txt
     ./gradlew :app:testDebugUnitTest :app:assembleDebug
 
-How it works: PDF pages are rendered and read by ketab-ocr (`ocr-core`, a vendored Kotlin port), which also tells body
-text from headers, page numbers and footnotes. `book/` cleans the text and cuts it into chapters and utterances.
+How it works: PDF pages are rendered and read by ketab-ocr (`ocr-core`, a vendored Kotlin port). `book/` makes clean text
+of them: a tiny network (`Cleaner`, trained in `cleaner/`) takes out headers, page numbers and footnotes, `PageBreaks`
+joins sentences that run over a page, `Chapters` cuts chapters and `SpeechText` what the voice says in one go.
 `voice/` adds the unwritten vowels (Homo-GE2PE) and speaks: tiny-ava (fast) or pocket-tts-farsi-v2 (natural).
+
+| folder | |
+|---|---|
+| `app/` | the Android app: `book/` (clean text), `voice/`, `ui/`, player and maker |
+| `ocr-core/` | the page reader, from ketab-ocr-apps |
+| `cleaner/` | how the clean-up network is made and scored |
+| `scripts/` | fetching the models, quick tests (`test.sh`), the simulated phone |
+| `design/`, `screenshots/`, `licenses/` | |
 
 ## Credits and licences
 
