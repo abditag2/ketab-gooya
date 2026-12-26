@@ -37,4 +37,7 @@ dependencies {
   implementation(libs.androidx.work.runtime)
   testImplementation(libs.junit)
   testImplementation(libs.org.json)
+  testImplementation("com.microsoft.onnxruntime:onnxruntime:${libs.versions.onnxruntime.get()}")  // the desktop build: voices run on the JVM
 }
+
+tasks.withType<Test>().configureEach { testLogging { showStandardStreams = true } }

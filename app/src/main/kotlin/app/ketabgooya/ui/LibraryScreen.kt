@@ -88,7 +88,7 @@ fun LibraryScreen(library: Library, snackbar: SnackbarHostState, onAdd: (Uri) ->
       )
     },
     floatingActionButton = {
-      if (books.isNotEmpty()) ExtendedFloatingActionButton(pick, icon = { Icon(Icons.Default.Add, null) }, text = { Text("افزودن کتاب") })
+      if (books.isNotEmpty()) ExtendedFloatingActionButton(onClick = pick, icon = { Icon(Icons.Default.Add, null) }, text = { Text("افزودن کتاب") })
     },
     snackbarHost = { SnackbarHost(snackbar) },
   ) { padding ->

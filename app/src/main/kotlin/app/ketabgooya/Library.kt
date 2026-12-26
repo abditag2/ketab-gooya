@@ -93,8 +93,8 @@ class Library(private val context: Context) {
     }
   }
 
-  fun update(id: String, change: (Book) -> Book) = synchronized(this) {
-    val old = book(id) ?: return
+  fun update(id: String, change: (Book) -> Book): Unit = synchronized(this) {
+    val old = book(id) ?: return@synchronized
     val new = change(old)
     if (new.copy(fraction = 0f) != old.copy(fraction = 0f)) save(new)
     state.value = state.value.map { if (it.id == id) new else it }
