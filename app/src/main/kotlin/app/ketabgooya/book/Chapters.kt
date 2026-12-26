@@ -20,6 +20,7 @@ class Chapters {
   var title = ""
   var piece = 0  // of a chapter too long for one file
   var count = 0  // chapters given out
+  var inSources = false  // a list of sources is not read aloud
   val body = mutableListOf<String>()
   val size get() = body.sumOf { it.length }
 
@@ -29,6 +30,8 @@ class Chapters {
   fun add(p: Part): List<Chapter> {
     val text = p.text.trim()
     if (text.none { it.isLetterOrDigit() }) return emptyList()
+    inSources = SOURCES.matches(text) || inSources && p !is Part.Title && !isProse(text)
+    if (inSources || p !is Part.Title && CAPTION.containsMatchIn(text)) return emptyList()
     val out = mutableListOf<Chapter>()
     if (p is Part.Title) {
       if (piece > 0 || size >= MIN_CHARS) {
@@ -66,6 +69,17 @@ class Chapters {
     const val MIN_CHARS = 600        // shorter "chapters" (a title page, a stray heading) join the next one
     const val FIRST_CHARS = 6000     // about seven minutes
     const val MAX_CHARS = 24_000     // about half an hour of speech
+
+    private val SOURCES = Regex(
+      "[\\d۰-۹.\\-–ـ\\s]*((فهرست )?(منابع|م[اآ]خذ)( و (م[اآ]خذ|منابع))?|کتاب[\\s\u200c]?نامه|کتاب[\\s\u200c]?شناسی|(sources|references|bibliography|works cited)( (in )?\\w+)?)[\\s:.]*",
+      RegexOption.IGNORE_CASE,
+    )
+    private const val N = "[0-9۰-۹٠-٩]{1,3}"
+    private val CAPTION = Regex("^\\(?(تصویر|شکل|نمودار|جدول|نقشه|عکس)\\s?(شماره.? )?$N\\s?[-ـ–:.].{0,200}$|^\\(?(منبع|م[اآ]خذ)\\s?:.{1,80}$")
+    private val YEAR = Regex("[0-9۰-۹٠-٩]{4}")
+
+    /** Text of the book rather than an entry in a list of sources; so a missed heading cannot silence the rest. */
+    private fun isProse(t: String) = t.length > 150 && !YEAR.containsMatchIn(t) && t.count { it in 'ء'..'ی' } > t.length / 2
 
     fun of(parts: List<Part>): List<Chapter> = Chapters().run { parts.flatMap(::add) + finish() }
   }

@@ -29,6 +29,7 @@ class Draft(private val file: File) {
       cutter.title = o.getString("title")
       cutter.piece = o.getInt("piece")
       cutter.count = list.size
+      cutter.inSources = o.optBoolean("inSources")
       cutter.body += strings(o.getJSONArray("text"))
     }.onFailure { list.clear(); cutter.body.clear(); cutter.title = ""; cutter.piece = 0; nextPage = 0; complete = false }
   }
@@ -45,7 +46,7 @@ class Draft(private val file: File) {
     file.parentFile!!.mkdirs()
     val part = File(file.path + ".part")
     part.writeText(
-      JSONObject().put("nextPage", nextPage).put("complete", complete).put("title", cutter.title).put("piece", cutter.piece)
+      JSONObject().put("nextPage", nextPage).put("complete", complete).put("title", cutter.title).put("piece", cutter.piece).put("inSources", cutter.inSources)
         .put("text", JSONArray(cutter.body))
         .put("chapters", JSONArray(list.map { JSONObject().put("title", it.title).put("text", JSONArray(it.paragraphs)) })).toString(),
     )

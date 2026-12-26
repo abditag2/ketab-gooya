@@ -6,8 +6,8 @@ An Android app that turns Persian books (PDF, scans, EPUB, TXT) into audiobook f
     ./gradlew :app:testDebugUnitTest :app:assembleDebug
 
 How it works: PDF pages are rendered and read by ketab-ocr (`ocr-core`, a vendored Kotlin port). `book/` makes clean text
-of them: a tiny network (`Cleaner`, trained in `cleaner/`) takes out headers, page numbers and footnotes, `PageBreaks`
-joins sentences that run over a page, `Chapters` cuts chapters and `SpeechText` what the voice says in one go.
+of them: a tiny network (`Cleaner`, trained in `cleaner/`) takes out headers, page numbers and footnotes, `Paragraphs`
+joins sentences that run over a page, `Chapters` cuts chapters and leaves out captions and source lists, and `SpeechText` what the voice says in one go.
 `voice/` adds the unwritten vowels (Homo-GE2PE) and speaks: tiny-ava (fast) or pocket-tts-farsi-v2 (natural).
 
 | folder | |

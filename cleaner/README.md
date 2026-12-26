@@ -27,6 +27,9 @@ place. Three networks of about 6,000 numbers each vote. The app runs them in pla
     python train.py                    # train it again and put it into the app (about 2 minutes)
     python train.py --without zanan    # train without a book and score on it
 
+The app is meant for novels and other books of plain text. `kind` in `books.csv` says which books are *novels*, other plain *books*, or *other*
+print (journals, pamphlets), which only help the network see more kinds of footnotes and headers.
+
 `set` in `books.csv`: *train* books were trained on; *tuned* books were first kept apart, showed what was missing, and
 were then trained on too; *unseen* books were never trained on. Only the last say how well a new book will do.
 

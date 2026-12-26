@@ -131,4 +131,23 @@ class BookTextTest {
     assertTrue(!Cleaner.alike("امینانصاری", "تاکسیمیایستد"))
     assertTrue(!Cleaner.alike("بله", "خیر"))
   }
+
+  @Test fun listsOfSourcesAreSkipped() {
+    fun heard(vararg p: Part) = Chapters.of(p.toList()).flatMap { it.paragraphs }
+    val text = Part.Paragraph("در آن روزگار مردم شهر هر صبح به بازار می‌رفتند و خبرهای تازه را از هم می‌پرسیدند. ".repeat(3))
+    val source = Part.Paragraph("یزدی، شرف‌الدین علی، (۱۳۳۶)، ظفرنامه، تصحیح محمد عباسی، تهران: امیرکبیر. ".repeat(3))
+    val english = Part.Paragraph("Roberts, C. ed.: Syria and Iran, Three Studies in Medieval Ceramics, Oxford.")
+    for (head in listOf("منابع و مآخذ", "منابع:", "۵. کتاب‌نامه", "Sources Transliteration", "References")) {
+      val next = Part.Title("گفتار دوم")
+      assertEquals(head, listOf(text.text.trim(), next.text, text.text.trim()), heard(text, Part.Paragraph(head), source, english, next, text))
+      assertEquals(head, listOf(text.text.trim(), text.text.trim()), heard(text, Part.Title(head), source, english, text))  // the next heading was missed
+    }
+    val s = Part.Paragraph("منابع آب این منطقه رو به پایان است.")
+    assertEquals(listOf(s.text, source.text.trim()), heard(s, source))
+  }
+
+  @Test fun captionsAreSkipped() {
+    val t = listOf("تصویر ۱ نشان می‌دهد که این کاشی از آنِ قرن هفتم است.", "تصویر ۱ـ کاشی زرین فام نقش برجسته به رنگ مسی، کاشان", "(منبع: نگارنده)", "جدول ۲: شمار کتاب‌ها")
+    assertEquals(t.take(1), Chapters.of(t.map(Part::Paragraph)).flatMap { it.paragraphs })
+  }
 }

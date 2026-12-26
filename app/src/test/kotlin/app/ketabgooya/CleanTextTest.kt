@@ -1,7 +1,7 @@
 package app.ketabgooya
 
 import app.ketabgooya.book.Cleaner
-import app.ketabgooya.book.PageBreaks
+import app.ketabgooya.book.Paragraphs
 import io.github.saeidh.ketab.core.book.BookRenderer
 import io.github.saeidh.ketab.core.book.Line
 import io.github.saeidh.ketab.core.book.Page
@@ -23,7 +23,7 @@ class CleanTextTest {
 
   private fun heard(pages: List<Page>): List<String> {
     Cleaner.mark(pages)
-    PageBreaks.mend(pages)
+    Paragraphs.mend(pages)
     return BookRenderer().render(pages).flatten().mapNotNull(app.ketabgooya.book.PdfBook::part).map { it.toString() }
   }
 
@@ -91,5 +91,12 @@ class CleanTextTest {
     val unsure = floatArrayOf(.6f, .05f, .35f)
     val number = floatArrayOf(.05f, .9f, .05f)
     assertArrayEquals(intArrayOf(0, 0, 2, 2, 2, 1), Cleaner.decide(arrayOf(text, text, note, unsure, note, number)))
+  }
+
+  @Test fun aHeadingIsNotJoinedToItsParagraph() {
+    val y = (0 until 14).map { 200 + 50 * it + if (it >= 6) 30 else 0 }
+    val lines = y.mapIndexed { k, v -> line(if (k == 6) "شکل‌گیری طبقات جدید اجتماعی و رشد طبقهٔ متوسط در آن دوره" else filler(k), v, x0 = if (k == 6) 150 else 100) }
+    Paragraphs.mend(listOf(page(*lines.toTypedArray())))
+    assertEquals(listOf(6, 7), lines.indices.filter { lines[it].start })
   }
 }

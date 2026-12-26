@@ -48,7 +48,7 @@ class PdfBook(private val pdf: File, workDir: File) {
       val pages = (from until end).map(job::load)
       BookRules.fixBook(pages)
       Cleaner.mark(pages)
-      PageBreaks.mend(pages)
+      Paragraphs.mend(pages)
       val blocks = BookRenderer().render(pages)
       val parts = (draft.nextPage until sure).map { blocks[it - from].mapNotNull(::part) }
       val start = if (draft.nextPage > 0) 0 else FrontMatter.end(parts, sure == total) ?: continue

@@ -3,16 +3,19 @@ package app.ketabgooya.book
 import io.github.saeidh.ketab.core.book.Line
 import io.github.saeidh.ketab.core.book.Page
 import io.github.saeidh.ketab.core.book.Role
+import io.github.saeidh.ketab.core.book.median
+import kotlin.math.abs
 
 /**
- * Sentences and paragraphs that run over the end of a page. The page rules judge each page alone, so they cannot
- * tell whether its first line goes on from the page before; the end of that page can.
+ * Mends where paragraphs start. The page rules judge each page alone, so they cannot tell whether its first line goes
+ * on from the page before; the end of that page can. They also miss headings that fill most of a line.
  */
-object PageBreaks {
+object Paragraphs {
   /** To be called when headers and notes are marked. */
   fun mend(pages: List<Page>) {
     var before: Page? = null
     for (p in pages) {
+      partHeadings(text(p).filter { it.role == Role.BODY })
       val first = text(p).firstOrNull() ?: continue  // a page of pictures does not end a sentence
       val last = before?.let { text(it).last() }
       if (last != null && first.role == Role.BODY && last.role == Role.BODY) {
@@ -25,6 +28,24 @@ object PageBreaks {
     }
   }
 
+  /** On a justified page, a line with extra space above that stops early, and not at a sentence's end, is a heading. */
+  private fun partHeadings(l: List<Line>) {
+    if (l.size < 8) return
+    val height = median(l.map { (it.box[3] - it.box[1]).toDouble() })
+    val left = left(l)
+    val y = l.map { (it.box[1] + it.box[3]) / 2.0 }
+    val pitch = median(y.zipWithNext { a, b -> b - a }.filter { it > height / 2 }.ifEmpty { return })
+    if (l.count { abs(it.box[0] - left) < height / 2 } < 0.6 * l.size) return
+    for (i in 1 until l.size - 1) {
+      if (y[i] - y[i - 1] > 1.35 * pitch && l[i].box[0] - left > 1.2 * height && l[i + 1].box[0] - left < height && !ends(l[i].text) && l[i].text.last() !in "،؛") {
+        l[i].start = true
+        l[i + 1].start = true
+      }
+    }
+  }
+
+  private fun left(l: List<Line>) = l.map { it.box[0] }.sorted()[l.size / 5]
+
   private fun text(p: Page) = p.inOrder().filter { it.role !in Role.OUT_OF_FLOW && it.role != Role.FOOTNOTE && it.role != Role.CAPTION && it.text.any(Char::isLetterOrDigit) }
 
   fun ends(s: String) = s.trimEnd { it.isWhitespace() || it in "»\"”)]' " || it.isDigit() }.lastOrNull()?.let { it in ".!؟?…:" } ?: true
@@ -32,7 +53,7 @@ object PageBreaks {
   /** How far from the left edge of the text the line stops, as a share of the text's width. */
   private fun gap(l: Line, all: List<Line>): Double {
     val body = all.filter { it.role == Role.BODY }
-    val left = body.map { it.box[0] }.sorted().let { it[it.size / 5] }
+    val left = left(body)
     val right = body.maxOf { it.box[2] }
     return (l.box[0] - left).toDouble() / maxOf(1, right - left)
   }
