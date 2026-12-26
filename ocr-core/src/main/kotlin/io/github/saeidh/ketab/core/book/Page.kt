@@ -104,6 +104,7 @@ class Page(
   val assets: List<Asset>,
   val source: Source? = null,
   val entries: List<Pair<Int, Int>> = emptyList(),  // contents rows: (title, page number)
+  val rules: List<DoubleArray> = emptyList(),  // printed lines such as the one above the footnotes: x0, x1, y as shares of the page
 ) {
   fun inOrder(): List<Line> = order.map { lines[it] }
 
@@ -129,6 +130,7 @@ class Page(
         .put("scan", it.scan)
     } ?: JSONObject.NULL)
     put("entries", JSONArray(entries.map { JSONArray(listOf(it.first, it.second)) }))
+    put("rules", JSONArray(rules.map { JSONArray(it.toList()) }))
   }
 
   companion object {
@@ -175,6 +177,7 @@ class Page(
           Source(it.getString("pdf"), it.getInt("index"), it.getDouble("scale"), it.getBoolean("has_text"), it.getBoolean("scan"))
         },
         entries = pairs(d.optJSONArray("entries")),
+        rules = d.optJSONArray("rules")?.let { a -> List(a.length()) { k -> a.getJSONArray(k).let { r -> DoubleArray(3) { r.getDouble(it) } } } }.orEmpty(),
       )
     }
   }

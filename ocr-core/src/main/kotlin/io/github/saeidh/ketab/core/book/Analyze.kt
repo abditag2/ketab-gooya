@@ -191,7 +191,7 @@ object Analyze {
     linkCaptions(assets, lines, height)
     val page = Page(
       name = name, width = width, height = height, lines = lines, order = layout.order, pairs = layout.pairs,
-      entries = layout.entries, assets = assets, source = source,
+      entries = layout.entries, assets = assets, source = source, rules = PrintedLines.find(mat),
     )
     return AnalyzedPage(page, crops)
   }

@@ -3,7 +3,7 @@ package app.ketabgooya
 import app.ketabgooya.book.Chapters
 import app.ketabgooya.book.Draft
 import app.ketabgooya.book.FrontMatter
-import app.ketabgooya.book.Margins
+import app.ketabgooya.book.Cleaner
 import app.ketabgooya.book.Part
 import app.ketabgooya.book.SpeechText
 import app.ketabgooya.book.TextFiles
@@ -127,8 +127,8 @@ class BookTextTest {
   }
 
   @Test fun misreadHeadersAreStillAlike() {
-    assertTrue(Margins.alike("امینانصاری", "امینانصارى"))
-    assertTrue(!Margins.alike("امینانصاری", "تاکسیمیایستد"))
-    assertTrue(!Margins.alike("بله", "خیر"))
+    assertTrue(Cleaner.alike("امینانصاری", "امینانصارى"))
+    assertTrue(!Cleaner.alike("امینانصاری", "تاکسیمیایستد"))
+    assertTrue(!Cleaner.alike("بله", "خیر"))
   }
 }
