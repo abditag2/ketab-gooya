@@ -84,7 +84,7 @@ object TextFiles {
     return out.joinToString("/")
   }
 
-  private val SKIPPED = Regex("(?is)<!--.*?-->|<(head|script|style|sup|aside|nav|table)\\b[^>]*>.*?</\\1\\s*>")
+  private val SKIPPED = Regex("(?is)<!--.*?-->|<\\?.*?\\?>|<![a-z][^>]*>|<(head|script|style|sup|aside|nav|table)\\b[^>]*>.*?</\\1\\s*>")
   private val TAG = Regex("<(/?)([A-Za-z][A-Za-z0-9:]*)[^>]*>")
   private val BLOCKS = setOf("p", "div", "li", "blockquote", "section", "article", "h1", "h2", "h3", "h4", "h5", "h6", "tr", "body", "dd", "dt")
 

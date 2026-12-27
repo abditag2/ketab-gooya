@@ -44,8 +44,10 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -75,6 +77,7 @@ import app.ketabgooya.Library
 import app.ketabgooya.Maker
 import app.ketabgooya.Player
 import app.ketabgooya.Stage
+import app.ketabgooya.TextFirst
 import app.ketabgooya.book.SpeechText.persianDigits
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -104,6 +107,15 @@ fun BookScreen(library: Library, player: Player, id: String, snackbar: SnackbarH
           DropdownMenu(menu, { menu = false }) {
             @Composable fun item(text: String, then: () -> Unit) = DropdownMenuItem({ Text(text) }, { menu = false; then() })
             if (book.ready.isNotEmpty()) item("ذخیره در گوشی") { sheet = Sheet.SAVE }
+            item("نسخه‌ی خواندنی (EPUB)") {
+              scope.launch {
+                val saved = runCatching { withContext(Dispatchers.IO) { library.saveEpub(book) } }.onFailure { android.util.Log.e("KetabGooya", "epub", it) }
+                val uri = saved.getOrNull()
+                if (saved.isFailure) snackbar.showSnackbar(saved.exceptionOrNull()!!.message?.takeIf { m -> m.any { it in 'آ'..'ی' } } ?: "ذخیره نشد. شاید گوشی جای خالی ندارد.")
+                else if (uri == null) Maker.wantText(context, id)
+                else if (snackbar.showSnackbar("در پوشه‌ی Download گوشی ذخیره شد.", "باز کردن", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) context.startActivity(Maker.epubIntent(uri))
+              }
+            }
             item("ساختن دوباره") { sheet = Sheet.REMAKE }
             item("تغییر نام") { sheet = Sheet.RENAME }
             if (book.working) item("توقف ساخت") { Maker.stop(context, id) }
@@ -182,7 +194,10 @@ fun BookScreen(library: Library, player: Player, id: String, snackbar: SnackbarH
 
 @Composable
 private fun Making(book: Book, onStart: () -> Unit) {
-  if (book.working) {
+  if (book.working && book.textFirst != TextFirst.NO) {
+    Bar(book.progress, MaterialTheme.colorScheme.secondary)
+    Text(READING, textAlign = TextAlign.Center)
+  } else if (book.working) {
     Bar(book.progress, MaterialTheme.colorScheme.secondary)
     Text(if (book.stage == Stage.WAITING) "در نوبت ساخت" else "فصل اول در حال ساخت است", fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
     Text(
@@ -245,7 +260,7 @@ private fun Controls(book: Book, player: Player, onSheet: (Sheet) -> Unit) {
   when {
     book.working -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
       Text(
-        if (here && player.waiting) "فصل بعد تا کمی دیگر آماده می‌شود" else "بقیه‌ی کتاب در حال ساخت است", textAlign = TextAlign.Center,
+        if (book.textFirst != TextFirst.NO) READING else if (here && player.waiting) "فصل بعد تا کمی دیگر آماده می‌شود" else "بقیه‌ی کتاب در حال ساخت است", textAlign = TextAlign.Center,
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
       Spacer(Modifier.height(6.dp))
@@ -301,6 +316,8 @@ private fun ChapterList(book: Book, player: Player, onOpen: (Int) -> Unit) {
     if (book.working) item { Text("فصل‌های بعدی کم‌کم اضافه می‌شوند.", Modifier.padding(24.dp, 12.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
   }
 }
+
+private const val READING = "در حال آماده کردن نسخه‌ی خواندنی. وقتی تمام شد، در پوشه‌ی Download ذخیره می‌شود و خبرتان می‌کنیم."
 
 private fun digits(s: String) = s.map { if (it in '0'..'9') '۰' + (it - '0') else if (it == '.') '٫' else it }.joinToString("")
 

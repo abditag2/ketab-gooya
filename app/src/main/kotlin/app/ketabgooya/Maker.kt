@@ -3,9 +3,11 @@ package app.ketabgooya
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.Uri
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.work.BackoffPolicy
@@ -119,7 +121,7 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
     var before = 0f
 
     suspend fun progress(spoken: Double) {
-      val p = if (first) {
+      val p = if (textFirst(book, draft)) read else if (first) {
         val c = draft.chapters.firstOrNull()
         if (c == null) 0.5f * (1 - exp(-read * pages / 10)) else before + (1 - before) * (spoken / c.letters).toFloat()
       } else {
@@ -128,7 +130,7 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
       }.coerceIn(0f, 0.99f)
       if (first && draft.chapters.isEmpty()) before = p
       update(book) { it.copy(progress = maxOf(it.progress, p)) }
-      if ((p * 100).toInt() > shown) {
+      if ((p * 100).toInt() != shown) {
         shown = (p * 100).toInt()
         show(book.title, p)
       }
@@ -139,13 +141,18 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
       var next = 0
       var spoken = 0.0
       while (running(book)) {
-        while (next < draft.chapters.size) {
+        if (draft.complete && wantsText(book) && !giveText(book)) return
+        while (next < draft.chapters.size && !textFirst(book, draft)) {
           val chapter = draft.chapters[next]
           val known = library.book(book.id)?.chapters?.getOrNull(next)
           if (known?.ready != true || !library.audio(book.id, next).exists()) {
             update(book) { b -> b.copy(chapters = b.chapters.take(next) + AudioChapter(chapter.title, 0.0, false)) }
             val v = voice ?: Models.voice(applicationContext).also { voice = it }
-            val seconds = speak(book, next, chapter, v) { progress(spoken + it * chapter.letters) } ?: return checkStopped()
+            val seconds = speak(book, draft, next, chapter, v) { progress(spoken + it * chapter.letters) }
+            if (seconds == null) {
+              if (!running(book)) return checkStopped()
+              break  // the whole text is wanted first; this chapter is said again later
+            }
             update(book) { b -> b.copy(progress = if (first) 0f else b.progress, chapters = b.chapters.take(next) + AudioChapter(chapter.title, seconds, true)) }
             if (first) shown = 0
             first = false
@@ -153,7 +160,10 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
           spoken += chapter.letters
           next++
         }
-        if (draft.complete) break
+        if (draft.complete) {
+          if (next == draft.chapters.size) break
+          continue
+        }
         if (pdf == null) {
           draft.add(if (book.kind == "epub") TextFiles.epub(source) else TextFiles.txt(source.readBytes()), 0, true)
         } else {
@@ -165,7 +175,7 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
           }
           if (!more) return checkStopped()
         }
-        check(draft.chapters.isNotEmpty()) { "در این کتاب متنی پیدا نشد." }
+        check(draft.chapters.isNotEmpty() || !draft.complete) { "در این کتاب متنی پیدا نشد." }
       }
       if (!running(book)) return checkStopped()
       update(book) { it.copy(stage = Stage.DONE, progress = 1f) }
@@ -175,6 +185,24 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
     }
   }
 
+  private fun wantsText(b: Book) = library.book(b.id)?.textFirst.let { it != null && it != TextFirst.NO }
+
+  private fun textFirst(b: Book, draft: Draft) = !draft.complete && wantsText(b)
+
+  /** Saves the EPUB that was asked for and says so. False if that was all that was wanted. */
+  private fun giveText(b: Book): Boolean {
+    val now = library.book(b.id) ?: return false
+    val uri = runCatching { library.saveEpub(now) }.onFailure { Log.e("KetabGooya", "epub", it) }.getOrNull()
+    val open = PendingIntent.getActivity(applicationContext, 1, if (uri != null) epubIntent(uri) else Intent(applicationContext, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    val n = NotificationCompat.Builder(applicationContext, CHANNEL).setSmallIcon(R.drawable.ic_book_wave).setContentTitle(b.title)
+      .setContentText(if (uri != null) "کتاب برای خواندن آماده شد. در پوشه‌ی Download است." else "کتاب ذخیره نشد. شاید گوشی جای خالی ندارد.")
+      .setAutoCancel(true).setContentIntent(open).build()
+    applicationContext.getSystemService(NotificationManager::class.java).notify(b.id, 2, n)
+    val only = now.textFirst == TextFirst.ONLY
+    update(b) { it.copy(textFirst = TextFirst.NO, progress = 0f, stage = if (only) Stage.STOPPED else it.stage) }
+    return !only
+  }
+
   private var pages = 1
 
   private fun checkStopped() {
@@ -182,14 +210,14 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
   }
 
   /** The chapter's length in seconds, or null when it was stopped. */
-  private suspend fun speak(book: Book, index: Int, chapter: Chapter, voice: Voice, onPart: suspend (Double) -> Unit): Double? {
+  private suspend fun speak(book: Book, draft: Draft, index: Int, chapter: Chapter, voice: Voice, onPart: suspend (Double) -> Unit): Double? {
     val file = library.audio(book.id, index).apply { parentFile!!.mkdirs() }
     val lines = chapter.paragraphs.flatMap(SpeechText::utterances)
     val spoken = StringBuilder()
     AudioFile(file, Voice.SAMPLE_RATE).use { out ->
       out.silence(300)
       for ((k, u) in lines.withIndex()) {
-        if (!running(book)) return null
+        if (!running(book) || textFirst(book, draft)) return null
         spoken.append((out.seconds * 1000).toInt()).append('\t').append(u.text.replace('\n', ' ')).append(if (u.pauseMs == SpeechText.PAUSE_PARAGRAPH) "\t¶\n" else "\n")
         out.write(voice.speak(u.text))
         out.silence(u.pauseMs)
@@ -244,6 +272,17 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
       )
     }
 
-    fun stop(context: Context, id: String) = context.library.update(id) { if (it.working) it.copy(stage = Stage.STOPPED) else it }
+    /** Reads the rest of the book's text and then saves it as an EPUB file; the audio waits for that long. */
+    fun wantText(context: Context, id: String) {
+      val b = context.library.book(id) ?: return
+      context.library.update(id) { it.copy(progress = 0f, textFirst = if (b.working) TextFirst.THEN_AUDIO else TextFirst.ONLY) }
+      if (b.working) wake(context) else start(context, id)
+    }
+
+    /** For the reading apps on the phone; this app can open EPUB files too, but would make audio of it. */
+    fun epubIntent(uri: Uri): Intent = Intent.createChooser(Intent(Intent.ACTION_VIEW).setDataAndType(uri, Library.EPUB).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION), "خواندن با")
+      .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(ComponentName("app.ketabgooya", MainActivity::class.java.name)))
+
+    fun stop(context: Context, id: String) = context.library.update(id) { if (it.working) it.copy(stage = Stage.STOPPED, textFirst = TextFirst.NO) else it }
   }
 }

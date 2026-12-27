@@ -6,11 +6,17 @@ import android.content.Context
 import android.net.Uri
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import app.ketabgooya.book.Chapter
+import app.ketabgooya.book.Chapters
+import app.ketabgooya.book.Draft
+import app.ketabgooya.book.Epub
+import app.ketabgooya.book.TextFiles
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.io.OutputStream
 import java.util.UUID
 
 class App : Application() {
@@ -20,6 +26,9 @@ class App : Application() {
 
 val Context.library get() = (applicationContext as App).library
 val Context.player get() = (applicationContext as App).player
+
+/** Whether the book's text was asked for as an EPUB file: read all of it first, and then go on with the audio or not. */
+enum class TextFirst { NO, THEN_AUDIO, ONLY }
 
 enum class Stage { WAITING, MAKING, DONE, STOPPED, FAILED }
 
@@ -36,6 +45,7 @@ data class Book(
   val progress: Float = 0f,  // of making the whole book
   val chapters: List<AudioChapter> = emptyList(),
   val error: String = "",
+  val textFirst: TextFirst = TextFirst.NO,
   val run: Int = 0,  // goes up when making starts anew, so that older work knows it is over; not saved
 ) {
   val working get() = stage == Stage.WAITING || stage == Stage.MAKING
@@ -174,35 +184,60 @@ class Library(private val context: Context) {
 
   /** Copies the audio to Music/کتاب گویا, where any player finds it: one file, or one for each chapter. */
   fun export(b: Book, oneFile: Boolean) {
-    fun clean(t: String) = t.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), " ").trim().trim('.').ifEmpty { "کتاب" }.take(60)
     val files = b.ready.indices.map { audio(b.id, it) }
     if (oneFile) {
       val whole = File(context.cacheDir, "whole.m4a")
       try {
         AudioFile.join(files, whole)
-        publish(whole, clean(b.title), b.title, b.title, "Music/کتاب گویا")
+        publish(whole, fileName(b.title), b.title, b.title, "Music/کتاب گویا")
       } finally {
         whole.delete()
       }
     } else for ((i, c) in b.ready.withIndex()) {
-      publish(files[i], "%03d - %s".format(java.util.Locale.ROOT, i + 1, clean(c.title)), c.title, b.title, "Music/کتاب گویا/${clean(b.title)}")
+      publish(files[i], "%03d - %s".format(java.util.Locale.ROOT, i + 1, fileName(c.title)), c.title, b.title, "Music/کتاب گویا/${fileName(b.title)}")
     }
   }
 
+  /** The book's chapters when all of its text is known, which for a PDF is only after its last page was read. */
+  private fun chapters(b: Book): List<Chapter>? {
+    val draft = Draft(File(textDir(b.id), "chapters.json"))
+    return if (draft.complete) draft.chapters else if (b.kind == "txt") Chapters.of(TextFiles.txt(source(b).readBytes())) else null
+  }
+
+  /** Copies the book to Download/کتاب گویا as an EPUB file, for reading apps. Null when its text was not read to the end yet. */
+  fun saveEpub(b: Book): Uri? {
+    val chapters = if (b.kind == "epub") emptyList() else chapters(b) ?: return null
+    check(b.kind == "epub" || chapters.isNotEmpty()) { "در این کتاب متنی پیدا نشد." }
+    return publish(MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), ContentValues().apply {
+      put(MediaStore.Downloads.DISPLAY_NAME, "${fileName(b.title)}.epub")
+      put(MediaStore.Downloads.MIME_TYPE, EPUB)
+      put(MediaStore.Downloads.RELATIVE_PATH, "Download/کتاب گویا")
+    }) { out ->
+      if (b.kind == "epub") source(b).inputStream().use { it.copyTo(out) }
+      else Epub.write(out, runCatching { UUID.fromString(b.id) }.getOrElse { UUID.nameUUIDFromBytes(b.id.toByteArray()) }.toString(), b.title, chapters, Covers.jacket(b.title))
+    }
+  }
+
+  private fun fileName(t: String) = t.replace(Regex("[\\\\/:*?\"<>|\\p{Cntrl}]"), " ").trim().trim('.').ifEmpty { "کتاب" }.take(60)
+
   private fun publish(file: File, name: String, title: String, album: String, folder: String) {
-    val resolver = context.contentResolver
-    val values = ContentValues().apply {
+    publish(MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), ContentValues().apply {
       put(MediaStore.Audio.Media.DISPLAY_NAME, "$name.m4a")
       put(MediaStore.Audio.Media.MIME_TYPE, "audio/mp4")
       put(MediaStore.Audio.Media.TITLE, title)
       put(MediaStore.Audio.Media.ALBUM, album)
       put(MediaStore.Audio.Media.RELATIVE_PATH, folder)
-      put(MediaStore.Audio.Media.IS_PENDING, 1)
-    }
-    val uri = checkNotNull(resolver.insert(MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values)) { "not saved" }
+    }) { out -> file.inputStream().use { it.copyTo(out) } }
+  }
+
+  /** Writes a file for other apps to see, which they do only when all of it is there. */
+  private fun publish(where: Uri, values: ContentValues, write: (OutputStream) -> Unit): Uri {
+    val resolver = context.contentResolver
+    val uri = checkNotNull(resolver.insert(where, values.apply { put(MediaStore.MediaColumns.IS_PENDING, 1) })) { "not saved" }
     try {
-      checkNotNull(resolver.openOutputStream(uri)).use { out -> file.inputStream().use { it.copyTo(out) } }
-      resolver.update(uri, ContentValues().apply { put(MediaStore.Audio.Media.IS_PENDING, 0) }, null, null)
+      checkNotNull(resolver.openOutputStream(uri)).use(write)
+      resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+      return uri
     } catch (e: Exception) {
       resolver.delete(uri, null, null)
       throw e
@@ -211,6 +246,7 @@ class Library(private val context: Context) {
 
   companion object {
     const val SAMPLE = "sample"
+    const val EPUB = "application/epub+zip"
   }
 
   private fun save(b: Book) {
@@ -218,7 +254,7 @@ class Library(private val context: Context) {
     val tmp = File(file.path + ".part")
     tmp.writeText(JSONObject().apply {
       put("title", b.title); put("kind", b.kind); put("stage", b.stage.name)
-      put("progress", b.progress.toDouble()); put("error", b.error)
+      put("progress", b.progress.toDouble()); put("error", b.error); put("textFirst", b.textFirst.name)
       put("chapters", JSONArray(b.chapters.map { JSONObject().put("title", it.title).put("seconds", it.seconds).put("ready", it.ready) }))
     }.toString())
     tmp.renameTo(file)
@@ -234,7 +270,7 @@ class Library(private val context: Context) {
           file.parentFile!!.name, o.getString("title"), o.getString("kind"),
           Stage.entries.find { it.name == o.getString("stage") } ?: Stage.STOPPED, o.optDouble("progress", 0.0).toFloat(),
           List(c.length()) { c.getJSONObject(it).run { AudioChapter(getString("title"), getDouble("seconds"), getBoolean("ready")) } },
-          o.optString("error"),
+          o.optString("error"), TextFirst.entries.find { it.name == o.optString("textFirst") } ?: TextFirst.NO,
         )
       }.getOrNull()
     }
