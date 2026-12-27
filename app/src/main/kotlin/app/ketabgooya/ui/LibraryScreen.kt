@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import app.ketabgooya.Book
 import app.ketabgooya.Library
 import app.ketabgooya.Player
+import app.ketabgooya.Power
 import app.ketabgooya.R
 import app.ketabgooya.Stage
 import app.ketabgooya.book.SpeechText.persianDigits
@@ -68,6 +69,8 @@ fun status(b: Book, player: Player): String {
   val place = player.places[b.id]
   val ready = b.ready.size
   return when {
+    Power.holds(b) && ready == 0 -> "منتظر شارژر"
+    Power.holds(b) -> "${persianDigits(ready)} فصل آماده‌ی شنیدن • بقیه منتظر شارژر"
     b.stage == Stage.FAILED && ready == 0 -> b.error
     ready == 0 && b.stage == Stage.WAITING -> "در نوبت ساخت"
     ready == 0 && b.working -> "فصل اول در حال ساخت است"

@@ -19,7 +19,14 @@ The form follows [Keep a Changelog](https://keepachangelog.com), the numbers [Se
 - A sample book, نامه‌ی ناخدا, ready to be played. Who deletes it does not get it again.
 - A book heard to its end is now shown as finished (تمام شد), and playing it again starts at the beginning.
 - The button that adds a book has a name for screen readers.
+- Sentences are no longer broken in the middle in books that have no space after a full stop (`نداری.تو هنوز`), and an ellipsis is a short breath.
+- An indented quotation is one paragraph, no longer one for each line.
+- Page headers under a website's stamp are recognised, and an ornament beside them no longer stops a sentence that goes on over the page.
+- `۶۶۸ هـق` is read as هجری قمری.
+- In novels that mark speakers with signs (`_سلام`, `+سلام`), each speaker gets a paragraph.
 - About: who made the app, and a story in Persian of how it reads a book.
+- Books are made while the phone is plugged in, and wait for the charger otherwise. On battery the app asks first, and a setting turns this off.
+- A chapter whose making was stopped goes on where it was, rather than from its start.
 
 ## [0.1.0] - 2026-12-26
 

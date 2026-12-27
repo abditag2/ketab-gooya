@@ -1,12 +1,15 @@
 package app.ketabgooya.ui
 
 import android.content.Intent
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -17,6 +20,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -25,11 +29,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import app.ketabgooya.Power
 
 private val CREDITS = listOf(
   "صدا: pocket-tts-farsi-v2، CC BY-NC 4.0 (غیرتجاری)" to "https://huggingface.co/mehdi-hf/pocket-tts-farsi-v2",
@@ -51,6 +58,17 @@ fun SettingsScreen(onCorrections: () -> Unit, onBack: () -> Unit) {
     },
   ) { padding ->
     Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp)) {
+      Row(
+        Modifier.fillMaxWidth().toggleable(Power.onlyPlugged, role = Role.Switch) { Power.change(context.applicationContext, it) }.padding(vertical = 8.dp),
+        Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
+      ) {
+        Column(Modifier.weight(1f)) {
+          Text("ساختن کتاب فقط هنگام شارژ", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+          Text("کتاب‌ها منتظر می‌مانند تا گوشی را به شارژ بزنید، تا باتری خالی نشود.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(Power.onlyPlugged, null)
+      }
+      Spacer(Modifier.height(16.dp))
       Text("تلفظ", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
       Text("اگر اسمی اشتباه خوانده می‌شود، این‌جا درستش کنید.", color = MaterialTheme.colorScheme.onSurfaceVariant)
       Spacer(Modifier.height(8.dp))

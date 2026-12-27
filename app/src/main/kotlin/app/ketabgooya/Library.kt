@@ -22,6 +22,11 @@ import java.util.UUID
 class App : Application() {
   val library by lazy { Library(this) }
   val player by lazy { Player(this) }
+
+  override fun onCreate() {
+    super.onCreate()
+    Power.watch(this)
+  }
 }
 
 val Context.library get() = (applicationContext as App).library
@@ -42,6 +47,7 @@ data class Book(
   val title: String,
   val kind: String,  // pdf, epub or txt
   val stage: Stage = Stage.WAITING,
+  val onBattery: Boolean = false,  // the reader wants it made without a charger
   val progress: Float = 0f,  // of making the whole book
   val chapters: List<AudioChapter> = emptyList(),
   val error: String = "",
@@ -176,7 +182,7 @@ class Library(private val context: Context) {
 
   /** Forgets the audio so that the book is made again; what was read of it stays. */
   fun remake(id: String) = synchronized(this) {
-    update(id) { it.copy(stage = Stage.WAITING, progress = 0f, chapters = emptyList(), error = "", run = it.run + 1) }
+    update(id) { it.copy(stage = Stage.WAITING, onBattery = false, progress = 0f, chapters = emptyList(), error = "", run = it.run + 1) }
     File(dir(id), "audio").deleteRecursively()
   }
 
@@ -263,7 +269,7 @@ class Library(private val context: Context) {
   private fun save(b: Book) {
     val file = File(dir(b.id), "book.json")
     val tmp = File(file.path + ".part")
-    tmp.writeText(JSONObject().apply {
+    tmp.writeText(JSONObject().put("onBattery", b.onBattery).apply {
       put("title", b.title); put("kind", b.kind); put("stage", b.stage.name)
       put("progress", b.progress.toDouble()); put("error", b.error); put("textFirst", b.textFirst.name); put("from", b.from)
       put("chapters", JSONArray(b.chapters.map { JSONObject().put("title", it.title).put("seconds", it.seconds).put("ready", it.ready) }))
@@ -279,7 +285,7 @@ class Library(private val context: Context) {
         val c = o.getJSONArray("chapters")
         Book(
           file.parentFile!!.name, o.getString("title"), o.getString("kind"),
-          Stage.entries.find { it.name == o.getString("stage") } ?: Stage.STOPPED, o.optDouble("progress", 0.0).toFloat(),
+          Stage.entries.find { it.name == o.getString("stage") } ?: Stage.STOPPED, o.optBoolean("onBattery"), o.optDouble("progress", 0.0).toFloat(),
           List(c.length()) { c.getJSONObject(it).run { AudioChapter(getString("title"), getDouble("seconds"), getBoolean("ready")) } },
           o.optString("error"), TextFirst.entries.find { it.name == o.optString("textFirst") } ?: TextFirst.NO,
           o.optString("from"),
