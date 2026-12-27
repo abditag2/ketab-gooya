@@ -16,6 +16,8 @@ The form follows [Keep a Changelog](https://keepachangelog.com), the numbers [Se
 - A sample book, نامه‌ی ناخدا, ready to be played. Who deletes it does not get it again.
 - A book heard to its end is now shown as finished (تمام شد), and playing it again starts at the beginning.
 - The button that adds a book has a name for screen readers.
+- Sentences are no longer broken in the middle in books that have no space after a full stop (`نداری.تو هنوز`), and an ellipsis is a short breath.
+- In novels that mark speakers with signs (`_سلام`, `+سلام`), each speaker gets a paragraph.
 - About: who made the app, and a story in Persian of how it reads a book.
 
 ## [0.1.0] - 2026-12-26

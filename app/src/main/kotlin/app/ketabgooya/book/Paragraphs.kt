@@ -13,6 +13,7 @@ import kotlin.math.abs
 object Paragraphs {
   /** To be called when headers and notes are marked. */
   fun mend(pages: List<Page>) {
+    talk(pages)
     var before: Page? = null
     for (p in pages) {
       partHeadings(text(p).filter { it.role == Role.BODY })
@@ -27,6 +28,14 @@ object Paragraphs {
       before = p
     }
   }
+
+  /** Novels from the web give each speaker a sign: `_سلام`, `+سلام`, `*سلام`. Where that is the custom, such a line starts a paragraph. */
+  private fun talk(pages: List<Page>) {
+    val said = pages.flatMap(::text).filter { it.role == Role.BODY && SPEAKER.containsMatchIn(it.text) }
+    for ((_, l) in said.groupBy { it.text.trimStart().first() }) if (l.size >= 3) l.forEach { it.start = true }
+  }
+
+  private val SPEAKER = Regex("^\\s*[_+*×]\\s?[\\u0621-\\u06CC«\"]")
 
   /** On a justified page, a line with extra space above that stops early, and not at a sentence's end, is a heading. */
   private fun partHeadings(l: List<Line>) {
