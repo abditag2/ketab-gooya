@@ -74,7 +74,7 @@ class BookTextTest {
   }
 
   @Test fun htmlDropsNotesAndKeepsHeadings() {
-    val parts = TextFiles.html("<html><head><title>x</title></head><body><h1>فصل&nbsp;یک</h1><p>سلام<sup>1</sup> <b>دنیا</b> &amp; ما</p><aside>پانویس</aside></body></html>")
+    val parts = TextFiles.html("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.1//EN\" \"x.dtd\">\n<html><head><title>x</title></head><body><h1>فصل&nbsp;یک</h1><p>سلام<sup>1</sup> <b>دنیا</b> &amp; ما</p><aside>پانویس</aside></body></html>")
     assertEquals(listOf(Part.Title("فصل یک"), Part.Paragraph("سلام دنیا & ما")), parts)
   }
 

@@ -26,6 +26,7 @@ Android asks once whether to allow installing from your browser or file manager.
 - **Leaves out what should not be heard**: headers, footers, page numbers, footnotes, imprint pages, lists of sources.
 - **Joins sentences and paragraphs** that run over a page.
 - **The text along with the voice**: see what was read from the page, follow it, and touch a sentence to hear it.
+- **A copy to read**: any book can be saved as an EPUB file with its clean text, for the reading app of your choice.
 - **One natural voice**, رویا, which also says foreign words the way a Persian reader does. Making a book takes a while: it all happens on the phone.
 - **A simple player**: chapters, speed, sleep timer, lock-screen buttons, and it remembers the place in every book.
 - **Saves the audio** as one file or a file for each chapter. A word that sounds wrong can be corrected.
