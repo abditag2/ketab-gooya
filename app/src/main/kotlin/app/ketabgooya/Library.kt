@@ -47,10 +47,16 @@ data class Book(
 /** The books, each in its own folder: `source.<kind>`, `book.json`, `text/` (what was read), `audio/`. */
 class Library(private val context: Context) {
   private val root = File(context.filesDir, "books").apply { mkdirs() }
-  private val state = MutableStateFlow(load())
-  val books: StateFlow<List<Book>> = state
-
   private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+  private val state: MutableStateFlow<List<Book>>
+  val books: StateFlow<List<Book>>
+
+  init {
+    addSample()
+    state = MutableStateFlow(load())
+    books = state
+  }
+
   private val fixes = MutableStateFlow(loadFixes())
 
   /** Words the reader corrected: as printed to as it should be said. */
@@ -67,6 +73,27 @@ class Library(private val context: Context) {
     .filter { it.size > 1 }.map { Sentence(it[0].toInt(), it[1], it.size > 2) }
 
   fun book(id: String) = state.value.find { it.id == id }
+
+  /** Puts the short story from the assets in a new library, ready to be heard. Once: who deletes it does not get it again. */
+  private fun addSample() {
+    if (prefs.getBoolean("sample", false)) return
+    if (root.list().isNullOrEmpty()) runCatching {
+      for (path in listOf("", "/audio")) {
+        val to = File(dir(SAMPLE), path).apply { mkdirs() }
+        for (name in context.assets.list("sample$path").orEmpty().filter { '.' in it }.sortedBy { it == "book.json" }) {
+          context.assets.open("sample$path/$name").use { i -> File(to, name).outputStream().use { i.copyTo(it) } }
+        }
+      }
+    }.onFailure { dir(SAMPLE).deleteRecursively() }
+    prefs.edit().putBoolean("sample", true).apply()
+  }
+
+  /** True the first three times the app is opened. */
+  fun isNewHere(): Boolean {
+    val opened = prefs.getInt("opened", 0)
+    if (opened < 3) prefs.edit().putInt("opened", opened + 1).apply()
+    return opened < 3
+  }
 
   /** Copies a file into the library, or finds the book when it is already there. Throws [IllegalArgumentException] with a message for the reader. */
   fun add(uri: Uri): Book {
@@ -180,6 +207,10 @@ class Library(private val context: Context) {
       resolver.delete(uri, null, null)
       throw e
     }
+  }
+
+  companion object {
+    const val SAMPLE = "sample"
   }
 
   private fun save(b: Book) {

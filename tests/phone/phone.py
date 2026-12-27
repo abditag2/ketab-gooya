@@ -88,7 +88,7 @@ def screen():
 
 
 def tap(words):
-    for t, (x0, y0, x1, y1) in screen():
+    for t, (x0, y0, x1, y1) in sorted(screen(), key=lambda s: s[0] != words):  # the whole text first, then a part of one
         if words in t: adb('shell', 'input', 'tap', str((x0 + x1) // 2), str((y0 + y1) // 2)); return True
     print('not on the screen:', words); return False
 

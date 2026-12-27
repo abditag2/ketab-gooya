@@ -12,6 +12,10 @@ The form follows [Keep a Changelog](https://keepachangelog.com), the numbers [Se
 - "Make again" in a book's menu, for after correcting words. Corrections now also work for words in Latin letters.
 - A footnote number between two words no longer glues them together; خونة تو is read as خونه‌ی تو.
 - While a book is made, the app says why that takes time.
+- For new users: a welcome page the first three times the app is opened, a help button on the first page, and the three steps on it until there is a book.
+- A sample book, نامه‌ی ناخدا, ready to be played. Who deletes it does not get it again.
+- A book heard to its end is now shown as finished (تمام شد), and playing it again starts at the beginning.
+- The button that adds a book has a name for screen readers.
 - About: who made the app, and a story in Persian of how it reads a book.
 
 ## [0.1.0] - 2026-12-26

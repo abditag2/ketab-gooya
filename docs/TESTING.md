@@ -11,6 +11,7 @@ The first and third run for every pull request (`.github/workflows/test.yml`).
 
 ## The test books
 
+- **The sample book in the app** (`app/src/main/assets/sample/`) is the same story, already spoken. After a change of the voice, make it again: `pip install av numpy`, then `python scripts/make_sample_book.py "نامه‌ی ناخدا"`.
 - **`tests/books/sample.pdf`** is a small novel written for this project, free to use. It has what goes wrong in real books: running headers, page numbers,
   footnotes under a line, a short first page, and sentences that run over the page. `sample.txt` is what a listener should hear. `make_sample.py` prints both.
 - **28 real books and journals** are listed in `cleaner/books.csv` with links and checksums. They belong to their authors, so they are not in this repository:

@@ -25,6 +25,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import app.ketabgooya.ui.BookScreen
 import app.ketabgooya.ui.CorrectionsScreen
+import app.ketabgooya.ui.GuideScreen
 import app.ketabgooya.ui.KetabTheme
 import app.ketabgooya.ui.LibraryScreen
 import app.ketabgooya.ui.SettingsScreen
@@ -40,12 +41,14 @@ class MainActivity : ComponentActivity() {
     super.onCreate(savedInstanceState)
     enableEdgeToEdge()
     if (savedInstanceState == null) incoming = file(intent)
+    val welcome = savedInstanceState == null && incoming == null && library.isNewHere()
     // books that were being made when the phone was turned off
     Maker.wake(this)
     setContent {
       var openBook by rememberSaveable { mutableStateOf<String?>(null) }
       var settings by rememberSaveable { mutableStateOf(false) }
       var corrections by rememberSaveable { mutableStateOf(false) }
+      var guide by rememberSaveable { mutableStateOf(welcome) }
       val snackbar = remember { SnackbarHostState() }
       LaunchedEffect(incoming) {
         val uri = incoming ?: return@LaunchedEffect
@@ -53,6 +56,7 @@ class MainActivity : ComponentActivity() {
         runCatching { withContext(Dispatchers.IO) { library.add(uri) } }.onSuccess {
           corrections = false
           settings = false
+          guide = false
           openBook = it.id
           if (it.stage == Stage.WAITING) Maker.start(this@MainActivity, it.id)
           if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
@@ -70,12 +74,13 @@ class MainActivity : ComponentActivity() {
       KetabTheme {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
           val id = openBook?.takeIf { library.book(it) != null }
-          BackHandler(corrections || settings || id != null) { if (corrections) corrections = false else if (settings) settings = false else openBook = null }
+          BackHandler(guide || corrections || settings || id != null) { if (guide) guide = false else if (corrections) corrections = false else if (settings) settings = false else openBook = null }
           when {
+            guide -> GuideScreen { guide = false }
             corrections -> CorrectionsScreen(library) { corrections = false }
             settings -> SettingsScreen({ corrections = true }) { settings = false }
             id != null -> BookScreen(library, player, id, snackbar) { openBook = null }
-            else -> LibraryScreen(library, player, incoming != null, snackbar, { incoming = it }, { openBook = it }) { settings = true }
+            else -> LibraryScreen(library, player, incoming != null, snackbar, { incoming = it }, { openBook = it }, { guide = true }) { settings = true }
           }
         }
       }

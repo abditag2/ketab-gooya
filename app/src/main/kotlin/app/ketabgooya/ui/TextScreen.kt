@@ -24,12 +24,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import app.ketabgooya.Book
 import app.ketabgooya.Library
 import app.ketabgooya.Player
@@ -49,6 +54,12 @@ fun TextScreen(book: Book, player: Player, library: Library, onClose: () -> Unit
     if (now >= 0 && !list.isScrollInProgress && list.layoutInfo.visibleItemsInfo.drop(1).dropLast(2).none { it.index == now }) list.animateScrollToItem(maxOf(0, now - 1))
   }
   Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+    // a dialog has a window of its own, whose clock and battery are white unless told otherwise
+    val view = LocalView.current
+    val light = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    SideEffect {
+      (view.parent as? DialogWindowProvider)?.window?.let { WindowCompat.getInsetsController(it, view).run { isAppearanceLightStatusBars = light; isAppearanceLightNavigationBars = light } }
+    }
     Scaffold(
       Modifier.fillMaxSize(),
       topBar = {

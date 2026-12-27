@@ -12,8 +12,8 @@ listen as soon as the first chapter is ready. No account, no internet, no cost.
 | Library | Playing | Chapters |
 |:---:|:---:|:---:|
 | <img src="screenshots/1-library.png" width="240" alt="The list of books, with the one being listened to on top"> | <img src="screenshots/2-playing.png" width="240" alt="A book playing: cover, big play button, back and forward"> | <img src="screenshots/3-chapters.png" width="240" alt="The chapters of a book and their lengths"> |
-| **Speed** | **Fixing a word** | **The app tells its story** |
-| <img src="screenshots/4-speed.png" width="240" alt="Choosing how fast the book is read"> | <img src="screenshots/5-words.png" width="240" alt="Writing how a word should be said"> | <img src="screenshots/6-story.png" width="240" alt="A page in Persian that explains how the app reads a book"> |
+| **For new users** | **Fixing a word** | **The app tells its story** |
+| <img src="screenshots/4-first.png" width="240" alt="The first page: three steps, a button to choose a book, and a sample to listen to"> | <img src="screenshots/5-words.png" width="240" alt="Writing how a word should be said"> | <img src="screenshots/6-story.png" width="240" alt="A page in Persian that explains how the app reads a book"> |
 
 ## Install
 
