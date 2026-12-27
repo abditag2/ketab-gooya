@@ -1,0 +1,9 @@
+# For coding agents
+
+Ketab Gooya turns Persian books into audiobooks on an Android phone. Readers are not technical: keep the app simple, and prefer small, plain solutions.
+
+- Map of the code and build commands: `README.md`. Models: `docs/MODELS.md`. Tests: `docs/TESTING.md`, with a guide for real books.
+- Quick check after any change: `scripts/test.sh`. After changes in `book/` or `ocr-core/`, also the sample book on a phone.
+- `cleaner/facts.py` and `app/.../book/Cleaner.kt` compute the same facts. Change both, then `python app_test.py` and `scripts/test.sh`.
+- No network permission in the app. No books, page pictures, recognised text, models, APKs or signing keys in git.
+- Kotlin: two spaces, no dependency without need. Words on the screen are Persian, short and friendly; comments and documents are plain English.

@@ -121,6 +121,16 @@ class BookTextTest {
     assertEquals(0, FrontMatter.end(pages.take(4), true))  // a book of such pages only is read whole
   }
 
+  @Test fun numberedHeadingsAreKnownWithoutLayout() {
+    for (t in listOf("فصل اول", "بخش ۳", "باب بیست و یکم", "فصل هفدهم", "گفتار دوم")) assertTrue(t, TextFiles.isNumberedHeading(t))
+    for (t in listOf("بخش بزرگی از زندگی", "فصل اول بود", "باب میل او", "فصل")) assertFalse(t, TextFiles.isNumberedHeading(t))
+  }
+
+  @Test fun aShortFirstPageIsNotFrontMatter() {
+    val page = listOf(Part.Title("فصل اول"), Part.Paragraph("باران از سر شب می‌بارید و کوچه‌های بندر خالی بود. ".repeat(3)))
+    assertEquals(1, FrontMatter.end(listOf(listOf(Part.Paragraph("چراغ‌های بندر")), page), false))
+  }
+
   @Test fun withoutHeadingsTheFirstPartsAreShort() {
     val c = Chapters.of(List(100) { Part.Paragraph("متن ".repeat(100)) })
     assertTrue(c[0].letters <= 6000 && c[1].letters in 6001..12_000 && c[2].letters > 12_000)

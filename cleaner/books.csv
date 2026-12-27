@@ -1,27 +1,29 @@
-name,kind,set,first_pages,source
-nap,novel,train,8 150,https://nogaam.com (Napeydaei)
-nesyan,novel,train,20 200,https://nogaam.com/book/2474/
-femin,book,train,20 150,https://nogaam.com (Living a Feminist Life)
-neghab,book,train,24 150,https://nogaam.com (Neghab Oftad)
-eshgh,novel,train,1 258,https://dl.charbzaban.com/charbzaban/eshgh-va-ghoror.pdf
-boof,novel,train,2 70,https://archive.org/details/SadeghHedayatBoofeKoor
-bist,book,train,8 128,https://commons.wikimedia.org/wiki/File:BistMaqaleh.pdf
-journal,other,train,0 84,https://commons.wikimedia.org/wiki/File:مطالعات تاریخ فرهنگی - دوره ۳ - شماره ۹ - پاییز ۱۳۹۰.pdf
-j12,other,train,20 100,https://commons.wikimedia.org/wiki/File:مطالعات تاریخ فرهنگی - دوره ۱۲ - شماره ۴۳ - بهار ۱۳۹۹.pdf
-j15,other,train,4 70,https://commons.wikimedia.org/wiki/File:مطالعات تاریخ فرهنگی - دوره ۱۵ - شماره ۵۸ - زمستان ۱۴۰۲.pdf
-khuz,book,train,20 120,https://commons.wikimedia.org/wiki/File:سفرنامه خوزستان، نوشته رضاشاه.pdf
-maz,book,train,14 60,https://commons.wikimedia.org/wiki/File:سفرنامه مازندران، نوشته رضاشاه.pdf
-khor,book,train,28 300,https://commons.wikimedia.org/wiki/File:سفرنامه از خراسان تا بختیاری1.pdf
-zanan,book,tuned,20 60,https://archive.org/details/fxbymmbe_hi2_20181223
-najm,book,tuned,34 140,https://archive.org/details/SafarnamehKhouzestan
-france,book,tuned,30 90,https://archive.org/details/abu-abdurahman-kurdi-f_barid_20171229_0242
-elahiat,book,tuned,10 24,https://archive.org/details/20200408_20200408_1208
-avant,novel,tuned,30 200,https://nogaam.com (Fifth Generation Avant-gardes 2)
-moori,novel,tuned,20 40,https://nogaam.com (Moori)
-gods,novel,unseen,8,https://nogaam.com/book/2486/
-soole,novel,unseen,88,https://nogaam.com/book/2493/
-parvaneh,novel,unseen,214,https://nogaam.com/book/2475/
-jang,other,unseen,1,https://archive.org/details/fxbymmbe_hi2_20181015
-khoshunat,book,unseen,20,https://archive.org/details/20200415_20200415_2333
-taef,book,unseen,30,https://archive.org/details/hvhjkl_mail
-hozur,other,unseen,4,https://archive.org/details/20190923_20190923_1116
+name,kind,set,first_pages,source,sha256
+nap,novel,train,8 150,https://nogaam.com/sites/default/files/Napeydaei_Final97819096411365b.pdf,1d5eff52601226632c92727977d66ad152cb504c03973a8eb070a57d8551bf1c
+nesyan,novel,train,20 200,https://nogaam.com/sites/default/files/Nesyan%20Vol.III%20e-Book.pdf,249e3717b5c104305754b1587b6faddf3da64701efd48133ef59f4918d9bbfe9
+femin,book,train,20 150,https://nogaam.com/sites/default/files/Living%20A%20Feminist%20e-book.pdf,3480e1317758d01e72343b040b5b9cba29f2814279036d2ce03b7612880e60b1
+neghab,book,train,24 150,https://nogaam.com/sites/default/files/Neghaab%20Oftad%20e-Book.pdf,0b8717cc0a585cab701df1216bfd6a0248179a58b5a48b85e3f5ddde6229dd3e
+eshgh,novel,train,1 258,https://dl.charbzaban.com/charbzaban/eshgh-va-ghoror.pdf,d644b4ffb8a15faaa73db5e2e47399b9b952cf3facb22be0dc7a0b5c3fb5f712
+boof,novel,train,2 70,https://archive.org/details/SadeghHedayatBoofeKoor,ddc9d9e343e6007e67bd7cf1e33fac414bb46d06c9c3ca2925dae17e9f69338d
+bist,book,train,8 128,https://commons.wikimedia.org/wiki/File:BistMaqaleh.pdf,3ab739690d04d4e1f4fc2a7ddd097f69ea304658882e400d1ba0c97ffd91c53d
+journal,other,train,0 84,https://commons.wikimedia.org/wiki/File:مطالعات تاریخ فرهنگی - دوره ۳ - شماره ۹ - پاییز ۱۳۹۰.pdf,88764773551a28426419a0c7d53ffdca7042eb2c56b2d0ae61de1e209e134b99
+j12,other,train,20 100,https://commons.wikimedia.org/wiki/File:مطالعات تاریخ فرهنگی - دوره ۱۲ - شماره ۴۳ - بهار ۱۳۹۹.pdf,83e40bdd039fcdd5e98b20c5bbf88cf928206da1260ad5ba82d748409b208f9a
+j15,other,train,4 70,https://commons.wikimedia.org/wiki/File:مطالعات تاریخ فرهنگی - دوره ۱۵ - شماره ۵۸ - زمستان ۱۴۰۲.pdf,28036f3177cfae01bdc00116bb1379a0912ab981d325293dcc95e0836be9b01f
+khuz,book,train,20 120,https://commons.wikimedia.org/wiki/File:سفرنامه خوزستان، نوشته رضاشاه.pdf,7fe9a2633c3177800edf66846fc1940c81c5daf7cf4f2668b126b7d22506154f
+maz,book,train,14 60,https://commons.wikimedia.org/wiki/File:سفرنامه مازندران، نوشته رضاشاه.pdf,ee92fc5585e685d327e26e8e51fd4093e1f8f1332d62c52716f2931fd68979de
+khor,book,train,28 300,https://commons.wikimedia.org/wiki/File:سفرنامه از خراسان تا بختیاری1.pdf,b8205686125bd21e0447816d501609ad114ebfe0e5763644ef1d6e3830967dcd
+zanan,book,tuned,20 60,https://archive.org/details/fxbymmbe_hi2_20181223,05311b4d7896d52fb9e91ba2ed211aaf5a30a689c37027290650c3cd5580ce11
+najm,book,tuned,34 140,https://archive.org/details/SafarnamehKhouzestan,d5c3d21250be856001afc1155a4e3c20137334655cce8e71f7dc1ccfa5153205
+france,book,tuned,30 90,https://archive.org/details/abu-abdurahman-kurdi-f_barid_20171229_0242,7a0a0681661c22665ad888f070ef191fcc9add0232736639055cf2bd14cce484
+elahiat,book,tuned,10 24,https://archive.org/details/20200408_20200408_1208,64468e7b5941f4ec0488525eacffdeb6d8abe36cfa74d0d9d73685a66de54ec0
+avant,novel,tuned,30 200,https://nogaam.com/sites/default/files/Fifth%20Gen%20Avant-gardes%20Vol2%20e-Book.pdf,9b8c5909a762f4438a2fed43bbcf6029c17d78d8045952558ae674ebf45e236b
+moori,novel,tuned,20 40,https://nogaam.com/sites/default/files/97819096411259b_Moori.pdf,a30b439efb74cd715321d1800a0327ace655f0aa99187bff9fb83001179bf228
+gods,novel,unseen,8,https://nogaam.com/sites/default/files/The%20Laughter%20of%20The%20Gods%20e-book%20v4.pdf,49c3e4663f20f3b1289bfad17787f37b2bc891dc20ae0041273b14477cd9c96c
+soole,novel,unseen,88,https://nogaam.com/sites/default/files/Soole%20e-Book.pdf,5398eb7951cc5c66be8fa17dd63ac2977481f9e8238a02d0d8037442743f7a8a
+parvaneh,novel,unseen,214,https://nogaam.com/sites/default/files/Maat-e-Parvaneh%20eBook.pdf,d30c6d9f716b13ec0952f6dce3b9073b636b8281fd5a4cfe51363bff04fc5ceb
+jang,other,unseen,1,https://archive.org/details/fxbymmbe_hi2_20181015,f59e63ad9cce0adbd40f28056a88fc44021223a4262e417495709a124b784e92
+khoshunat,book,unseen,20,https://archive.org/details/20200415_20200415_2333,da4fa022a0cc1477739eee9c0f3ea8d097af2f6e7ec4b7bede88f19b7eb99bec
+taef,book,unseen,30,https://archive.org/details/hvhjkl_mail,6fc4ff48ac5fb5f9d733f6f2f695a3648c42dac1f3315c3e09b0c516b2d4f0a6
+hozur,other,unseen,4,https://archive.org/details/20190923_20190923_1116,9dfb1431caa618de855cedb2014bdfe284c19f5b6c1c89402890f6adabc0d7a6
+doris,novel,stamp,,https://nogaam.com/sites/default/files/97819096411266b_Doris.pdf,af821018f4bd4b2a067d99686c6d3662041bf6b9cafdbaeb51a9c03b407b522e
+jazireh,book,stamp,,https://nogaam.com/sites/default/files/Jazireh%20Salakhi%209781909641105.pdf,1eaf1ac31977e581c75bd55643ea8db7e60ae3277cae927aa01f283fd24b211f

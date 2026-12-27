@@ -4,3 +4,4 @@ rapidfuzz
 opencv-python-headless
 pillow
 pypdfium2
+ketab-ocr==1.8.1  # only read.py

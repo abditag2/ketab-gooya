@@ -66,7 +66,7 @@ class PdfBook(private val pdf: File, workDir: File) {
     /** Notes, tables, pictures and code are for the eye: they are not read aloud. */
     fun part(b: Block): Part? = when (b.kind) {
       Block.Kind.HEADING -> Part.Title(b.text)
-      Block.Kind.PARAGRAPH -> Part.Paragraph(b.text)
+      Block.Kind.PARAGRAPH -> if (TextFiles.isNumberedHeading(b.text)) Part.Title(b.text) else Part.Paragraph(b.text)
       Block.Kind.COUPLET -> Part.Paragraph(b.parts.joinToString("، ") + ".")
       else -> null
     }

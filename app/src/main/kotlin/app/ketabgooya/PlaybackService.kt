@@ -2,8 +2,10 @@ package app.ketabgooya
 
 import android.app.PendingIntent
 import android.content.Intent
+import androidx.annotation.OptIn
 import androidx.media3.common.Player.COMMAND_SEEK_BACK
 import androidx.media3.common.Player.COMMAND_SEEK_FORWARD
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.session.CommandButton
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
@@ -12,6 +14,7 @@ import androidx.media3.session.MediaSessionService
 class PlaybackService : MediaSessionService() {
   private var session: MediaSession? = null
 
+  @OptIn(UnstableApi::class)  // where the buttons stand
   override fun onCreate() {
     super.onCreate()
     val open = PendingIntent.getActivity(this, 1, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)

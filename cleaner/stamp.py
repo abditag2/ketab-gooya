@@ -1,5 +1,5 @@
 """Prints made-up margins onto real pages of books the model never saw. Writes PDFs of images and the true labels."""
-import random,json,io,sys,numpy as np,cv2,pypdfium2 as pdfium
+import random,json,io,os,numpy as np,cv2,pypdfium2 as pdfium
 from PIL import Image,ImageDraw,ImageFont
 from made_up import style,margins,notes
 FT='/usr/share/fonts/truetype/'; FONTS=[FT+x for x in('noto/NotoNaskhArabic-Regular.ttf','vazirmatn/Vazirmatn-Regular.ttf','noto/NotoSansArabic-Regular.ttf','dejavu/DejaVuSans.ttf','noto/NotoNaskhArabic-Bold.ttf')]
@@ -36,6 +36,7 @@ def book(n):
         truth.append(dict(top=top*.85/C.height,foot=(fy-.4*fp)/C.height if N else 1,bottom=.948,head=[t for t,_ in H],tail=[t for t,_ in Fo],notes=N)); pages.append(scan(C,r) if bad else C)
     pages[0].save(f'work/stamped/s{n}.pdf',save_all=True,append_images=pages[1:],resolution=150); json.dump(truth,open(f'work/stamped/s{n}.truth','w'),ensure_ascii=False); return pages
 if __name__=='__main__':
+    os.makedirs('work/stamped',exist_ok=True)
     S=Image.new('L',(12*250,2*390),128)
     for n in range(12):
         P=book(n)

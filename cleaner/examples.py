@@ -6,7 +6,7 @@ import csv,json,os,random,numpy as np
 from multiprocessing import Pool
 from facts import feats,prep
 from made_up import dress
-BOOKS=list(csv.DictReader(open('books.csv')))
+BOOKS=[b for b in csv.DictReader(open('books.csv')) if b['set']!='stamp']
 def aug(ps,ys,r):
     """the same pages as another book might have them: no footnote line, other margins, misread letters, fewer pages"""
     drop=r.random()<.35; sy=r.uniform(.9,1.08); dy=r.uniform(-.03,.05); noise=r.choice([0,.03,.08]); a=r.randrange(0,5); b=r.randrange(8,13); out=[];oy=[]

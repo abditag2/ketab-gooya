@@ -24,6 +24,14 @@ object TextFiles {
 
   fun isHeading(s: String) = s.length <= 60 && HEADING.containsMatchIn(s) && s.last() !in ".،؛!؟?"
 
+  private val NUMBERED = Regex(
+    "(فصل|بخش|باب|گفتار|قسمت)[\\s\u200c]+([0-9۰-۹٠-٩]{1,3}|یک|دو|سه|چهار|پنج|شش|هفت|هشت|نه|ده|اول|نخست|یکم|آخر|" +
+      "((بیست|سی|چهل|پنجاه) و )?(یکم|دوم|سوم|چهارم|پنجم|ششم|هفتم|هشتم|نهم)|(یاز|دواز|سیز|چهار|پانز|شانز|هف|هج|نوز)?دهم|بیستم|سی[\u200c ]?ام|چهلم|پنجاهم)",
+  )
+
+  /** A line that can only be a chapter's heading, even on a printed page whose layout does not show it. */
+  fun isNumberedHeading(s: String) = NUMBERED.matches(s.trim())
+
   fun decode(bytes: ByteArray): String {
     if (bytes.size >= 2 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xFE.toByte()) return String(bytes, Charsets.UTF_16LE).drop(1)
     if (bytes.size >= 2 && bytes[0] == 0xFE.toByte() && bytes[1] == 0xFF.toByte()) return String(bytes, Charsets.UTF_16BE).drop(1)

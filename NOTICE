@@ -1,0 +1,23 @@
+Ketab Gooya
+Copyright 2026 the Ketab Gooya contributors
+Licensed under the Apache License, Version 2.0 (see LICENSE), except for the parts below.
+
+ocr-core/ is a modified Kotlin port of Ketab OCR (Copyright Nima Akbarzadeh, @iw4p, Apache-2.0,
+https://github.com/iw4p/ketab-ocr) from ketab-ocr-apps (Copyright 2026 Saeed Hoss and the ketab-ocr-apps contributors,
+MIT, https://github.com/saeid-h/ketab-ocr-apps). See licenses/ketab-ocr-apps-NOTICE.txt. Parts that the app does not
+use were removed; PrintedLines.kt, Page.rules and small changes in Analyze.kt and BookJob.kt were added.
+
+Four files in app/src/main/kotlin/app/ketabgooya/voice/ (EnglishPhonemizer, PersianTextNormalizer,
+PersianPhonemeMapper, LanguageSpanSplitter) and app/src/main/assets/lexicon_en.tsv are derived from tiny-ava
+(Mehdi Allahyari, Apache-2.0, https://github.com/mallahyari/tiny-ava). The Kotlin files were modified.
+
+The Vazirmatn font is under the SIL Open Font License 1.1 (licenses/Vazirmatn-OFL-1.1.txt).
+
+The models are not in this repository, but in the app files (APK) made from it. Each keeps its own licence:
+  Ketab OCR reader and book models        Apache-2.0    https://huggingface.co/iw4p/ketab-ocr
+    (line finder and English reader: PaddleOCR PP-OCRv5, PaddlePaddle Authors, Apache-2.0)
+  Homo-GE2PE Persian                      MIT           https://huggingface.co/MahtaFetrat/Homo-GE2PE-Persian
+  Powered by tiny-ava                     CC BY 4.0     https://huggingface.co/mehdi-hf/tiny-ava
+    (Mehdi Allahyari / OncillaAI)
+  pocket-tts-farsi-v2                     CC BY-NC 4.0  https://huggingface.co/mehdi-hf/pocket-tts-farsi-v2
+    ONNX files by mrfakename. NON-COMMERCIAL: an app file that holds these voices may not be sold.
