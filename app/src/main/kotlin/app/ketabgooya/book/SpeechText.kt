@@ -5,7 +5,7 @@ object SpeechText {
   /** What the voice says in one go, and the silence after it. */
   data class Utterance(val text: String, val pauseMs: Int)
 
-  private const val MAX_CHARS = 160
+  private const val MAX_CHARS = 240  // nearly every sentence is shorter, and is said in one breath
   private const val MAX_CLAUSE = 320  // words without any mark between them; the voice finds the places to breathe itself
   private const val PAUSE_CLAUSE = 180
   private const val PAUSE_NONE = 20

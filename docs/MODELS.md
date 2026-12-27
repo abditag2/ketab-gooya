@@ -86,13 +86,13 @@ a sentence made around it. More words without repeats are right: یکنفر is `
 a language model whose "words" are 80 ms pieces of sound, each a list of 32 numbers.
 
 1. The model first "hears" a short recording (`voice_f.bin`); what it remembers of it is kept, and gives the voice.
-2. It gets a phrase in phonemes, at most 17 tokens. `Phrases.kt` cuts longer clauses where a reader could breathe, such as before *va*, not after an ezafe or between *goft* and *ke*,
-   and joins very short ones.
+2. It gets a whole sentence in phonemes. Only one of more than 80 tokens (about 15 seconds) is cut by `Phrases.kt`, at a comma if there is one, or else where a reader could breathe,
+   such as before *va*, not after an ezafe or between *goft* and *ke*.
 3. `pocket_flow.onnx` makes one piece after the other, each from all before it and a little noise, until it says that the clause is over.
 4. `pocket_decoder.onnx` turns the pieces into 24 kHz sound, which is brought to one loudness and saved as AAC, 64 kbit/s, about 28 MB an hour.
 
-5. `Silence.kt` cuts the silence around each phrase, and any over 0.2 s inside it. The app sets the pauses itself: 0.14 s after a comma, 0.38 s after a sentence, 0.75 s after a paragraph.
-6. A phrase that takes a third longer than its letters should is made again, up to three times, and the shortest is kept: then the voice has said something that is not in the text.
+5. `Silence.kt` cuts the silence around each sentence, and any over 0.2 s inside it. The app sets the pauses between them itself: 0.38 s after a sentence, 0.75 s after a paragraph.
+6. A sentence that takes a third longer than its letters should is made again, up to three times, and the shortest is kept: then the voice has said something that is not in the text.
 
 **The recording matters more than any setting**, because the voice copies everything in it. `voice_f.bin` is our own: the published voice says one calm sentence
 (مادر از آن‌ها پرسید چه کسی حاضر است به جزیره برود.), and the
@@ -110,6 +110,17 @@ Measured by turning the speech back into text with a small recogniser ([Vosk](ht
 | the app's recording | 4.2 % |
 
 Then 63 other sentences of these books, said by the app itself: 5.8 % (names, dialect and a photographed chat among them), no stray words.
+
+**Whole sentences.** The authors of the voice advise against more than 18 tokens, because it was taught on pieces of about 11, so the app used to cut every sentence into pieces of up to 17.
+That was heard: each piece starts with a tone of its own, and with a small pause. The published voice reads whole sentences well, though. On 32 sentences of real books (22 to 110 tokens)
+and 24 long ones of our own; a wrong pause is 0.12 s or more of quiet where the text has no mark:
+
+| | wrong pauses in 100 words: books | own | wrong letters: books | own |
+|---|---|---|---|---|
+| pieces of up to 17 tokens, each begun with the one before it, which was already better than without | 5.8 | 3.2 | 3.2 % | 2.1 % |
+| whole sentences, two runs | 3.4 and 4.4 | 2.4 and 2.0 | 2.8 and 2.9 % | 1.9 and 1.8 % |
+
+The time it takes is the same.
 
 Less randomness did not help.
 

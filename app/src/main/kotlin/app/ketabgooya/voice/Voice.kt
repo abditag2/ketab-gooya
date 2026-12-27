@@ -32,14 +32,12 @@ class Voice(dir: File, private val front: FrontEnd, threads: Int) : AutoCloseabl
     speaker = step(Onnx.readFloats(File(dir, "voice_f.bin")), null, FloatArray(LATENT))
   }
 
-  /** Says one utterance as 24 kHz mono samples. */
+  /** Says one utterance, normally a whole sentence, as 24 kHz mono samples. */
   fun speak(text: String): FloatArray {
-    val parts = mutableListOf<FloatArray>()
-    for (clause in Phrases.join(front.clauses(text), tokenizer)) {
-      Phrases.cut(clause, tokenizer).forEachIndexed { i, phrase ->
-        if (parts.isNotEmpty()) parts += FloatArray(if (i == 0) CLAUSE_GAP else PHRASE_GAP)
-        parts += say(phrase)
-      }
+    val phrases = Phrases.cut(front.clauses(text), tokenizer)
+    val parts = phrases.flatMapIndexed { i, p ->
+      val gap = if (i == phrases.lastIndex) 0 else if (p.endsWith(",")) CLAUSE_GAP else PHRASE_GAP
+      listOf(say(p.removeSuffix(",")), FloatArray(gap))
     }
     return parts.fold(FloatArray(parts.sumOf { it.size }) to 0) { (out, at), p -> p.copyInto(out, at); out to at + p.size }.first
   }
@@ -119,8 +117,8 @@ class Voice(dir: File, private val front: FrontEnd, threads: Int) : AutoCloseabl
 
   companion object {
     const val SAMPLE_RATE = 24_000
-    private const val CLAUSE_GAP = 3400  // samples of silence after a comma
-    private const val PHRASE_GAP = 480  // and where a long clause had to be cut
+    private const val CLAUSE_GAP = 3400  // samples of silence after a comma where a very long sentence had to be cut
+    private const val PHRASE_GAP = 480  // and where there was no comma
     private const val TAIL = 3
     private const val TRIES = 3
 
