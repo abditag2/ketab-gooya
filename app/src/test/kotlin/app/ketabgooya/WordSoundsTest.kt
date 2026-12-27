@@ -18,6 +18,14 @@ class WordSoundsTest {
     for ((written, said, right) in rows) assertEquals(written, right.replace(" ", ""), fix(written, said).replace(" ", ""))
   }
 
+  @Test fun noEzafeThatNobodySays() {
+    assertEquals("ketAb rA xAnd", fix("کتاب را خواند", "ketAb rA-ye xAnd"))
+    assertEquals("dust va hamrAh", fix("دوست و همراه", "dust-e va hamrAh"))
+    assertEquals("?in ketAb", fix("این کتاب", "?in-e ketAb"))
+    assertEquals("barA-ye ?u", fix("برای او", "barAye-ye ?u"))
+    assertEquals("ketAb-e man", fix("کتاب من", "ketAb-e man"))
+  }
+
   @Test fun commonWordsAreSaidTheUsualWay() {
     assertEquals("kenAr-e panjare neSast", fix("کنار پنجره نشست", "kenAre-ye panjare neSast"))
     assertEquals("muhA-ye siyAhaS", fix("موهای سیاهش", "muhAye siyAhaS"))

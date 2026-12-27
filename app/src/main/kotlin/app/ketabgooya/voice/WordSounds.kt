@@ -24,8 +24,23 @@ class WordSounds(lines: Sequence<String>) {
     val words = written.map(::plain)
     val sounds = if (words.size == said.size) said else split(words, said) ?: return said
     if (words.any { it.isEmpty() } || sounds.any { EZAFE.replace(it, "").isEmpty() }) return said
-    val right = words.indices.map { word(words[it], sounds[it]) }
+    val right = unsaid(words, words.indices.map { word(words[it], sounds[it]) })
     return if (said.size > words.size) spaced(right, sounds, said) else right
+  }
+
+  /**
+   * An ezafe that the model writes and a narrator does not say, counted in eight hours of recordings: on را and این, before
+   * را و که است برای از (not در: it is also a door), and a second one on a word that already has one (`bedune-ye`).
+   */
+  private fun unsaid(words: List<String>, sounds: List<String>) = sounds.mapIndexed { i, q ->
+    val mark = EZAFE.find(q) ?: return@mapIndexed q
+    val base = q.substring(0, mark.range.first)
+    when {
+      words[i].last() == 'ی' && base.last() in "Aou" -> q  // barA-ye, ru-ye: the ending is the word's own
+      words[i] in NEVER || words.getOrNull(i + 1) in BEFORE -> base
+      mark.value == "-ye" && base.endsWith("e") && words[i].last() !in "هیاوآء" -> base.dropLast(1) + "-e"
+      else -> q
+    }
   }
 
   /** A written word that the model said as two (`?a?sAb xordkon`) keeps the model's space, unless the table changed it. */
@@ -85,6 +100,8 @@ class WordSounds(lines: Sequence<String>) {
   companion object {
     private const val LONGEST = 40  // words in a clause that is still taken apart
     private val EZAFE = Regex("-(ye|e)$")
+    private val NEVER = setOf("را", "این")
+    private val BEFORE = setOf("را", "و", "که", "است", "برای", "از")
     private val INSIDE = Regex("[Aou]ye$")
     private val DOUBLE = Regex("([^aeiouA])\\1")
     private val MARKS = Regex("[\\u064b-\\u0655\\u0670\\u0640]")
