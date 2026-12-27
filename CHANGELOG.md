@@ -9,7 +9,7 @@ The form follows [Keep a Changelog](https://keepachangelog.com), the numbers [Se
 - EPUB books: the first technical lines of each chapter's file (`<?xml …`) are no longer read aloud.
 - One natural voice, رویا, in a calm tone. The fast voices مانا and پریسا and the voice کاوه are gone, and with them the choice of voice.
 - Speech without the long waits before every phrase, and with far fewer words that are not in the book (see `docs/MODELS.md`, part 5).
-- The voice reads whole sentences in one breath, not in pieces: about a third fewer pauses in the wrong place, and one tone from beginning to end.
+- The voice reads whole sentences in one breath, not in pieces: about a third fewer pauses in the wrong place.
 - Very short clauses, like نه، are no longer stuttered, and single letters are said by name.
 - "See the text" (دیدن متن): the chapter as the voice got it, with the sentence being read marked. A touch on a sentence goes there.
 - Foreign words are said by the same voice, in the same breath.

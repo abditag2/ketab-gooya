@@ -112,7 +112,7 @@ Measured by turning the speech back into text with a small recogniser ([Vosk](ht
 Then 63 other sentences of these books, said by the app itself: 5.8 % (names, dialect and a photographed chat among them), no stray words.
 
 **Whole sentences.** The authors of the voice advise against more than 18 tokens, because it was taught on pieces of about 11, so the app used to cut every sentence into pieces of up to 17.
-That was heard: each piece starts with a tone of its own, and with a small pause. The published voice reads whole sentences well, though. On 32 sentences of real books (22 to 110 tokens)
+That was heard: each piece starts with a small pause. The published voice reads whole sentences well, though. On 32 sentences of real books (22 to 110 tokens)
 and 24 long ones of our own; a wrong pause is 0.12 s or more of quiet where the text has no mark:
 
 | | wrong pauses in 100 words: books | own | wrong letters: books | own |
@@ -120,7 +120,10 @@ and 24 long ones of our own; a wrong pause is 0.12 s or more of quiet where the 
 | pieces of up to 17 tokens, each begun with the one before it, which was already better than without | 5.8 | 3.2 | 3.2 % | 2.1 % |
 | whole sentences, two runs | 3.4 and 4.4 | 2.4 and 2.0 | 2.8 and 2.9 % | 1.9 and 1.8 % |
 
-The time it takes is the same.
+The time it takes is the same. Jumps of tone, counted by a small network taught for that, stay as they were: 6 to 7 in 100 seconds.
+
+A light training on whole sentences of a human narrator was tried too. It misread fewer letters (2.8 against 4.0 %) and jumped less in tone, but took over the narrator's stops for breath
+(6.1 against 2.8 wrong pauses in 100 words), so the app keeps the published voice.
 
 Less randomness did not help.
 
