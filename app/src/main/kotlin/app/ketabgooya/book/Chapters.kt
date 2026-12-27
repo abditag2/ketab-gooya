@@ -28,7 +28,8 @@ class Chapters {
   private val limit get() = if (title.isNotEmpty()) MAX_CHARS else minOf(MAX_CHARS, FIRST_CHARS shl count.coerceAtMost(8))
 
   fun add(p: Part): List<Chapter> {
-    val text = p.text.trim()
+    var text = p.text.trim()
+    if (p is Part.Title && BARE_NUMBER.matches(text)) text = "فصل " + text.filter(Char::isDigit)
     if (text.none { it.isLetterOrDigit() }) return emptyList()
     inSources = SOURCES.matches(text) || inSources && p !is Part.Title && !isProse(text)
     if (inSources || p !is Part.Title && CAPTION.containsMatchIn(text)) return emptyList()
@@ -74,6 +75,7 @@ class Chapters {
       "[\\d۰-۹.\\-–ـ\\s]*((فهرست )?(منابع|م[اآ]خذ)( و (م[اآ]خذ|منابع))?|کتاب[\\s\u200c]?نامه|کتاب[\\s\u200c]?شناسی|(sources|references|bibliography|works cited)( (in )?\\w+)?)[\\s:.]*",
       RegexOption.IGNORE_CASE,
     )
+    private val BARE_NUMBER = Regex("[-ـ–.\\s]*[0-9۰-۹٠-٩]{1,3}[-ـ–.\\s]*")
     private const val N = "[0-9۰-۹٠-٩]{1,3}"
     private val CAPTION = Regex("^\\(?(تصویر|شکل|نمودار|جدول|نقشه|عکس)\\s?(شماره.? )?$N\\s?[-ـ–:.].{0,200}$|^\\(?(منبع|م[اآ]خذ)\\s?:.{1,80}$")
     private val YEAR = Regex("[0-9۰-۹٠-٩]{4}")

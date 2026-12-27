@@ -20,9 +20,9 @@ object Paragraphs {
       val last = before?.let { text(it).last() }
       if (last != null && first.role == Role.BODY && last.role == Role.BODY) {
         val ended = ends(last.text)
-        val gap = gap(last, text(before))
+        val gap = gap(last, text(before) + text(p))  // both pages: a motto alone on its page is not a full line
         if (!ended && gap < 0.08) first.start = false
-        else if (ended && gap >= 0.08 || gap > 0.4) first.start = true  // a line that stops half way ends a paragraph, full stop or not
+        else if (gap >= 0.08 && (ended || text(before).size < 5) || gap > 0.4) first.start = true  // a line that stops half way ends a paragraph, full stop or not, and so does a motto
       }
       before = p
     }

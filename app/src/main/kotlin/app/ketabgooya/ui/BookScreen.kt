@@ -155,7 +155,7 @@ fun BookScreen(library: Library, player: Player, id: String, snackbar: SnackbarH
           snackbar.showSnackbar(message)
         }
       }
-      if (book.working) Text("هنوز همه‌ی کتاب ساخته نشده؛ فقط فصل‌های آماده ذخیره می‌شوند.", Modifier.padding(24.dp, 0.dp, 24.dp, 24.dp), style = MaterialTheme.typography.bodySmall)
+      if (book.stage != Stage.DONE) Text("هنوز همه‌ی کتاب ساخته نشده؛ فقط فصل‌های آماده ذخیره می‌شوند.", Modifier.padding(24.dp, 0.dp, 24.dp, 24.dp), style = MaterialTheme.typography.bodySmall)
     }
     Sheet.VOICE -> ModalBottomSheet(close) {
       var chosen by remember { mutableStateOf(book.voice) }
@@ -188,7 +188,7 @@ fun BookScreen(library: Library, player: Player, id: String, snackbar: SnackbarH
 private fun Making(book: Book, onStart: () -> Unit) {
   if (book.working) {
     Bar(book.progress, MaterialTheme.colorScheme.secondary)
-    Text("فصل اول در حال ساخت است", fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
+    Text(if (book.stage == Stage.WAITING) "در نوبت ساخت" else "فصل اول در حال ساخت است", fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
     Text(
       "به‌محض این‌که آماده شد می‌توانید گوش کنید. اگر از برنامه بیرون بروید، کار ادامه پیدا می‌کند.",
       textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -150,4 +150,15 @@ class BookTextTest {
     val t = listOf("تصویر ۱ نشان می‌دهد که این کاشی از آنِ قرن هفتم است.", "تصویر ۱ـ کاشی زرین فام نقش برجسته به رنگ مسی، کاشان", "(منبع: نگارنده)", "جدول ۲: شمار کتاب‌ها")
     assertEquals(t.take(1), Chapters.of(t.map(Part::Paragraph)).flatMap { it.paragraphs })
   }
+
+  @Test fun aBareNumberIsAChapter() {
+    val c = Chapters.of(listOf(Part.Title("۲۰"), Part.Paragraph("متن ".repeat(300)), Part.Title("- ۲۱ -"), Part.Paragraph("متن ".repeat(300))))
+    assertEquals(listOf("فصل ۲۰", "فصل ۲۱"), c.map { it.title })
+    assertEquals("فصل ۲۰", c[0].paragraphs[0])
+  }
+
+  @Test fun addressesAreNotSaid() {
+    assertEquals("کانال ما را ببینید.", SpeechText.clean("کانال ما telegram.me/some_novels را ببینید."))
+    assertEquals("رمان نو", SpeechText.clean("رمان نو @some_novels www.example.ir"))
+  }
 }

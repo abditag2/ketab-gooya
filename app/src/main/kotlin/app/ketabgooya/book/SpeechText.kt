@@ -16,7 +16,7 @@ object SpeechText {
   private val BRACKET_MARK = Regex("\\s?[(\\[]\\s?(?:$DIGIT{1,3}|\\*+)\\s?[)\\]]")
   private val GLUED_MARK = Regex("(?<=$LETTER)(?:$DIGIT{1,2}|\\*+)(?!$DIGIT)(?=[\\s.,،؛:!؟»)]|$)")
   private val STARS = Regex("[*†‡■□●•▪◆]+")
-  private val URL = Regex("(?:https?://|www\\.)\\S+")
+  private val URL = Regex("(?:https?://|www\\.)\\S+|\\b[\\w-]+(?:\\.[\\w-]+)*\\.(?:com|ir|org|net|me)\\b\\S*|[@＠]\\w+")
   private val THOUSANDS = Regex("(?<=$DIGIT)[٬,](?=$DIGIT{3}(?!$DIGIT))")
   private val DATE = Regex("(?<!$DIGIT)($DIGIT{1,4})\\s?/\\s?($DIGIT{1,2})\\s?/\\s?($DIGIT{1,4})(?!$DIGIT)")
   private val RANGE = Regex("(?<=$DIGIT)\\s?[-–—]\\s?(?=$DIGIT)")

@@ -99,4 +99,10 @@ class CleanTextTest {
     Paragraphs.mend(listOf(page(*lines.toTypedArray())))
     assertEquals(listOf(6, 7), lines.indices.filter { lines[it].start })
   }
+
+  @Test fun aDedicationIsNotJoinedToTheStory() {
+    val story = Array(12) { line(filler(it), 200 + 50 * it) }
+    Paragraphs.mend(listOf(page(line("تقدیم به مادرم", 500, 400, 600)), page(*story)))
+    assertTrue(story[0].start)
+  }
 }

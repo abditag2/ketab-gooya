@@ -63,6 +63,7 @@ fun status(b: Book, player: Player): String {
   val ready = b.ready.size
   return when {
     b.stage == Stage.FAILED && ready == 0 -> b.error
+    ready == 0 && b.stage == Stage.WAITING -> "در نوبت ساخت"
     ready == 0 && b.working -> "فصل اول در حال ساخت است"
     ready == 0 -> "هنوز ساخته نشده"
     place?.finished == true -> "تمام شد ✓"

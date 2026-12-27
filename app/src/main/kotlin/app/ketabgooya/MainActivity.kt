@@ -41,7 +41,7 @@ class MainActivity : ComponentActivity() {
     enableEdgeToEdge()
     if (savedInstanceState == null) incoming = file(intent)
     // books that were being made when the phone was turned off
-    library.books.value.firstOrNull { it.working }?.let { Maker.start(this, it.id) }
+    Maker.wake(this)
     setContent {
       var openBook by rememberSaveable { mutableStateOf<String?>(null) }
       var settings by rememberSaveable { mutableStateOf(false) }

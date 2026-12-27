@@ -8,6 +8,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import androidx.work.BackoffPolicy
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
@@ -28,6 +29,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.TimeUnit
 import kotlin.math.exp
 
 /** The bundled models as files, which is how ONNX Runtime loads them without filling the Java heap. */
@@ -63,8 +65,18 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
   override suspend fun getForegroundInfo() = foreground("کتاب گویا", 0f)
 
   override suspend fun doWork(): Result = withContext(Dispatchers.Default) {
+    active = true
+    try {
+      makeAll()
+    } finally {
+      active = false
+    }
+    Result.success()
+  }
+
+  private suspend fun makeAll() {
     while (true) {
-      val book = library.books.value.lastOrNull { it.working } ?: break
+      val book = library.books.value.run { lastOrNull { it.stage == Stage.MAKING } ?: lastOrNull { it.working } } ?: break
       try {
         make(book)
       } catch (e: CancellationException) {
@@ -74,7 +86,6 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
         library.update(book.id) { if (it.run == book.run) it.copy(stage = Stage.FAILED, error = message(e)) else it }
       }
     }
-    Result.success()
   }
 
   private fun message(e: Throwable) = when (e) {
@@ -207,10 +218,25 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
     private const val CHANNEL = "maker"
     private const val READING = 0.2f  // reading's share of the work
 
+    @Volatile private var active = false  // a Maker is at work now, rather than waiting for its turn after a stop
+
     fun start(context: Context, id: String) {
       context.library.update(id) { it.copy(stage = Stage.WAITING, error = "", run = it.run + 1) }
-      // APPEND_OR_REPLACE: a book added while the worker is about to end still gets its turn
-      WorkManager.getInstance(context).enqueueUniqueWork("maker", ExistingWorkPolicy.APPEND_OR_REPLACE, OneTimeWorkRequestBuilder<Maker>().build())
+      enqueue(context)
+    }
+
+    /** Goes on with unfinished books when the app is opened; work in progress is left alone. */
+    fun wake(context: Context) {
+      if (!active && context.library.books.value.any { it.working }) enqueue(context)
+    }
+
+    private fun enqueue(context: Context) {
+      WorkManager.getInstance(context).enqueueUniqueWork(
+        // APPEND: a book added while the worker is about to end still gets its turn
+        "maker", if (active) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.REPLACE,
+        // After a stop the system waits before it goes on, by default twice as long each time, up to hours.
+        OneTimeWorkRequestBuilder<Maker>().setBackoffCriteria(BackoffPolicy.LINEAR, 10, TimeUnit.SECONDS).build(),
+      )
     }
 
     fun stop(context: Context, id: String) = context.library.update(id) { if (it.working) it.copy(stage = Stage.STOPPED) else it }
