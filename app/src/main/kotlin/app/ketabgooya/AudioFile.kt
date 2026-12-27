@@ -88,6 +88,23 @@ class AudioFile(private val file: File, private val sampleRate: Int) : AutoClose
   }
 
   companion object {
+    /** Seconds the file takes when it is joined with others: whole AAC frames. */
+    fun length(file: File): Double {
+      val x = MediaExtractor()
+      try {
+        x.setDataSource(file.path)
+        x.selectTrack(0)
+        var last = 0L
+        while (x.sampleTime >= 0) {
+          last = x.sampleTime
+          x.advance()
+        }
+        return last / 1e6 + 1024.0 / x.getTrackFormat(0).getInteger(MediaFormat.KEY_SAMPLE_RATE)
+      } finally {
+        x.release()
+      }
+    }
+
     /** Puts files made here one after another, without encoding them again. */
     fun join(files: List<File>, out: File) {
       val muxer = MediaMuxer(out.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
@@ -126,5 +143,69 @@ class AudioFile(private val file: File, private val sampleRate: Int) : AutoClose
         muxer.release()
       }
     }
+  }
+}
+
+/**
+ * A chapter's audio, made in takes: short files that outlive a stop of the work, and are one file in the end.
+ * Android gives work in the background only about ten minutes at a time, which is less than a long chapter needs.
+ */
+class Takes(private val file: File, private val sampleRate: Int) : AutoCloseable {
+  private val notes = File(file.path + ".takes")  // the length so far, then the text, a line for each sentence
+  private val done = mutableListOf<File>()
+  private var before = 0.0
+  private var now: AudioFile? = null
+
+  /** The sentences that are in the takes already. */
+  val text: String
+  val lines get() = text.count { it == '\n' }
+  val length get() = now?.seconds ?: 0.0  // of this take
+  val seconds get() = before + length
+
+  init {
+    val saved = if (notes.exists()) notes.readText() else ""
+    val (count, length) = (saved.substringBefore('\n').split(' ') + listOf("", "")).let { (it[0].toIntOrNull() ?: 0) to (it[1].toDoubleOrNull() ?: 0.0) }
+    val files = List(count, ::take)
+    if (count > 0 && files.all { it.exists() }) {
+      done += files
+      before = length
+      text = saved.substringAfter('\n')
+    } else text = ""
+  }
+
+  private fun take(i: Int) = File(file.path + ".$i")
+  private fun out() = now ?: AudioFile(take(done.size), sampleRate).also { now = it }
+
+  fun write(x: FloatArray) = out().write(x)
+  fun silence(ms: Int) = out().silence(ms)
+
+  /** Ends a take. [text] is that of all takes. */
+  fun keep(text: String) {
+    end()
+    val part = File(notes.path + ".part")
+    part.writeText("${done.size} $before\n$text")
+    check(part.renameTo(notes)) { "could not save ${notes.name}" }
+  }
+
+  private fun end() {
+    val out = now ?: return
+    out.finish()
+    out.close()
+    now = null
+    done += take(done.size)
+    before += AudioFile.length(done.last())
+  }
+
+  fun finish() {
+    end()
+    val part = File(file.path + ".part")
+    AudioFile.join(done, part)
+    check(part.renameTo(file)) { "could not save ${file.name}" }
+    notes.delete()
+    done.forEach { it.delete() }
+  }
+
+  override fun close() {
+    now?.close()
   }
 }

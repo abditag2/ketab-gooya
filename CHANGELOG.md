@@ -19,6 +19,8 @@ The form follows [Keep a Changelog](https://keepachangelog.com), the numbers [Se
 - A book heard to its end is now shown as finished (تمام شد), and playing it again starts at the beginning.
 - The button that adds a book has a name for screen readers.
 - About: who made the app, and a story in Persian of how it reads a book.
+- Books are made while the phone is plugged in, and wait for the charger otherwise. On battery the app asks first, and a setting turns this off.
+- A chapter whose making was stopped goes on where it was, rather than from its start.
 
 ## [0.1.0] - 2026-12-26
 
