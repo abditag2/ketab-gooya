@@ -102,9 +102,11 @@ it said words of the recording ("خوب حالا …") instead of the book's. Us
 |---|---|---|---|
 | before | 7.0 – 11.3 % | 4 – 7 | 230 s |
 | speech part of the recording, silence cut | 5.2 – 6.2 % | 1 – 3 | 150 s |
-| and better cuts, and too long phrases made again (the app) | 4.4 % | 0 | 148 s |
+| and better cuts, and too long phrases made again (the app) | 4.3 % | 0 | 150 s |
 
 On 40 sentences that played no part in this (the story in the app, with numbers and very short clauses): 7.2 %, no stray phrases.
+
+A larger recogniser (Whisper large-v3-turbo) on ten of the sentences: 11.0 % before, 3.9 % after.
 
 Leaving out the recording's first words too made it worse (10 – 13 %); less randomness did not help.
 

@@ -36,7 +36,7 @@ class PhrasesTest {
     fun tone(ms: Int) = FloatArray(ms * 24) { 0.2f * sin(it * 0.1f) }
     fun quiet(ms: Int) = FloatArray(ms * 24)
     val x = Silence.trim(quiet(1100) + tone(500) + quiet(600) + tone(500) + quiet(700))
-    assertEquals(40 + 500 + 200 + 500 + 80, x.size / 24)
+    assertEquals(30 + 500 + 200 + 500 + 50, x.size / 24)
     assertEquals(500, Silence.trim(quiet(500)).size / 24)
   }
 }
