@@ -8,7 +8,7 @@ object SpeechText {
   private const val MAX_CHARS = 160
   private const val PAUSE_CLAUSE = 180
   private const val PAUSE_SENTENCE = 380
-  private const val PAUSE_PARAGRAPH = 750
+  const val PAUSE_PARAGRAPH = 750
 
   private const val DIGIT = "[0-9۰-۹٠-٩]"
   private const val LETTER = "[\\u0621-\\u064A\\u066E-\\u06D3\\u06FA-\\u06FC]"

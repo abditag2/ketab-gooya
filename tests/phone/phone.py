@@ -33,14 +33,14 @@ def install():
     adb('install', '-r', f'{ROOT}/app/build/outputs/apk/debug/app-{abi}-debug.apk', timeout=300)
 
 
-def add(file, pages=None, voice='MANA'):
+def add(file, pages=None):
     name, kind = os.path.splitext(os.path.basename(file)); name = re.sub(r'[^\w-]', '-', name, flags=re.A); kind = kind[1:].lower()
     d = folder(name); data = open(file, 'rb').read()
     if pages:
         import io, pypdfium2
         a, b = map(int, pages.split('-')); whole = pypdfium2.PdfDocument(data); part = pypdfium2.PdfDocument.new(); out = io.BytesIO()
         part.import_pages(whole, list(range(a - 1, min(b, len(whole))))); part.save(out); data = out.getvalue()
-    book = json.dumps(dict(title=name, kind=kind, voice=voice, stage='WAITING', progress=0.0, error='', chapters=[]))
+    book = json.dumps(dict(title=name, kind=kind, stage='WAITING', progress=0.0, error='', chapters=[]))
     adb('shell', 'am', 'force-stop', APP)
     inside(f'rm -rf {d}; mkdir -p {d}')
     for f, content in ((f'source.{kind}', data), ('book.json', book.encode())): adb('exec-in', f"run-as {APP} sh -c 'cat > {d}/{f}'", input=content)
@@ -101,11 +101,11 @@ def audio(name, out):
 
 p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 p.add_argument('what', choices='install add status wait text check audio see tap screenshot remove'.split()); p.add_argument('args', nargs='*')
-p.add_argument('--pages'); p.add_argument('--voice', default='MANA', choices=['MANA', 'PARISA', 'ROYA', 'NEWS']); p.add_argument('--minutes', type=float, default=5)
+p.add_argument('--pages'); p.add_argument('--minutes', type=float, default=5)
 o = p.parse_args(); ok = True
 try:
     if o.what == 'install': install()
-    elif o.what == 'add': add(o.args[0], o.pages, o.voice)
+    elif o.what == 'add': add(o.args[0], o.pages)
     elif o.what == 'status': status()
     elif o.what == 'wait': ok = wait(o.args[0], o.minutes)
     elif o.what == 'text': print('\n'.join(lines(o.args[0])))

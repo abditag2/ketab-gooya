@@ -14,8 +14,35 @@ class Pronouncer(dir: File, threads: Int) : AutoCloseable {
   private val encoder = Onnx.session(File(dir, "g2p_encoder.onnx"), threads)
   private val decoder = Onnx.session(File(dir, "g2p_decoder.onnx"), threads)
 
-  /** [clause] is normalised text without punctuation. */
-  fun phonemes(clause: String): String {
+  /**
+   * The clauses of one sentence, normalised and without punctuation. The model knows whole sentences; a clause of a word
+   * or two can make it stutter (`ne na ne na`), which shows in the number of words. Then the clause is taken from the
+   * answer for the whole sentence, or for a sentence made around it.
+   */
+  fun phonemes(clauses: List<String>): List<String> {
+    val written = clauses.map(::words)
+    val whole by lazy { if (clauses.size > 1) read(clauses.joinToString(" "), written.sumOf { it.size }) else null }
+    var at = 0
+    return written.map { w ->
+      val from = at
+      at += w.size
+      val said = w.singleOrNull()?.let { LETTERS[it] }?.let(::listOf) ?: read(w.joinToString(" "), w.size, w.sumOf { x -> x.count { it == HALF_SPACE } }) ?: whole?.subList(from, at) ?: inSentence(w)
+      (if (said.size == w.size) said.mapIndexed { i, p -> LETTERS[w[i]] ?: p } else said).joinToString(" ").replace(LAST_EZAFE, "")
+    }
+  }
+
+  private fun inSentence(w: List<String>): List<String> {
+    val text = w.joinToString(" ")
+    val said = words(say("$CARRIER $text")).drop(words(CARRIER).size)
+    return if (said.size >= w.size && w.none { HALF_SPACE in it }) said.take(w.size) else words(once(say(text), w.size))  // it may go on and repeat itself
+  }
+
+  /** Null if the answer does not have [count] words, or up to [more]: a word with half-spaces may be answered as two. */
+  private fun read(text: String, count: Int, more: Int = 0): List<String>? = words(say(text)).takeIf { it.size in count..count + more }
+
+  private fun words(s: String) = s.split(SPACES).filter { it.isNotEmpty() }
+
+  private fun say(clause: String): String {
     val ids = PersianPhonemeMapper.byt5Encode(clause)
     val out = ArrayList<Int>()
     Onnx.longs(ids, 1, ids.size.toLong()).use { input ->
@@ -52,12 +79,25 @@ class Pronouncer(dir: File, threads: Int) : AutoCloseable {
   }
 
   companion object {
+    private const val CARRIER = "او گفت که"
+    private const val HALF_SPACE = '\u200c'
+    private val SPACES = Regex("\\s+")
+    private val LAST_EZAFE = Regex("-y?e$")
+    private val LETTERS = "ا ?alef,ب be,پ pe,ت te,ث se,ج jim,چ Ce,ح he,خ xe,د dAl,ذ zAl,ر re,ز ze,ژ Ze,س sin,ش Sin,ص sAd,ض zAd,ط tA,ظ zA,ع ?eyn,غ qeyn,ف fe,ق qAf,ک kAf,گ gAf,ل lAm,م mim,ن nun,ه he,ی ye"
+      .split(',').associate { it.substringBefore(' ') to it.substringAfter(' ') }
     private const val LAYERS = 2
     private const val HEADS = 6L
     private const val HEAD_DIM = 64L
     private val NAMES = (0 until LAYERS).flatMap { listOf("key_$it", "value_$it") }
     private val MAP = mapOf('/' to 'a', 'a' to 'A', '@' to '?', '$' to 'S', 'c' to 'C', ';' to 'Z')
     private val EZAFE = Regex("(ye|e)1$")
+
+    /** Now and then the model says the words of a short clause again (`Sab ke Sod Sod ke Sod`): what comes after [words] words and only repeats goes. */
+    fun once(phonemes: String, words: Int): String {
+      val all = phonemes.split(' ')
+      val first = all.take(words)
+      return if (all.size > words && all.drop(words).all { it in first }) first.joinToString(" ") else phonemes
+    }
 
     /** The model's own alphabet to ours; its ezafe mark is a `1` after the vowel. */
     fun toRepr1(s: String): String = s.split(' ').filter { it.isNotEmpty() }.joinToString(" ") { word ->

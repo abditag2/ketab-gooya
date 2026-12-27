@@ -73,7 +73,7 @@ class MainActivity : ComponentActivity() {
           BackHandler(corrections || settings || id != null) { if (corrections) corrections = false else if (settings) settings = false else openBook = null }
           when {
             corrections -> CorrectionsScreen(library) { corrections = false }
-            settings -> SettingsScreen(library, player, { corrections = true }) { settings = false }
+            settings -> SettingsScreen({ corrections = true }) { settings = false }
             id != null -> BookScreen(library, player, id, snackbar) { openBook = null }
             else -> LibraryScreen(library, player, incoming != null, snackbar, { incoming = it }, { openBook = it }) { settings = true }
           }
@@ -93,7 +93,6 @@ class MainActivity : ComponentActivity() {
   override fun onStop() {
     super.onStop()
     controller?.let(MediaController::releaseFuture)
-    player.endSample()
   }
 
   override fun onNewIntent(intent: Intent) {

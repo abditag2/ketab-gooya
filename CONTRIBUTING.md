@@ -6,7 +6,7 @@ Thank you! The app is for people who are not technical, so new buttons need a ve
 
 You need JDK 17, the Android SDK (platform and build tools 36) and Python 3.10+ for the training folder.
 
-    scripts/fetch_models.sh          # once, 218 MB, checked against scripts/models.txt
+    scripts/fetch_models.sh          # once, 182 MB, checked against scripts/models.txt
     ./gradlew :app:assembleDebug     # app/build/outputs/apk/debug/
 
 ## Before a pull request

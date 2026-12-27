@@ -17,7 +17,5 @@ The models are not in this repository, but in the app files (APK) made from it. 
   Ketab OCR reader and book models        Apache-2.0    https://huggingface.co/iw4p/ketab-ocr
     (line finder and English reader: PaddleOCR PP-OCRv5, PaddlePaddle Authors, Apache-2.0)
   Homo-GE2PE Persian                      MIT           https://huggingface.co/MahtaFetrat/Homo-GE2PE-Persian
-  Powered by tiny-ava                     CC BY 4.0     https://huggingface.co/mehdi-hf/tiny-ava
-    (Mehdi Allahyari / OncillaAI)
   pocket-tts-farsi-v2                     CC BY-NC 4.0  https://huggingface.co/mehdi-hf/pocket-tts-farsi-v2
-    ONNX files by mrfakename. NON-COMMERCIAL: an app file that holds these voices may not be sold.
+    ONNX files by mrfakename. NON-COMMERCIAL: an app file that holds this voice may not be sold.
