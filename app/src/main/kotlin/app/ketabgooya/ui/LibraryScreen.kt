@@ -6,15 +6,19 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -22,6 +26,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -29,8 +34,8 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -94,7 +99,7 @@ fun duration(seconds: Double): String {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LibraryScreen(library: Library, player: Player, adding: Boolean, snackbar: SnackbarHostState, onAdd: (Uri) -> Unit, onOpen: (String) -> Unit, onGuide: () -> Unit, onSettings: () -> Unit) {
+fun LibraryScreen(library: Library, player: Player, adding: Boolean, snackbar: SnackbarHostState, onAdd: (Uri) -> Unit, onOpen: (String) -> Unit, onSamples: () -> Unit, onGuide: () -> Unit, onSettings: () -> Unit) {
   val books by library.books.collectAsState()
   val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(onAdd) }
   val pick = { if (!adding) picker.launch(arrayOf("application/pdf", "application/epub+zip", "text/plain")) }
@@ -109,11 +114,10 @@ fun LibraryScreen(library: Library, player: Player, adding: Boolean, snackbar: S
         },
       )
     },
-    floatingActionButton = {
-      if (!newcomer) ExtendedFloatingActionButton(
-        onClick = pick, icon = { if (adding) CircularProgressIndicator(Modifier.size(24.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp) else Icon(Icons.Default.Add, "افزودن کتاب") },  // the button hides its text from screen readers
-        text = { Text("افزودن کتاب") }, containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
-      )
+    bottomBar = {
+      if (!newcomer) Surface(shadowElevation = 8.dp) {
+        AddButtons(adding, pick, onSamples, Modifier.navigationBarsPadding().padding(16.dp, 12.dp))
+      }
     },
     snackbarHost = { SnackbarHost(snackbar) },
   ) { padding ->
@@ -124,17 +128,15 @@ fun LibraryScreen(library: Library, player: Player, adding: Boolean, snackbar: S
         Spacer(Modifier.height(20.dp))
         Steps()
         Spacer(Modifier.height(24.dp))
-        Button(pick, contentPadding = PaddingValues(32.dp, 14.dp)) {
-          Text(if (adding) "کمی صبر کنید…" else "انتخاب کتاب", style = MaterialTheme.typography.titleMedium)
-        }
+        AddButtons(adding, pick, onSamples)
         for (b in books) {
-          Text("یا اول این نمونه را گوش کنید", Modifier.padding(top = 32.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+          Text("یا همین حالا این داستان کوتاه را گوش کنید", Modifier.padding(top = 32.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
           BookRow(b, player) { onOpen(b.id) }
         }
       }
     } else {
       val now = books.filter { it.ready.isNotEmpty() && player.places[it.id]?.finished == false }.maxByOrNull { player.places[it.id]!!.at }
-      LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 104.dp)) {
+      LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 24.dp)) {
         if (now != null) item(key = "now") { NowCard(now, player) { onOpen(now.id) } }
         val rest = books.filter { it.id != now?.id }
         if (now != null && rest.isNotEmpty()) item(key = "title") {
@@ -142,6 +144,23 @@ fun LibraryScreen(library: Library, player: Player, adding: Boolean, snackbar: S
         }
         items(rest, key = { it.id }) { BookRow(it, player) { onOpen(it.id) } }
       }
+    }
+  }
+}
+
+/** The two ways to a new book: a file of the reader's own, or one of the sample books. */
+@Composable
+private fun AddButtons(adding: Boolean, onPick: () -> Unit, onSamples: () -> Unit, modifier: Modifier = Modifier) {
+  Row(modifier.widthIn(max = 480.dp).fillMaxWidth().height(IntrinsicSize.Min), Arrangement.spacedBy(12.dp)) {
+    Button(onPick, Modifier.weight(1f).fillMaxHeight(), contentPadding = PaddingValues(12.dp, 14.dp)) {
+      if (adding) CircularProgressIndicator(Modifier.size(20.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp) else Icon(Icons.Default.Add, null, Modifier.size(20.dp))
+      Spacer(Modifier.width(8.dp))
+      Text(if (adding) "کمی صبر کنید…" else "کتاب از این گوشی", textAlign = TextAlign.Center)
+    }
+    FilledTonalButton(onSamples, Modifier.weight(1f).fillMaxHeight(), contentPadding = PaddingValues(12.dp, 14.dp)) {
+      Icon(Icons.AutoMirrored.Outlined.MenuBook, null, Modifier.size(20.dp))
+      Spacer(Modifier.width(8.dp))
+      Text("چند کتاب نمونه", textAlign = TextAlign.Center)
     }
   }
 }

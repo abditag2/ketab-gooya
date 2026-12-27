@@ -5,8 +5,9 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
   <uses-permission android:name="android.permission.WAKE_LOCK" />
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-  <!-- Libraries ask for these; nothing in the app goes online -->
-  <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+  <!-- Only for the sample books, see Samples.kt -->
+  <uses-permission android:name="android.permission.INTERNET" />
+  <!-- Libraries ask for this one -->
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 
   <application

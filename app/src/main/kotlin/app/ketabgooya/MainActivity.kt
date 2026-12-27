@@ -28,6 +28,7 @@ import app.ketabgooya.ui.CorrectionsScreen
 import app.ketabgooya.ui.GuideScreen
 import app.ketabgooya.ui.KetabTheme
 import app.ketabgooya.ui.LibraryScreen
+import app.ketabgooya.ui.SamplesScreen
 import app.ketabgooya.ui.SettingsScreen
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.Dispatchers
@@ -48,18 +49,23 @@ class MainActivity : ComponentActivity() {
       var openBook by rememberSaveable { mutableStateOf<String?>(null) }
       var settings by rememberSaveable { mutableStateOf(false) }
       var corrections by rememberSaveable { mutableStateOf(false) }
+      var samples by rememberSaveable { mutableStateOf(false) }
       var guide by rememberSaveable { mutableStateOf(welcome) }
       val snackbar = remember { SnackbarHostState() }
+      fun added(book: Book) {
+        corrections = false
+        settings = false
+        guide = false
+        samples = false
+        openBook = book.id
+        if (book.stage == Stage.WAITING) Maker.start(this, book.id)
+        if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
+      }
       LaunchedEffect(incoming) {
         val uri = incoming ?: return@LaunchedEffect
         // changing incoming cancels this block, so that comes last
         runCatching { withContext(Dispatchers.IO) { library.add(uri) } }.onSuccess {
-          corrections = false
-          settings = false
-          guide = false
-          openBook = it.id
-          if (it.stage == Stage.WAITING) Maker.start(this@MainActivity, it.id)
-          if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 0)
+          added(it)
           incoming = null
         }.onFailure { e ->
           android.util.Log.e("KetabGooya", "adding", e)
@@ -74,13 +80,14 @@ class MainActivity : ComponentActivity() {
       KetabTheme {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
           val id = openBook?.takeIf { library.book(it) != null }
-          BackHandler(guide || corrections || settings || id != null) { if (guide) guide = false else if (corrections) corrections = false else if (settings) settings = false else openBook = null }
+          BackHandler(guide || corrections || settings || samples || id != null) { if (guide) guide = false else if (corrections) corrections = false else if (settings) settings = false else if (samples) samples = false else openBook = null }
           when {
             guide -> GuideScreen { guide = false }
             corrections -> CorrectionsScreen(library) { corrections = false }
             settings -> SettingsScreen({ corrections = true }) { settings = false }
+            samples -> SamplesScreen(library, snackbar, ::added) { samples = false }
             id != null -> BookScreen(library, player, id, snackbar) { openBook = null }
-            else -> LibraryScreen(library, player, incoming != null, snackbar, { incoming = it }, { openBook = it }, { guide = true }) { settings = true }
+            else -> LibraryScreen(library, player, incoming != null, snackbar, { incoming = it }, { openBook = it }, { samples = true }, { guide = true }) { settings = true }
           }
         }
       }

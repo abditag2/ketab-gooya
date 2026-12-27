@@ -1,11 +1,11 @@
 # کتاب گویا · Ketab Gooya
 
 **An Android app that turns Persian books into audiobooks, entirely on the phone.** Open a PDF (scans too), EPUB or text file, and
-listen as soon as the first chapter is ready. No account, no internet, no cost.
+listen as soon as the first chapter is ready. No account, no cost, and no internet except to fetch the sample books.
 
 <div dir="rtl">
 
-کتاب گویا کتاب‌های فارسی را به کتاب صوتی تبدیل می‌کند. فایل PDF (حتی اسکن‌شده)، EPUB یا متنی را باز کنید و همین که فصل اول آماده شد گوش بدهید. همه چیز روی خود گوشی انجام می‌شود: بدون اینترنت، بدون ثبت‌نام و رایگان.
+کتاب گویا کتاب‌های فارسی را به کتاب صوتی تبدیل می‌کند. فایل PDF (حتی اسکن‌شده)، EPUB یا متنی را باز کنید و همین که فصل اول آماده شد گوش بدهید. همه چیز روی خود گوشی انجام می‌شود: بدون ثبت‌نام و رایگان. اینترنت فقط برای گرفتن کتاب‌های نمونه لازم است.
 
 </div>
 
@@ -28,6 +28,7 @@ Android asks once whether to allow installing from your browser or file manager.
 - **The text along with the voice**: see what was read from the page, follow it, and touch a sentence to hear it.
 - **A copy to read**: any book can be saved as an EPUB file with its clean text, for the reading app of your choice.
 - **One natural voice**, رویا, which also says foreign words the way a Persian reader does. Making a book takes a while: it all happens on the phone.
+- **Sample books**: a list from a shared Google Drive folder. A touch downloads a book and starts making it.
 - **A simple player**: chapters, speed, sleep timer, lock-screen buttons, and it remembers the place in every book.
 - **Saves the audio** as one file or a file for each chapter. A word that sounds wrong can be corrected.
 
