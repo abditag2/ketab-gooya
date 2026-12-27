@@ -87,6 +87,12 @@ class CleanTextTest {
     assertTrue(talk.all { it.start })
   }
 
+  @Test fun twoLinesOfALetterAtTheFootOfAPage() {
+    val next = line("سه چهار روزه تمام بشود", 350, 100, 800, true)
+    Paragraphs.mend(listOf(page(line("متن کتاب", 200), line("که تا لبه می‌رود.", 250), line("خیال می‌کرد کارش شاید", 300, 100, 800, true), next)))
+    assertTrue(!next.start)
+  }
+
   @Test fun aHeaderUnderAStampIsFoundByItsPageNumber() {
     val heads = List(3) { line("۱۲${it + 2} / نام کتاب", 90, 700, 900, true) }
     val pages = heads.map { page(it, line("متن کتاب", 200, 100, 900), line("که ادامه دارد", 250, 100, 900)) }
