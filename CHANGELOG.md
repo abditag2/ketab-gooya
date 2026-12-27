@@ -4,6 +4,8 @@ The form follows [Keep a Changelog](https://keepachangelog.com), the numbers [Se
 
 ## [Unreleased]
 
+- "A copy to read (EPUB)" (نسخه‌ی خواندنی) in a book's menu: the clean text as an EPUB file in Download/کتاب گویا, for any reading app. If the book was not read to its end yet, that is done first and the audio goes on after it.
+- EPUB books: the first technical lines of each chapter's file (`<?xml …`) are no longer read aloud.
 - One natural voice, رویا, in a calm tone. The fast voices مانا and پریسا and the voice کاوه are gone, and with them the choice of voice.
 - Speech without the long waits before every phrase, and with far fewer words that are not in the book (see `docs/MODELS.md`, part 5).
 - Very short clauses, like نه، are no longer stuttered, and single letters are said by name.
