@@ -13,10 +13,13 @@ import kotlin.math.abs
 object Paragraphs {
   /** To be called when headers and notes are marked. */
   fun mend(pages: List<Page>) {
+    for (p in pages) for (l in p.lines) if (l.role == Role.BODY && l.text.isBlank()) l.role = Role.HEADER  // an ornament, which would end the paragraph around it
     talk(pages)
     var before: Page? = null
     for (p in pages) {
-      partHeadings(text(p).filter { it.role == Role.BODY })
+      val body = text(p).filter { it.role == Role.BODY }
+      partHeadings(body)
+      quotations(body)
       val first = text(p).firstOrNull() ?: continue  // a page of pictures does not end a sentence
       val last = before?.let { text(it).last() }
       if (last != null && first.role == Role.BODY && last.role == Role.BODY) {
@@ -50,6 +53,26 @@ object Paragraphs {
         l[i].start = true
         l[i + 1].start = true
       }
+    }
+  }
+
+  /** In a quotation set in from both margins every line looks like the first of a paragraph. Only one after a short line is. */
+  private fun quotations(l: List<Line>) {
+    if (l.size < 3) return
+    val height = median(l.map { (it.box[3] - it.box[1]).toDouble() })
+    val right = l.maxOf { it.box[2] }
+    var from = 0
+    while (from < l.size) {
+      var to = from + 1
+      while (to < l.size && abs(l[to].box[2] - l[from].box[2]) < 0.4 * height) to++
+      val block = l.subList(from, to)
+      from = to
+      if (block.size < 3 || right - block[0].box[2] < 0.6 * height) continue
+      val left = block.minOf { it.box[0] }
+      val full = block.map { it.box[0] - left < 0.6 * height }
+      // paragraphs of one line, as in talk, stop anywhere; the lines of a quotation all go to its edge
+      if (full.dropLast(1).count { it } < 0.6 * (block.size - 1)) continue
+      for (i in 1 until block.size) block[i].start = !full[i - 1]
     }
   }
 

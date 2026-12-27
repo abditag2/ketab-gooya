@@ -36,6 +36,8 @@ object SpeechText {
   private val ABBREVIATIONS = listOf(
     Regex("(?<!$LETTER)ه\\s?\\.\\s?ش(?!$LETTER)\\.?") to "هجری شمسی",
     Regex("(?<!$LETTER)ه\\s?\\.\\s?ق(?!$LETTER)\\.?") to "هجری قمری",
+    Regex("(?<=$DIGIT)\\s?ه[\\sـ.]{0,4}ق(?!$LETTER)\\.?") to " هجری قمری",  // ۶۶۸ هـق
+    Regex("(?<=$DIGIT)\\s?ه[\\sـ.]{0,4}ش(?!$LETTER)\\.?") to " هجری شمسی",
     Regex("(?<!$LETTER)ق\\s?\\.\\s?م(?!$LETTER)\\.?") to "قبل از میلاد",
     Regex("\\(\\s?(ص)\\s?\\)") to "صلی الله علیه و آله",
     Regex("\\(\\s?(ع)\\s?\\)") to "علیه السلام",

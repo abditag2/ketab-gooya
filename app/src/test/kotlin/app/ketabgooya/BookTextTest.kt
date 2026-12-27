@@ -63,6 +63,11 @@ class BookTextTest {
     assertEquals(listOf("سلام"), said("_سلام"))
   }
 
+  @Test fun lunarYears() {
+    for (s in listOf("سال ۶۶۸ هـق بود", "سال ۶۶۸ ه ـق بود", "سال ۶۶۸ ه ق بود", "سال ۶۶۸ هـ.ق بود")) assertEquals("سال ۶۶۸ هجری قمری بود", SpeechText.clean(s))
+    assertEquals("هق هق گریه", SpeechText.clean("هق هق گریه"))
+  }
+
   @Test fun aHugeClauseIsCutBeforeANewThought() {
     val text = "او رفت و برگشت کنار پنجره ".repeat(40).trim()
     val u = SpeechText.utterances(text)

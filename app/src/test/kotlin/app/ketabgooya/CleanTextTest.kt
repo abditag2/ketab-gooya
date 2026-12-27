@@ -74,6 +74,24 @@ class CleanTextTest {
     )
   }
 
+  @Test fun aQuotationSetInIsOneParagraph() {
+    val quote = listOf(200, 202, 198, 500, 201, 640).mapIndexed { i, x0 -> line("سطر نقل قول شماره $i", 400 + 50 * i, x0, 800, true) }
+    val p = page(line("متن کتاب", 200, 100, 900), line("که تا لبه می‌رود", 250, 100, 900), *quote.toTypedArray())
+    Paragraphs.mend(listOf(p))
+    assertEquals(listOf(true, false, false, false, true, false), quote.map { it.start })  // new only after the short line
+    val talk = listOf(200, 500, 640, 400, 720).mapIndexed { i, x0 -> line("گفت و گو $i", 400 + 50 * i, x0, 850, true) }
+    Paragraphs.mend(listOf(page(line("متن کتاب", 200, 100, 900), *talk.toTypedArray())))
+    assertTrue(talk.all { it.start })
+  }
+
+  @Test fun aHeaderUnderAStampIsFoundByItsPageNumber() {
+    val heads = List(3) { line("۱۲${it + 2} / نام کتاب", 90, 700, 900, true) }
+    val pages = heads.map { page(it, line("متن کتاب", 200, 100, 900), line("که ادامه دارد", 250, 100, 900)) }
+    Cleaner.mark(pages)
+    assertTrue(heads.all { it.role == Role.HEADER })
+    assertEquals(6, pages.sumOf { p -> p.lines.count { it.role == Role.BODY } })
+  }
+
   @Test fun aSentenceGoesOnOverThePage() {
     val t = heard(book(6, "او آهسته به سوی پنجرهٔ بزرگ۱", false, "رفت و بیرون را نگاه کرد", false)).joinToString("\n")
     assertEquals(t, 5, Regex("پنجرهٔ بزرگ رفت و بیرون").findAll(t).count())
