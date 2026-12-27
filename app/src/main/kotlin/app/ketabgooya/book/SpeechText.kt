@@ -6,7 +6,9 @@ object SpeechText {
   data class Utterance(val text: String, val pauseMs: Int)
 
   private const val MAX_CHARS = 160
+  private const val MAX_CLAUSE = 320  // words without any mark between them; the voice finds the places to breathe itself
   private const val PAUSE_CLAUSE = 180
+  private const val PAUSE_NONE = 20
   private const val PAUSE_SENTENCE = 380
   const val PAUSE_PARAGRAPH = 750
 
@@ -22,15 +24,20 @@ object SpeechText {
   private val DATE = Regex("(?<!$DIGIT)($DIGIT{1,4})\\s?/\\s?($DIGIT{1,2})\\s?/\\s?($DIGIT{1,4})(?!$DIGIT)")
   private val RANGE = Regex("(?<=$DIGIT)\\s?[-–—]\\s?(?=$DIGIT)")
   private val BROKEN_PREFIX = Regex("(?<=^|[\\s«(])(ن?می)[\\s\\u200c]+(?=$LETTER)")
+  private val SPEAKER = Regex("^[_+×~–—-]+\\s*(?=$LETTER)")  // `_سلام` and `+سلام` in the talk of novels from the web
   private val SPACES = Regex("[\\s\\u00a0\\ufeff]+")
-  private val SENTENCE_END = Regex("(?<=[.!?؟…])[»\"”)\\]]*\\s+")
-  private val CLAUSE_END = Regex("(?<=[،؛:;,—])\\s+")
+  // `نداری.تو هنوز`: many books have no space after the mark. Not after one letter: `م.ا. به‌آذین`, `ه.ش`.
+  private val GLUED_END = Regex("(?<=$LETTER[$LETTER\\u200c\\u064B-\\u0652]{0,30}$LETTER[\\u064B-\\u0652]?\\s?(?:[.!?؟…]{1,9}[»\"”)\\]]{0,2}|[»\"”)\\]]{1,2}[.!?؟…]{1,9}|[،؛:]))(?=[«\"“(\\[]?$LETTER)")
+  private val SENTENCE_END = Regex("(?<=[!?؟]|(?<![.…])\\.)[»\"”)\\]]*\\s+")
+  private val CLAUSE_END = Regex("(?<=[،؛:;,—…]|\\.\\.)[»\"”)\\]]*\\s+")  // `...` is a breath, not an end: some books have it every few words
   private val MONTHS = listOf(
     "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند",
   )
   private val ABBREVIATIONS = listOf(
     Regex("(?<!$LETTER)ه\\s?\\.\\s?ش(?!$LETTER)\\.?") to "هجری شمسی",
     Regex("(?<!$LETTER)ه\\s?\\.\\s?ق(?!$LETTER)\\.?") to "هجری قمری",
+    Regex("(?<=$DIGIT)\\s?ه[\\sـ.]{0,4}ق(?!$LETTER)\\.?") to " هجری قمری",  // ۶۶۸ هـق
+    Regex("(?<=$DIGIT)\\s?ه[\\sـ.]{0,4}ش(?!$LETTER)\\.?") to " هجری شمسی",
     Regex("(?<!$LETTER)ق\\s?\\.\\s?م(?!$LETTER)\\.?") to "قبل از میلاد",
     Regex("\\(\\s?(ص)\\s?\\)") to "صلی الله علیه و آله",
     Regex("\\(\\s?(ع)\\s?\\)") to "علیه السلام",
@@ -54,7 +61,9 @@ object SpeechText {
     s = THOUSANDS.replace(s, "")
     s = DATE.replace(s) { date(it) }
     s = RANGE.replace(s, " تا ")
+    s = GLUED_END.replace(s, " ")
     s = SPACES.replace(s, " ").trim()
+    s = SPEAKER.replace(s, "")
     return BROKEN_PREFIX.replace(s) { it.groupValues[1] + "\u200c" }
   }
 
@@ -70,14 +79,17 @@ object SpeechText {
     return said.map { if (it in '0'..'9') '۰' + (it - '0') else it }.joinToString("")
   }
 
-  /** A paragraph as utterances of at most about [MAX_CHARS] letters, cut at sentence ends, then clauses, then words. */
+  private val OPENERS = setOf("و", "ولی", "اما", "تا", "یا", "چون", "زیرا", "اگر", "بلکه", "وقتی")
+
+  /** A paragraph as utterances of about [MAX_CHARS] letters, cut at sentence ends, then clauses; only a huge clause is cut between words. */
   fun utterances(paragraph: String): List<Utterance> {
     val text = clean(paragraph)
     val out = mutableListOf<Utterance>()
     for (sentence in text.split(SENTENCE_END)) {
       val pieces = pack(sentence.trim())
       pieces.forEachIndexed { i, p ->
-        if (p.any { it.isLetterOrDigit() }) out += Utterance(p, if (i == pieces.lastIndex) PAUSE_SENTENCE else PAUSE_CLAUSE)
+        val pause = if (i == pieces.lastIndex) PAUSE_SENTENCE else if (p.last().let { it.isLetterOrDigit() || it == '\u200c' }) PAUSE_NONE else PAUSE_CLAUSE
+        if (p.any { it.isLetterOrDigit() }) out += Utterance(p, pause)
       }
     }
     if (out.isNotEmpty()) out[out.lastIndex] = out.last().copy(pauseMs = PAUSE_PARAGRAPH)
@@ -87,9 +99,24 @@ object SpeechText {
   private fun pack(sentence: String): List<String> {
     if (sentence.length <= MAX_CHARS) return listOf(sentence)
     val atoms = sentence.split(CLAUSE_END).flatMap { clause ->
-      if (clause.length <= MAX_CHARS) listOf(clause) else clause.split(' ').chunkedBy(MAX_CHARS)
+      if (clause.length <= MAX_CLAUSE) listOf(clause) else breaths(clause)
     }
     return atoms.chunkedBy(MAX_CHARS)
+  }
+
+  /** A clause too long even for the voice, cut before words that open a new thought where there are any. */
+  private fun breaths(clause: String): List<String> {
+    val out = mutableListOf<String>()
+    var words = clause.split(' ')
+    while (words.isNotEmpty()) {
+      var fits = 0
+      var size = 0
+      while (fits < words.size && (fits == 0 || size + words[fits].length < MAX_CLAUSE)) size += words[fits++].length + 1
+      if (fits < words.size) fits = (fits downTo fits / 2 + 1).firstOrNull { words[it] in OPENERS } ?: fits
+      out += words.take(fits).joinToString(" ")
+      words = words.drop(fits)
+    }
+    return out
   }
 
   /** Joins neighbours with spaces while the result stays within [max] characters. */

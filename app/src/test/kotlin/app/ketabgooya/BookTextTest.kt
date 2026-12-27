@@ -46,9 +46,33 @@ class BookTextTest {
   @Test fun utterancesAreShortAndLoseNothing() {
     val text = (1..60).joinToString(" ") { "کلمه‌ی بلند شماره‌ی دیگر" + if (it % 7 == 0) "،" else "" } + "."
     val u = SpeechText.utterances(text)
-    assertTrue(u.all { it.text.length <= 160 })
+    assertTrue(u.all { it.text.length <= 200 && it.text.last() in "،." })  // cut only where there is a mark
     assertEquals(text.replace(" ", ""), u.joinToString("") { it.text }.replace(" ", ""))
     assertEquals(750, u.last().pauseMs)
+  }
+
+  @Test fun sentencesEndAlsoWithoutASpace() {
+    fun said(s: String) = SpeechText.utterances(s).map { it.text }
+    assertEquals(listOf("انتخاب دیگه ای نداری.", "تو هنوز دانشجویی.", "مدرکت رو هواست."), said("انتخاب دیگه ای نداری.تو هنوز دانشجویی.مدرکت رو هواست."))
+    assertEquals(listOf("رفت؟", "گفتم نه."), said("رفت؟»گفتم نه."))
+    // an ellipsis is a breath inside the utterance
+    assertEquals(listOf("دلم آشوب شد... بهم خورد... از این ترس."), said("دلم آشوب شد...بهم خورد...از این ترس."))
+    // single letters and numbers are left alone
+    assertEquals(listOf("م.ا.به‌آذین آمد."), said("م.ا.به‌آذین آمد."))
+    assertEquals(listOf("ساعت ۴.۵ بود."), said("ساعت ۴.۵ بود."))
+    assertEquals(listOf("سلام"), said("_سلام"))
+  }
+
+  @Test fun lunarYears() {
+    for (s in listOf("سال ۶۶۸ هـق بود", "سال ۶۶۸ ه ـق بود", "سال ۶۶۸ ه ق بود", "سال ۶۶۸ هـ.ق بود")) assertEquals("سال ۶۶۸ هجری قمری بود", SpeechText.clean(s))
+    assertEquals("هق هق گریه", SpeechText.clean("هق هق گریه"))
+  }
+
+  @Test fun aHugeClauseIsCutBeforeANewThought() {
+    val text = "او رفت و برگشت کنار پنجره ".repeat(40).trim()
+    val u = SpeechText.utterances(text)
+    assertTrue(u.size > 2 && u.drop(1).all { it.text.startsWith("و ") } && u.dropLast(1).all { it.pauseMs < 50 })
+    assertEquals(text, u.joinToString(" ") { it.text })
   }
 
   @Test fun chaptersSplitAtHeadingsAndByLength() {

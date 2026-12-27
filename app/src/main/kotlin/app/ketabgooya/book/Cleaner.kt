@@ -35,9 +35,33 @@ object Cleaner {
         MARGIN -> l.role = Role.HEADER
         NOTE -> l.role = Role.FOOTNOTE
       }
-      dropNoteNumbers(lines)
+    }
+    runningHeads(pages)
+    for (p in pages) dropNoteNumbers(sorted(p))
+  }
+
+  /**
+   * Headers the networks miss, mostly where a site's stamp stands above them: the first line under the stamp is one if a
+   * bare page number stands beside it, or if it begins or ends with a number that counts on with those of other pages.
+   */
+  private fun runningHeads(pages: List<Page>) {
+    val heads = pages.map { p -> sorted(p).filter { it.box[3] < 0.1 * p.height && !ADDRESS.containsMatchIn(it.text) && it.text.any(Char::isLetterOrDigit) } }
+    fun edges(l: Line) = EDGE.findAll(latin(l.text.trim())).map { it.value.toInt() }.toList()
+    for ((i, all) in heads.withIndex()) {
+      val first = all.firstOrNull() ?: continue
+      val middle = (first.box[1] + first.box[3]) / 2.0
+      val row = all.filter { abs((it.box[1] + it.box[3]) / 2.0 - middle) < 0.6 * (first.box[3] - first.box[1]) }
+      val beside = row.size > 1 && row.any { it.role == Role.HEADER && key(it.text).isEmpty() }
+      val counts = row.any { l ->
+        edges(l).any { n ->
+          pages.indices.any { j -> j != i && abs(j - i) <= 2 * NEAR && heads[j].any { o -> abs(o.box[1].toDouble() / pages[j].height - l.box[1].toDouble() / pages[i].height) < 0.01 && edges(o).any { it - n == j - i } } }
+        }
+      }
+      if (beside || counts) row.forEach { it.role = Role.HEADER }
     }
   }
+
+  private val EDGE = Regex("^[0-9]{1,4}(?![0-9])|(?<![0-9])[0-9]{1,4}$")
 
   private const val TEXT = 0
   private const val MARGIN = 1
