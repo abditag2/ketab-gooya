@@ -79,6 +79,9 @@ class CleanTextTest {
     val p = page(line("متن کتاب", 200, 100, 900), line("که تا لبه می‌رود", 250, 100, 900), *quote.toTypedArray())
     Paragraphs.mend(listOf(p))
     assertEquals(listOf(true, false, false, false, true, false), quote.map { it.start })  // new only after the short line
+    val said = List(4) { line("«گفت و گو $it.»", 400 + 50 * it, 200, 800, true) }
+    Paragraphs.mend(listOf(page(line("متن کتاب", 200), line("که تا لبه می‌رود", 250), *said.toTypedArray())))
+    assertTrue(said.all { it.start })
     val talk = listOf(200, 500, 640, 400, 720).mapIndexed { i, x0 -> line("گفت و گو $i", 400 + 50 * i, x0, 850, true) }
     Paragraphs.mend(listOf(page(line("متن کتاب", 200, 100, 900), *talk.toTypedArray())))
     assertTrue(talk.all { it.start })

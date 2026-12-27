@@ -56,6 +56,8 @@ object Paragraphs {
     }
   }
 
+  private val SAID = Regex("[.!؟?…]\\s?»\\s*$")  // someone finished talking
+
   /** In a quotation set in from both margins every line looks like the first of a paragraph. Only one after a short line is. */
   private fun quotations(l: List<Line>) {
     if (l.size < 3) return
@@ -72,7 +74,7 @@ object Paragraphs {
       val full = block.map { it.box[0] - left < 0.6 * height }
       // paragraphs of one line, as in talk, stop anywhere; the lines of a quotation all go to its edge
       if (full.dropLast(1).count { it } < 0.6 * (block.size - 1)) continue
-      for (i in 1 until block.size) block[i].start = !full[i - 1]
+      for (i in 1 until block.size) block[i].start = !full[i - 1] || SAID.containsMatchIn(block[i - 1].text)
     }
   }
 
