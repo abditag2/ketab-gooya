@@ -1,11 +1,11 @@
 # کتاب گویا · Ketab Gooya
 
 **An Android app that turns Persian books into audiobooks, entirely on the phone.** Open a PDF (scans too), EPUB or text file, and
-listen as soon as the first chapter is ready. No account, no internet, no cost.
+listen as soon as the first chapter is ready. No account, no cost, and no internet except to fetch the sample books.
 
 <div dir="rtl">
 
-کتاب گویا کتاب‌های فارسی را به کتاب صوتی تبدیل می‌کند. فایل PDF (حتی اسکن‌شده)، EPUB یا متنی را باز کنید و همین که فصل اول آماده شد گوش بدهید. همه چیز روی خود گوشی انجام می‌شود: بدون اینترنت، بدون ثبت‌نام و رایگان.
+کتاب گویا کتاب‌های فارسی را به کتاب صوتی تبدیل می‌کند. فایل PDF (حتی اسکن‌شده)، EPUB یا متنی را باز کنید و همین که فصل اول آماده شد گوش بدهید. همه چیز روی خود گوشی انجام می‌شود: بدون ثبت‌نام و رایگان. اینترنت فقط برای گرفتن کتاب‌های نمونه لازم است.
 
 </div>
 
@@ -13,7 +13,7 @@ listen as soon as the first chapter is ready. No account, no internet, no cost.
 |:---:|:---:|:---:|
 | <img src="screenshots/1-library.png" width="240" alt="The list of books, with the one being listened to on top"> | <img src="screenshots/2-playing.png" width="240" alt="A book playing: cover, big play button, back and forward"> | <img src="screenshots/3-chapters.png" width="240" alt="The chapters of a book and their lengths"> |
 | **For new users** | **Fixing a word** | **The app tells its story** |
-| <img src="screenshots/4-first.png" width="240" alt="The first page: three steps, a button to choose a book, and a sample to listen to"> | <img src="screenshots/5-words.png" width="240" alt="Writing how a word should be said"> | <img src="screenshots/6-story.png" width="240" alt="A page in Persian that explains how the app reads a book"> |
+| <img src="screenshots/4-first.png" width="240" alt="The first page: three steps, buttons for a book of your own and for sample books, and a story to listen to"> | <img src="screenshots/5-words.png" width="240" alt="Writing how a word should be said"> | <img src="screenshots/6-story.png" width="240" alt="A page in Persian that explains how the app reads a book"> |
 
 ## Install
 
@@ -28,6 +28,7 @@ Android asks once whether to allow installing from your browser or file manager.
 - **The text along with the voice**: see what was read from the page, follow it, and touch a sentence to hear it.
 - **A copy to read**: any book can be saved as an EPUB file with its clean text, for the reading app of your choice.
 - **One natural voice**, رویا, which also says foreign words the way a Persian reader does. Making a book takes a while: it all happens on the phone.
+- **Sample books**: a list from a shared Google Drive folder. A touch downloads a book and starts making it.
 - **A simple player**: chapters, speed, sleep timer, lock-screen buttons, and it remembers the place in every book.
 - **Saves the audio** as one file or a file for each chapter. A word that sounds wrong can be corrected.
 

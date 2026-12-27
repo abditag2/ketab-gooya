@@ -48,7 +48,7 @@ sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}; tools=$(ls -d "$sdk
 [ -n "${JAVA_HOME:-}" ] && PATH=$JAVA_HOME/bin:$PATH
 "$tools/apksigner" verify "$apk" || stop "the APK is not signed"
 "$tools/aapt2" dump badging "$apk" | grep "versionName='$version'" >/dev/null || stop "the APK has another version"
-"$tools/aapt2" dump permissions "$apk" | grep INTERNET && stop "the app asks for the internet"
+"$tools/aapt2" dump permissions "$apk" | grep -E 'NETWORK_STATE|LOCATION|CONTACTS|READ_|AD_ID' && stop "the app asks for more than it needs"
 (cd "$out" && sha256sum "ketab-gooya-$version.apk" > "ketab-gooya-$version.apk.sha256")
 ls -lh "$out"
 

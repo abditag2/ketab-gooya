@@ -54,14 +54,14 @@ fun GuideScreen(onClose: () -> Unit) {
       Spacer(Modifier.height(28.dp))
       Steps()
       Spacer(Modifier.height(20.dp))
-      Step(Icons.Outlined.Lock, "فقط روی گوشی خودتان", "نه اینترنت می‌خواهد و نه ثبت‌نام. کتاب شما هیچ‌وقت از گوشی بیرون نمی‌رود.")
+      Step(Icons.Outlined.Lock, "فقط روی گوشی خودتان", "نه ثبت‌نام می‌خواهد و نه اینترنت؛ فقط گرفتن کتاب‌های نمونه اینترنت لازم دارد. کتاب شما هیچ‌وقت از گوشی بیرون نمی‌رود.")
     }
   }
 }
 
 @Composable
 fun Steps() = Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-  Step(Icons.Outlined.FileOpen, "۱. کتاب را انتخاب کنید", "یک فایل PDF، EPUB یا متنی که در گوشی دارید.")
+  Step(Icons.Outlined.FileOpen, "۱. کتاب را انتخاب کنید", "یک فایل PDF، EPUB یا متنی که در گوشی دارید، یا یکی از کتاب‌های نمونه.")
   Step(Icons.Outlined.HourglassTop, "۲. کمی صبر کنید", "ساختن صدا زمان می‌برد. برنامه را نبندید؛ فصل اول زودتر از بقیه آماده می‌شود.")
   Step(Icons.Outlined.Headphones, "۳. گوش کنید", "هر وقت برگردید، از همان‌جا که بودید ادامه می‌دهد.")
 }

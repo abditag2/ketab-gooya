@@ -52,6 +52,7 @@ data class Book(
   val chapters: List<AudioChapter> = emptyList(),
   val error: String = "",
   val textFirst: TextFirst = TextFirst.NO,
+  val from: String = "",  // the sample book it was made from
   val run: Int = 0,  // goes up when making starts anew, so that older work knows it is over; not saved
 ) {
   val working get() = stage == Stage.WAITING || stage == Stage.MAKING
@@ -116,17 +117,24 @@ class Library(private val context: Context) {
     val name = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
       if (c.moveToFirst()) c.getString(0) else null
     } ?: uri.lastPathSegment ?: "کتاب"
+    return add(name) { to -> requireNotNull(context.contentResolver.openInputStream(uri)) { "فایل باز نشد." }.use { i -> to.outputStream().use { i.copyTo(it) } } }
+  }
+
+  /** Downloads a sample book into the library. */
+  fun add(sample: Sample, progress: (Float) -> Unit): Book = add(sample.file, sample.id) { Samples.download(sample, it, progress) }
+
+  private fun add(name: String, from: String = "", copy: (File) -> Unit): Book {
     val id = UUID.randomUUID().toString()
     val part = File(dir(id).apply { mkdirs() }, "source.part")
     try {
-      requireNotNull(context.contentResolver.openInputStream(uri)) { "فایل باز نشد." }.use { i -> part.outputStream().use { i.copyTo(it) } }
+      copy(part)
       val kind = kind(part, name)
       state.value.find { source(it).length() == part.length() && source(it).inputStream().buffered().use { a -> part.inputStream().buffered().use { b -> same(a, b) } } }?.let {
         dir(id).deleteRecursively()
+        if (from.isNotEmpty()) update(it.id) { b -> b.copy(from = from) }
         return it
       }
-      val title = name.substringBeforeLast('.').replace(Regex("[_\\-\\s]+"), " ").trim().ifEmpty { "کتاب" }.take(120)
-      val book = Book(id, title, kind)
+      val book = Book(id, title(name), kind, from = from)
       check(part.renameTo(source(book)))
       synchronized(this) {
         save(book)
@@ -252,6 +260,9 @@ class Library(private val context: Context) {
 
   companion object {
     const val SAMPLE = "sample"
+
+    /** A book's title from the name of its file. */
+    fun title(file: String) = file.substringBeforeLast('.').replace(Regex("[_\\-\\s]+"), " ").trim().ifEmpty { "کتاب" }.take(120)
     const val EPUB = "application/epub+zip"
   }
 
@@ -260,7 +271,7 @@ class Library(private val context: Context) {
     val tmp = File(file.path + ".part")
     tmp.writeText(JSONObject().put("onBattery", b.onBattery).apply {
       put("title", b.title); put("kind", b.kind); put("stage", b.stage.name)
-      put("progress", b.progress.toDouble()); put("error", b.error); put("textFirst", b.textFirst.name)
+      put("progress", b.progress.toDouble()); put("error", b.error); put("textFirst", b.textFirst.name); put("from", b.from)
       put("chapters", JSONArray(b.chapters.map { JSONObject().put("title", it.title).put("seconds", it.seconds).put("ready", it.ready) }))
     }.toString())
     tmp.renameTo(file)
@@ -277,6 +288,7 @@ class Library(private val context: Context) {
           Stage.entries.find { it.name == o.getString("stage") } ?: Stage.STOPPED, o.optBoolean("onBattery"), o.optDouble("progress", 0.0).toFloat(),
           List(c.length()) { c.getJSONObject(it).run { AudioChapter(getString("title"), getDouble("seconds"), getBoolean("ready")) } },
           o.optString("error"), TextFirst.entries.find { it.name == o.optString("textFirst") } ?: TextFirst.NO,
+          o.optString("from"),
         )
       }.getOrNull()
     }
