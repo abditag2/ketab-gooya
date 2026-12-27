@@ -21,6 +21,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.HelpOutline
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
@@ -93,34 +94,42 @@ fun duration(seconds: Double): String {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LibraryScreen(library: Library, player: Player, adding: Boolean, snackbar: SnackbarHostState, onAdd: (Uri) -> Unit, onOpen: (String) -> Unit, onSettings: () -> Unit) {
+fun LibraryScreen(library: Library, player: Player, adding: Boolean, snackbar: SnackbarHostState, onAdd: (Uri) -> Unit, onOpen: (String) -> Unit, onGuide: () -> Unit, onSettings: () -> Unit) {
   val books by library.books.collectAsState()
   val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { it?.let(onAdd) }
   val pick = { if (!adding) picker.launch(arrayOf("application/pdf", "application/epub+zip", "text/plain")) }
+  val newcomer = books.none { it.id != Library.SAMPLE }
   Scaffold(
     topBar = {
       TopAppBar(
         title = { Text("کتاب گویا", fontWeight = FontWeight.Bold) },
-        actions = { IconButton(onSettings) { Icon(Icons.Outlined.Settings, "تنظیمات") } },
+        actions = {
+          IconButton(onGuide) { Icon(Icons.AutoMirrored.Outlined.HelpOutline, "راهنما") }
+          IconButton(onSettings) { Icon(Icons.Outlined.Settings, "تنظیمات") }
+        },
       )
     },
     floatingActionButton = {
-      if (books.isNotEmpty()) ExtendedFloatingActionButton(
-        onClick = pick, icon = { if (adding) CircularProgressIndicator(Modifier.size(24.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp) else Icon(Icons.Default.Add, null) },
+      if (!newcomer) ExtendedFloatingActionButton(
+        onClick = pick, icon = { if (adding) CircularProgressIndicator(Modifier.size(24.dp), color = MaterialTheme.colorScheme.onPrimary, strokeWidth = 2.dp) else Icon(Icons.Default.Add, "افزودن کتاب") },  // the button hides its text from screen readers
         text = { Text("افزودن کتاب") }, containerColor = MaterialTheme.colorScheme.primary, contentColor = MaterialTheme.colorScheme.onPrimary,
       )
     },
     snackbarHost = { SnackbarHost(snackbar) },
   ) { padding ->
-    if (books.isEmpty()) {
-      Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(32.dp), Arrangement.Center, Alignment.CenterHorizontally) {
-        Icon(painterResource(R.drawable.ic_book_wave), null, Modifier.size(140.dp), tint = MaterialTheme.colorScheme.primary)
+    if (newcomer) {
+      Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp, 8.dp, 24.dp, 32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Icon(painterResource(R.drawable.ic_book_wave), null, Modifier.size(96.dp), tint = MaterialTheme.colorScheme.primary)
         Text("کتابتان را بشنوید", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-        Spacer(Modifier.height(8.dp))
-        Text("یک کتاب از گوشی انتخاب کنید تا برایتان خوانده شود.", textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Spacer(Modifier.height(20.dp))
+        Steps()
         Spacer(Modifier.height(24.dp))
         Button(pick, contentPadding = PaddingValues(32.dp, 14.dp)) {
           Text(if (adding) "کمی صبر کنید…" else "انتخاب کتاب", style = MaterialTheme.typography.titleMedium)
+        }
+        for (b in books) {
+          Text("یا اول این نمونه را گوش کنید", Modifier.padding(top = 32.dp, bottom = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+          BookRow(b, player) { onOpen(b.id) }
         }
       }
     } else {

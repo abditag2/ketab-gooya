@@ -2,15 +2,20 @@
 
 The form follows [Keep a Changelog](https://keepachangelog.com), the numbers [Semantic Versioning](https://semver.org).
 
-## [0.2.0] - 2026-12-26
+## [Unreleased]
 
-- One natural voice, رویا. The fast voices مانا and پریسا and the voice کاوه are gone, and with them the choice of voice.
-- Speech without the long waits before every phrase, and without stray words that are not in the book (see `docs/MODELS.md`, part 5).
+- One natural voice, رویا, in a calm tone. The fast voices مانا and پریسا and the voice کاوه are gone, and with them the choice of voice.
+- Speech without the long waits before every phrase, and with far fewer words that are not in the book (see `docs/MODELS.md`, part 5).
 - Very short clauses, like نه، are no longer stuttered, and single letters are said by name.
 - "See the text" (دیدن متن): the chapter as the voice got it, with the sentence being read marked. A touch on a sentence goes there.
 - Foreign words are said by the same voice, in the same breath.
 - "Make again" in a book's menu, for after correcting words. Corrections now also work for words in Latin letters.
+- A footnote number between two words no longer glues them together; خونة تو is read as خونه‌ی تو.
 - While a book is made, the app says why that takes time.
+- For new users: a welcome page the first three times the app is opened, a help button on the first page, and the three steps on it until there is a book.
+- A sample book, نامه‌ی ناخدا, ready to be played. Who deletes it does not get it again.
+- A book heard to its end is now shown as finished (تمام شد), and playing it again starts at the beginning.
+- The button that adds a book has a name for screen readers.
 - About: who made the app, and a story in Persian of how it reads a book.
 
 ## [0.1.0] - 2026-12-26

@@ -28,10 +28,8 @@ class Voice(dir: File, private val front: FrontEnd, threads: Int) : AutoCloseabl
   private val speaker: OrtSession.Result  // the model's memory after hearing the voice sample
 
   init {
-    // a row that marks the start, then one for every 80 ms. The recording has a second of silence before and after the
-    // speech; the voice copied that, and waited before every phrase or said words of the recording. Only the speech is used.
-    val sample = Onnx.readFloats(File(dir, "voice_f.bin"))
-    speaker = step(sample.copyOf(DIM) + sample.copyOfRange(SAMPLE_FIRST * DIM, SAMPLE_END * DIM), null, FloatArray(LATENT))
+    // The voice copies everything in its sample: silence at the ends, and now and then its words. See docs/MODELS.md before changing it.
+    speaker = step(Onnx.readFloats(File(dir, "voice_f.bin")), null, FloatArray(LATENT))
   }
 
   /** Says one utterance as 24 kHz mono samples. */
@@ -57,7 +55,7 @@ class Voice(dir: File, private val front: FrontEnd, threads: Int) : AutoCloseabl
     for (i in 1..TRIES) {
       val x = Silence.trim(sound(generate(ids, limit)))
       if (best.isEmpty() || x.size < best.size) best = x
-      if (best.size < expected(phrase) * LONG * SAMPLE_RATE) break
+      if (best.size < longest(phrase) * SAMPLE_RATE) break
     }
     return best
   }
@@ -124,13 +122,10 @@ class Voice(dir: File, private val front: FrontEnd, threads: Int) : AutoCloseabl
     private const val CLAUSE_GAP = 3400  // samples of silence after a comma
     private const val PHRASE_GAP = 480  // and where a long clause had to be cut
     private const val TAIL = 3
-    private const val SAMPLE_FIRST = 13
-    private const val SAMPLE_END = 49
-    private const val LONG = 1.33
     private const val TRIES = 3
 
-    /** Seconds that a phrase should take: measured on 126 phrases. */
-    private fun expected(phrase: String) = 0.362 + 0.0635 * phrase.count { it.isLetter() }
+    /** Seconds a phrase may take: a third more than its letters did on average in 169 phrases of real books, and a little for very short ones. */
+    private fun longest(phrase: String) = 1.33 * (0.115 + 0.068 * phrase.count { it.isLetter() }) + 0.25
     private const val DIM = 1024
     private const val LATENT = 32
     private const val LAYERS = 6

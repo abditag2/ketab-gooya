@@ -77,15 +77,15 @@ Persian does not write most short vowels, nor the ezafe that joins words. Homo-G
 likeliest each time (2 layers, 6 heads; keys and values are kept between steps). A `1` after a vowel marks an ezafe. Its authors' packaging reports 3.2% wrong sounds and 85% ezafe F1 on
 SentenceBench with a wider search (5 beams) than the app uses, so the app may do a little worse. The reader's own corrections are applied before this step.
 
-A clause of a word or two makes the model stutter (نه → `ne na ne na ne na se`). The number of words shows it; the clause is then taken from the answer for the whole sentence, or for
-a sentence made around it. Letters that stand alone get their names.
+A clause of a word or two makes the model stutter (نه → `ne na ne na ne na se`). More words than were written, some of them repeated, show it; the clause is then said inside
+a sentence made around it. More words without repeats are right: یکنفر is `yek nafar`. Letters that stand alone get their names.
 
 ## 5. The voice (`Voice.kt`)
 
 رویا is [pocket-tts-farsi-v2](https://huggingface.co/mehdi-hf/pocket-tts-farsi-v2), a Persian training of [Kyutai's Pocket TTS](https://github.com/kyutai-labs/pocket-tts):
 a language model whose "words" are 80 ms pieces of sound, each a list of 32 numbers.
 
-1. The model first "hears" a short recording (`voice_f.bin`); what it remembers of it is kept, and gives the voice. Only the 2.9 seconds with speech are used, see below.
+1. The model first "hears" a short recording (`voice_f.bin`); what it remembers of it is kept, and gives the voice.
 2. It gets a phrase in phonemes, at most 17 tokens. `Phrases.kt` cuts longer clauses where a reader could breathe, such as before *va*, not after an ezafe or between *goft* and *ke*,
    and joins very short ones.
 3. `pocket_flow.onnx` makes one piece after the other, each from all before it and a little noise, until it says that the clause is over.
@@ -94,21 +94,24 @@ a language model whose "words" are 80 ms pieces of sound, each a list of 32 numb
 5. `Silence.kt` cuts the silence around each phrase, and any over 0.2 s inside it. The app sets the pauses itself: 0.14 s after a comma, 0.38 s after a sentence, 0.75 s after a paragraph.
 6. A phrase that takes a third longer than its letters should is made again, up to three times, and the shortest is kept: then the voice has said something that is not in the text.
 
-**What the recording taught us.** The published recording is 4.9 s long, with a second of silence at each end. The voice copied that and waited about 0.85 s before *every* phrase; and now and then
-it said words of the recording ("خوب حالا …") instead of the book's. Using only the part with speech cured most of it. Measured on 40 sentences by turning the speech back into text with a small recogniser
-([Vosk](https://alphacephei.com/vosk/models) `small-fa-0.42`, which makes mistakes of its own):
+**The recording matters more than any setting**, because the voice copies everything in it. `voice_f.bin` is our own: the published voice says one calm sentence
+(مادر از آن‌ها پرسید چه کسی حاضر است به جزیره برود.), and the
+[encoder](https://huggingface.co/mrfakename/pocket-tts-farsi-v2-ONNX) (`voice_encoder.onnx`) turns that sound, with 80 ms of silence after it, into 45 rows of 1024 numbers. How we came to it:
 
-| | wrong letters | stray phrases | length |
-|---|---|---|---|
-| before | 7.0 – 11.3 % | 4 – 7 | 230 s |
-| speech part of the recording, silence cut | 5.2 – 6.2 % | 1 – 3 | 150 s |
-| and better cuts, and too long phrases made again (the app) | 4.3 % | 0 | 150 s |
+- The published recording (`female_short`) has a second of silence at each end. The voice waited about 0.85 s before *every* phrase.
+- With only its speech part the waits were gone, but in at least 4 of 98 sentences the voice said words of the recording ("خوب حالا …") in place of the book's. A phrase of the normal length can hide that, so step 6 does not find it.
+- Six sentences of the voice's own were tried as the recording. On 40 sentences they had 6.0, 16.0, 6.2, 10.7, 14.6 and 7.1 % wrong letters (the old one 6.7 %): some leak their words far more. **Always measure a new recording.**
 
-On 40 sentences that played no part in this (the story in the app, with numbers and very short clauses): 7.2 %, no stray phrases.
+Measured by turning the speech back into text with a small recogniser ([Vosk](https://alphacephei.com/vosk/models) `small-fa-0.42`, which makes mistakes of its own):
 
-A larger recogniser (Whisper large-v3-turbo) on ten of the sentences: 11.0 % before, 3.9 % after.
+| on 98 random sentences of 7 real books | wrong letters |
+|---|---|
+| the published recording, speech part only | 6.6 % |
+| the app's recording | 4.2 % |
 
-Leaving out the recording's first words too made it worse (10 – 13 %); less randomness did not help.
+Then 63 other sentences of these books, said by the app itself: 5.8 % (names, dialect and a photographed chat among them), no stray words.
+
+Less randomness did not help.
 
 **Foreign words** are looked up in an English dictionary (or guessed by rules) and written in Persian sounds, as a Persian reader says them: *street* → `?estrit`. So one voice says
 the whole sentence in one breath.

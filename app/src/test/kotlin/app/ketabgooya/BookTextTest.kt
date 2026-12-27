@@ -20,6 +20,8 @@ class BookTextTest {
   @Test fun footnoteMarksGoAway() {
     assertEquals("این کتاب مهم است.", SpeechText.clean("این کتاب۱ مهم (۲) است[۳]."))
     assertEquals("این واژه مهم است.", SpeechText.clean("این واژه* مهم است."))
+    assertEquals("خونه\u200cی تو بود", SpeechText.clean("خونة تو بود"))
+    assertEquals("دایرة المعارف", SpeechText.clean("دایرة المعارف"))
   }
 
   @Test fun realNumbersStay() {

@@ -15,6 +15,7 @@ object SpeechText {
 
   private val BRACKET_MARK = Regex("\\s?[(\\[]\\s?(?:$DIGIT{1,3}|\\*+)\\s?[)\\]]")
   private val GLUED_MARK = Regex("(?<=$LETTER)(?:$DIGIT{1,2}|\\*+)(?!$DIGIT)(?=[\\s.,،؛:!؟»)]|$)")
+  private val OLD_YE = Regex("ة(?:\\u0654|(?=\\s(?!ال)))")  // `خونة تو`, as old books print `خونه‌ی تو`; not `دایرة المعارف`
   private val STARS = Regex("[*†‡■□●•▪◆]+")
   private val URL = Regex("(?:https?://|www\\.)\\S+|\\b[\\w-]+(?:\\.[\\w-]+)*\\.(?:com|ir|org|net|me)\\b\\S*|[@＠]\\w+")
   private val THOUSANDS = Regex("(?<=$DIGIT)[٬,](?=$DIGIT{3}(?!$DIGIT))")
@@ -49,6 +50,7 @@ object SpeechText {
     s = BRACKET_MARK.replace(s, "")
     s = GLUED_MARK.replace(s, "")
     s = STARS.replace(s, " ")
+    s = OLD_YE.replace(s, "ه\u200cی")
     s = THOUSANDS.replace(s, "")
     s = DATE.replace(s) { date(it) }
     s = RANGE.replace(s, " تا ")

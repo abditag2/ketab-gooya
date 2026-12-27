@@ -95,7 +95,7 @@ class Player(private val context: Context) {
           if (b.working) {
             waiting = true
             waitingSince = SystemClock.elapsedRealtime()
-          } else remember(finished = b.stage == Stage.DONE)
+          } else remember()
         }
       }
 
@@ -129,7 +129,13 @@ class Player(private val context: Context) {
     val have = exo.mediaItemCount
     val ready = b.ready
     if (ready.size < have) return stop()  // made anew
-    if (ready.size == have) return
+    if (ready.size == have) {
+      if (waiting && !b.working) {  // that was the last chapter after all
+        waiting = false
+        remember()
+      }
+      return
+    }
     exo.addMediaItems((have until ready.size).map { item(b, it) })
     if (waiting) {
       waiting = false
@@ -198,9 +204,11 @@ class Player(private val context: Context) {
     duration = exo.duration.let { if (it == C.TIME_UNSET) 0 else it.toInt() }
   }
 
-  private fun remember(finished: Boolean = false) {
+  private fun remember() {
     val id = bookId ?: return
     if (exo.mediaItemCount == 0) return
+    // asked every time, as more than one event comes at the end
+    val finished = exo.playbackState == STATE_ENDED && context.library.book(id)?.stage == Stage.DONE
     val p = Place(exo.currentMediaItemIndex, exo.currentPosition.toInt(), finished, System.currentTimeMillis())
     places[id] = p
     prefs.edit().putString("book.$id", "${p.chapter} ${p.ms} ${if (finished) 1 else 0} ${p.at}").apply()

@@ -80,6 +80,11 @@ class CleanTextTest {
     for (junk in listOf("سفرنامهٔ شهر", "نگاه کنید", "۲۳")) assertTrue("$junk is read aloud", junk !in t)
   }
 
+  @Test fun aNoteNumberBetweenTwoWordsLeavesASpace() {
+    val t = heard(book(6, "او آهسته به سوی دیوار۱بلند", false, "رفت و بیرون را نگاه کرد", false)).joinToString("\n")
+    assertTrue(t, "دیوار بلند رفت" in t)
+  }
+
   @Test fun aNewParagraphOnANewPageStaysNew() {
     val t = heard(book(6, "و دیگر هیچ نگفت.", true, "صبح روز بعد همه چیز عوض شده بود و مردم", true)).joinToString("\n")
     assertTrue(Regex("نگفت\\. صبح").findAll(t).none())

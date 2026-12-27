@@ -13,8 +13,10 @@ android {
     applicationId = "app.ketabgooya"
     minSdk = 29
     targetSdk = libs.versions.targetSdk.get().toInt()
-    versionCode = 2
-    versionName = "0.2.0"
+    // The number comes from scripts/release.sh; a build of your own is "dev". 0.2.1 has the code 201.
+    val version = providers.gradleProperty("appVersion").orNull
+    versionName = version ?: "dev"
+    versionCode = version?.split(".")?.fold(0) { code, part -> code * 100 + part.toInt() } ?: 1
   }
   // Releases are signed when KETAB_KEY names a file with `storeFile` and `password` (see CONTRIBUTING.md); never put it here.
   val key = System.getenv("KETAB_KEY")?.let { path -> Properties().apply { file(path).inputStream().use(::load) } }

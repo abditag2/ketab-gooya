@@ -7,3 +7,4 @@ Ketab Gooya turns Persian books into audiobooks on an Android phone. Readers are
 - `cleaner/facts.py` and `app/.../book/Cleaner.kt` compute the same facts. Change both, then `python app_test.py` and `scripts/test.sh`.
 - No network permission in the app. No books, page pictures, recognised text, models, APKs or signing keys in git.
 - Kotlin: two spaces, no dependency without need. Words on the screen are Persian, short and friendly; comments and documents are plain English.
+- A change adds a line under *Unreleased* in `CHANGELOG.md`, never a version. Releases are made only when the maintainer asks, from a commit they choose: `scripts/release.sh`.
