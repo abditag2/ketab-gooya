@@ -74,6 +74,7 @@ import app.ketabgooya.Book
 import app.ketabgooya.Library
 import app.ketabgooya.Maker
 import app.ketabgooya.Player
+import app.ketabgooya.Power
 import app.ketabgooya.Stage
 import app.ketabgooya.book.SpeechText.persianDigits
 import kotlinx.coroutines.Dispatchers
@@ -132,11 +133,24 @@ fun BookScreen(library: Library, player: Player, id: String, snackbar: SnackbarH
             )
           }
         }
-        if (book.ready.isEmpty()) Making(book, onStart = { Maker.start(context, id) })
+        val holds = Power.holds(book)
+        if (holds) {
+          Text("منتظر شارژر. گوشی را که به شارژ بزنید، ساختن کتاب خودش شروع می‌شود.", textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
+          OutlinedButton({ Power.allow(context.applicationContext, id) }) { Text("همین حالا بساز") }
+        }
+        if (holds && book.ready.isEmpty()) Unit
+        else if (book.ready.isEmpty()) Making(book, onStart = { Maker.start(context, id) })
         else Controls(book, player, onSheet = { sheet = it })
       }
     }
   }
+
+  if (Power.ask == id && Power.holds(book)) AlertDialog(
+    { Power.ask = null }, title = { Text("گوشی به شارژ وصل نیست") },
+    text = { Text("ساختن کتاب صوتی طول می‌کشد و باتری زیادی مصرف می‌کند. اگر صبر کنید، هر وقت گوشی را به شارژ بزنید خودش شروع می‌شود، حتی اگر برنامه بسته باشد.") },
+    confirmButton = { Button({ Power.ask = null }) { Text("صبر می‌کنم") } },
+    dismissButton = { TextButton({ Power.ask = null; Power.allow(context.applicationContext, id) }) { Text("همین حالا بساز") } },
+  )
 
   when (sheet) {
     Sheet.TEXT -> TextScreen(book, player, library, close)
@@ -243,6 +257,7 @@ private fun Controls(book: Book, player: Player, onSheet: (Sheet) -> Unit) {
   }
   OutlinedButton({ onSheet(Sheet.TEXT) }) { Text("دیدن متن") }
   when {
+    Power.holds(book) -> {}
     book.working -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
       Text(
         if (here && player.waiting) "فصل بعد تا کمی دیگر آماده می‌شود" else "بقیه‌ی کتاب در حال ساخت است", textAlign = TextAlign.Center,

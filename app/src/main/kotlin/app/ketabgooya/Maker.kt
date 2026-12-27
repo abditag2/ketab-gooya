@@ -73,12 +73,13 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
     } finally {
       active = false
     }
+    wake(applicationContext)  // what is left waits for the charger, or came just now
     Result.success()
   }
 
   private suspend fun makeAll() {
     while (true) {
-      val book = library.books.value.run { lastOrNull { it.stage == Stage.MAKING } ?: lastOrNull { it.working } } ?: break
+      val book = library.books.value.filter { it.working && Power.allows(it) }.run { lastOrNull { it.stage == Stage.MAKING } ?: lastOrNull() } ?: break
       try {
         make(book)
       } catch (e: CancellationException) {
@@ -98,7 +99,7 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
     else -> "این کتاب تبدیل نشد."
   }
 
-  private fun running(b: Book) = !isStopped && library.book(b.id).let { it != null && it.working && it.run == b.run }
+  private fun running(b: Book) = !isStopped && library.book(b.id).let { it != null && it.working && it.run == b.run && Power.allows(it) }
 
   /** Changes the book unless it was stopped, deleted or started anew meanwhile. */
   private fun update(b: Book, change: (Book) -> Book) = library.update(b.id) { if (it.working && it.run == b.run) change(it) else it }
@@ -184,16 +185,18 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
   /** The chapter's length in seconds, or null when it was stopped. */
   private suspend fun speak(book: Book, index: Int, chapter: Chapter, voice: Voice, onPart: suspend (Double) -> Unit): Double? {
     val file = library.audio(book.id, index).apply { parentFile!!.mkdirs() }
-    val lines = chapter.paragraphs.flatMap(SpeechText::utterances)
-    val spoken = StringBuilder()
-    AudioFile(file, Voice.SAMPLE_RATE).use { out ->
-      out.silence(300)
+    val all = chapter.paragraphs.flatMap(SpeechText::utterances)
+    Takes(file, Voice.SAMPLE_RATE).use { out ->
+      val lines = all.drop(out.lines)  // what was said before a stop is kept
+      val spoken = StringBuilder(out.text)
+      if (out.lines == 0) out.silence(300)
       for ((k, u) in lines.withIndex()) {
         if (!running(book)) return null
         spoken.append((out.seconds * 1000).toInt()).append('\t').append(u.text.replace('\n', ' ')).append(if (u.pauseMs == SpeechText.PAUSE_PARAGRAPH) "\t¶\n" else "\n")
         out.write(voice.speak(u.text))
         out.silence(u.pauseMs)
-        onPart((k + 1.0) / lines.size)
+        if (out.length >= TAKE) out.keep(spoken.toString())
+        onPart((all.size - lines.size + k + 1.0) / all.size)
       }
       library.spoken(book.id, index).writeText(spoken.toString())
       out.finish()
@@ -222,23 +225,27 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
   companion object {
     private const val CHANNEL = "maker"
     private const val READING = 0.2f  // reading's share of the work
+    private const val TAKE = 40.0  // seconds of speech; no more than that is lost when the work is stopped
 
     @Volatile private var active = false  // a Maker is at work now, rather than waiting for its turn after a stop
 
     fun start(context: Context, id: String) {
-      context.library.update(id) { it.copy(stage = Stage.WAITING, error = "", run = it.run + 1) }
-      enqueue(context)
+      context.library.update(id) { it.copy(stage = Stage.WAITING, onBattery = it.working && it.onBattery, error = "", run = it.run + 1) }
+      if (context.library.book(id)?.let(Power::holds) == true) Power.ask = id
+      wake(context)
     }
 
-    /** Goes on with unfinished books when the app is opened; work in progress is left alone. */
+    /** Goes on with unfinished books, now or at the charger. Work in progress is left alone: it takes the next book by itself. */
+    @Synchronized
     fun wake(context: Context) {
-      if (!active && context.library.books.value.any { it.working }) enqueue(context)
+      val waiting = context.library.books.value.filter { it.working }
+      if (active || waiting.isEmpty()) return
+      if (waiting.any(Power::allows)) enqueue(context) else Power.wait(context)
     }
 
     private fun enqueue(context: Context) {
       WorkManager.getInstance(context).enqueueUniqueWork(
-        // APPEND: a book added while the worker is about to end still gets its turn
-        "maker", if (active) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.REPLACE,
+        "maker", ExistingWorkPolicy.REPLACE,
         // After a stop the system waits before it goes on, by default twice as long each time, up to hours.
         OneTimeWorkRequestBuilder<Maker>().setBackoffCriteria(BackoffPolicy.LINEAR, 10, TimeUnit.SECONDS).build(),
       )
