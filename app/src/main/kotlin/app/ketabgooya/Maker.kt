@@ -35,7 +35,7 @@ import kotlin.math.exp
 
 /** The bundled models as files, which is how ONNX Runtime loads them without filling the Java heap. */
 object Models {
-  private const val VERSION = 2  // goes up when the files change
+  private const val VERSION = 3  // goes up when the files change
 
   @Synchronized
   fun dir(context: Context): File {

@@ -68,7 +68,7 @@ object Cleaner {
       if (l.role == Role.FOOTNOTE || l.role == Role.HEADER) continue
       val text = POINTER.replace(l.text) { m ->
         val stuck = m.groupValues[2]
-        if (m.groupValues[1].isNotEmpty() || number(stuck.ifEmpty { m.groupValues[3] }) in notes) "" else m.value
+        if (m.groupValues[1].isNotEmpty() || number(stuck.ifEmpty { m.groupValues[3] }) in notes) (if (l.text.getOrNull(m.range.last + 1)?.isLetter() == true) " " else "") else m.value
       }
       if (text != l.text) l.check(text)
     }

@@ -36,6 +36,8 @@ class VoiceTest {
       assertEquals(listOf("mAdar goft", "na", "nemi?Ayam"), f.clauses("مادر گفت: «نه، نمی‌آیم.»").map { it.replace("nemiAyam", "nemi?Ayam") })
       assertEquals(listOf("Sab ke Sod", "raft"), f.clauses("شب که شد، رفت."))
       assertEquals(listOf("?a?sAb xordkon ?ast", "na"), f.clauses("اعصاب‌خردکن است، نه؟"))
+      assertEquals(listOf("yek nafar kAfi nabud"), f.clauses("یکنفر کافی نبود"))
+      assertEquals(listOf("hamAn qiAfe", "va dar ?eyne hAl ?AzAd"), f.clauses("همان قیافه، و درعین حال آزاد!"))
       assertEquals(listOf("be"), f.clauses("ب"))
       assertEquals(listOf("xob", "ba?d"), f.clauses("خب، بعد؟"))
     }

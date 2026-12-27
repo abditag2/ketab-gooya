@@ -10,7 +10,8 @@ __pycache__/
 .venv/
 
 # fetched or private: models, books, sounds, signing keys
-app/src/main/assets/models/
+app/src/main/assets/models/*
+!app/src/main/assets/models/voice_f.bin
 cleaner/work/
 samples/
 *.jks
