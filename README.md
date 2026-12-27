@@ -13,7 +13,7 @@ listen as soon as the first chapter is ready. No account, no cost, and no intern
 |:---:|:---:|:---:|
 | <img src="screenshots/1-library.png" width="240" alt="The list of books, with the one being listened to on top"> | <img src="screenshots/2-playing.png" width="240" alt="A book playing: cover, big play button, back and forward"> | <img src="screenshots/3-chapters.png" width="240" alt="The chapters of a book and their lengths"> |
 | **For new users** | **Fixing a word** | **The app tells its story** |
-| <img src="screenshots/4-first.png" width="240" alt="The first page: three steps, a button to choose a book, and a sample to listen to"> | <img src="screenshots/5-words.png" width="240" alt="Writing how a word should be said"> | <img src="screenshots/6-story.png" width="240" alt="A page in Persian that explains how the app reads a book"> |
+| <img src="screenshots/4-first.png" width="240" alt="The first page: three steps, buttons for a book of your own and for sample books, and a story to listen to"> | <img src="screenshots/5-words.png" width="240" alt="Writing how a word should be said"> | <img src="screenshots/6-story.png" width="240" alt="A page in Persian that explains how the app reads a book"> |
 
 ## Install
 
