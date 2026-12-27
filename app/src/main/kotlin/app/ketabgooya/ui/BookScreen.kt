@@ -39,6 +39,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
@@ -75,12 +76,11 @@ import app.ketabgooya.Maker
 import app.ketabgooya.Player
 import app.ketabgooya.Stage
 import app.ketabgooya.book.SpeechText.persianDigits
-import app.ketabgooya.voice.VoiceId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private enum class Sheet { CHAPTERS, SPEED, SLEEP, SAVE, VOICE, RENAME, DELETE }
+private enum class Sheet { TEXT, CHAPTERS, SPEED, SLEEP, SAVE, REMAKE, RENAME, DELETE }
 
 /** The player of one book. While its first chapter is being made it says so instead. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -104,7 +104,7 @@ fun BookScreen(library: Library, player: Player, id: String, snackbar: SnackbarH
           DropdownMenu(menu, { menu = false }) {
             @Composable fun item(text: String, then: () -> Unit) = DropdownMenuItem({ Text(text) }, { menu = false; then() })
             if (book.ready.isNotEmpty()) item("ذخیره در گوشی") { sheet = Sheet.SAVE }
-            item("تغییر صدا") { sheet = Sheet.VOICE }
+            item("ساختن دوباره") { sheet = Sheet.REMAKE }
             item("تغییر نام") { sheet = Sheet.RENAME }
             if (book.working) item("توقف ساخت") { Maker.stop(context, id) }
             item("حذف کتاب") { sheet = Sheet.DELETE }
@@ -139,6 +139,7 @@ fun BookScreen(library: Library, player: Player, id: String, snackbar: SnackbarH
   }
 
   when (sheet) {
+    Sheet.TEXT -> TextScreen(book, player, library, close)
     Sheet.CHAPTERS -> ModalBottomSheet(close) { ChapterList(book, player) { player.open(id, it); close() } }
     Sheet.SPEED -> ModalBottomSheet(close) {
       Choices("سرعت خواندن", listOf(0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f), player.speed, { speedName(it) }) { player.changeSpeed(it); close() }
@@ -157,16 +158,11 @@ fun BookScreen(library: Library, player: Player, id: String, snackbar: SnackbarH
       }
       if (book.stage != Stage.DONE) Text("هنوز همه‌ی کتاب ساخته نشده؛ فقط فصل‌های آماده ذخیره می‌شوند.", Modifier.padding(24.dp, 0.dp, 24.dp, 24.dp), style = MaterialTheme.typography.bodySmall)
     }
-    Sheet.VOICE -> ModalBottomSheet(close) {
-      var chosen by remember { mutableStateOf(book.voice) }
-      Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 24.dp).padding(bottom = 24.dp)) {
-        Text("صدای این کتاب", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        VoicePicker(player, chosen) { chosen = it }
-        Text("کتاب از اول با صدای تازه ساخته می‌شود.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(12.dp))
-        Button({ close(); player.forget(id); library.remake(id, chosen); Maker.start(context, id) }, Modifier.fillMaxWidth()) { Text("ساختن با این صدا") }
-      }
-    }
+    Sheet.REMAKE -> AlertDialog(
+      close, title = { Text("کتاب دوباره ساخته شود؟") }, text = { Text("صدای قبلی پاک می‌شود و کتاب با تلفظ‌های اصلاح‌شده از اول خوانده می‌شود.") },
+      confirmButton = { TextButton({ close(); player.forget(id); library.remake(id); Maker.start(context, id) }) { Text("بساز") } },
+      dismissButton = { TextButton(close) { Text("نه") } },
+    )
     Sheet.RENAME -> {
       var name by remember { mutableStateOf(book.title) }
       AlertDialog(
@@ -190,7 +186,11 @@ private fun Making(book: Book, onStart: () -> Unit) {
     Bar(book.progress, MaterialTheme.colorScheme.secondary)
     Text(if (book.stage == Stage.WAITING) "در نوبت ساخت" else "فصل اول در حال ساخت است", fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
     Text(
-      "به‌محض این‌که آماده شد می‌توانید گوش کنید. اگر از برنامه بیرون بروید، کار ادامه پیدا می‌کند.",
+      "به‌محض این‌که آماده شد می‌توانید گوش کنید.",
+      textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Text(
+      "این کار زمان می‌برد و طبیعی است: همه چیز روی گوشی خودتان انجام می‌شود و هیچ چیز از گوشی بیرون نمی‌رود. لطفاً صبور باشید و برنامه را نبندید.",
       textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
   } else {
@@ -241,6 +241,7 @@ private fun Controls(book: Book, player: Player, onSheet: (Sheet) -> Unit) {
     Tile("فصل‌ها", persianDigits(book.ready.size), Modifier.weight(1f)) { onSheet(Sheet.CHAPTERS) }
     Tile("تایمر خواب", sleepName(player.sleep), Modifier.weight(1f)) { onSheet(Sheet.SLEEP) }
   }
+  OutlinedButton({ onSheet(Sheet.TEXT) }) { Text("دیدن متن") }
   when {
     book.working -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
       Text(

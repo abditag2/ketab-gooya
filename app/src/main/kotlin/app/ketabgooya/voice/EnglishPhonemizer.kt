@@ -2,22 +2,37 @@
 package app.ketabgooya.voice
 
 import android.content.Context
-import org.json.JSONObject
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.util.Locale
 
 /**
  * Lightweight pure-Kotlin English phonemizer backed by tiny-voca's Apache-2.0 lexicon (`lexicon_en.tsv`)
- * + morphological suffix rules + clean letter-to-sound fallback, mapped to `tiny-voca-en.onnx`'s
- * exact 76-symbol vocabulary.
+ * + morphological suffix rules + clean letter-to-sound fallback, written in the sounds of Persian.
  */
-class EnglishPhonemizer private constructor(
-    private val vocab: Map<String, Int>,
-    private val lexicon: Map<String, String>,
-) {
+class EnglishPhonemizer(private val lexicon: Map<String, String>) {
     companion object {
-        private val PUNCT_SET = setOf(',', '.', '?', '!', ';', ':', '"', '\'', '(', ')', '—', '…')
+        /** English sounds as a Persian reader says them. */
+        private val PERSIAN = mapOf(
+            "p" to "p", "b" to "b", "t" to "t", "d" to "d", "k" to "k", "ɡ" to "g", "f" to "f", "v" to "v", "θ" to "t", "ð" to "d",
+            "s" to "s", "z" to "z", "ʃ" to "S", "ʒ" to "Z", "h" to "h", "m" to "m", "n" to "n", "ŋ" to "ng", "l" to "l", "ɹ" to "r",
+            "j" to "y", "w" to "v", "tʃ" to "C", "dʒ" to "j", "ɾ" to "t", "ʔ" to "t",
+            "ə" to "e", "ɐ" to "e", "ɚ" to "er", "ᵻ" to "i", "ɪ" to "i", "i" to "i", "iː" to "i", "ɛ" to "e", "æ" to "a", "ʌ" to "A",
+            "ɑː" to "A", "ɔ" to "o", "ɔː" to "o", "ʊ" to "u", "uː" to "u", "ɜː" to "er", "eɪ" to "ey", "aɪ" to "Ay", "ɔɪ" to "oy",
+            "oʊ" to "o", "aʊ" to "Ao", "iə" to "iye", "oː" to "o", "ɑːɹ" to "Ar", "ɔːɹ" to "or", "oːɹ" to "or", "ɪɹ" to "ir",
+            "ɛɹ" to "er", "ʊɹ" to "ur", "aɪɚ" to "Ayer", "aɪə" to "Aye", "əl" to "el", "n̩" to "en",
+        )
+
+        fun persianSounds(ipa: String): String {
+            val s = ipa.split(' ').joinToString("") { PERSIAN[it.trim('ˈ', 'ˌ')].orEmpty() }.replace("rr", "r")
+            return when {
+                s.isEmpty() -> s
+                s[0] in "aAeoiu" -> "?$s"
+                s[0] == 's' && s.length > 1 && s[1] !in "aAeoiuy" -> "?e$s"  // Persian words do not start with st, sp, sk
+                else -> s
+            }
+        }
+
         private val LETTER_NAMES = mapOf(
             'a' to "ˈeɪ", 'b' to "b ˈiː", 'c' to "s ˈiː", 'd' to "d ˈiː", 'e' to "ˈiː",
             'f' to "ˈɛ f", 'g' to "dʒ ˈiː", 'h' to "ˈeɪ tʃ", 'i' to "ˈaɪ", 'j' to "dʒ ˈeɪ",
@@ -39,85 +54,24 @@ class EnglishPhonemizer private constructor(
                     }
                 }
             }
-            return EnglishPhonemizer(PersianPhonemeMapper.SYMBOL_TO_ID, lex)
+            return EnglishPhonemizer(lex)
         }
-
-        /** Pure-JVM constructor for unit tests without Android Context. */
-        fun fromMaps(vocab: Map<String, Int>, lexicon: Map<String, String>) =
-            EnglishPhonemizer(vocab, lexicon)
     }
 
-    data class EnTokens(val tokenIds: LongArray, val stressIds: LongArray)
-
-    private val bosId = vocab.getValue("<bos>").toLong()
-    private val eosId = vocab.getValue("<eos>").toLong()
-    private val spId = vocab.getValue("<sp>").toLong()
-    private val unkId = vocab.getValue("<unk>").toLong()
-
-    fun phonemize(rawText: String): EnTokens? {
-        val text = normalizeEnglish(rawText)
-        if (text.isBlank()) return null
-
-        val ids = ArrayList<Long>(text.length * 2)
-        val stress = ArrayList<Long>(text.length * 2)
-        ids.add(bosId); stress.add(0L)
-
-        // Split camelCase words (e.g. "CaptainPhoenix" -> "Captain Phoenix") and tokenize words/punctuation
-        val spaced = text
-            .replace(Regex("([a-z])([A-Z])"), "$1 $2")
+    /** Each clause of an English text in the Persian phonemes that [Pronouncer] writes. */
+    fun clauses(rawText: String): List<String> {
+        val spaced = normalizeEnglish(rawText)
+            .replace(Regex("([a-z])([A-Z])"), "$1 $2")  // CaptainPhoenix
             .replace(Regex("[_/@#]+"), " ")
-
-        val tokenRegex = Regex("[A-Za-z]+(?:'[A-Za-z]+)?|\\d+|[.,?!;:—…]")
-        var prevWasPhone = false
-
-        for (match in tokenRegex.findAll(spaced)) {
-            val tok = match.value
-            if (tok.length == 1 && tok[0] in PUNCT_SET) {
-                val pid = vocab[tok]?.toLong() ?: continue
-                if (ids.last() != pid) {
-                    ids.add(pid); stress.add(0L)
-                }
-                prevWasPhone = false
-                continue
-            }
-
-            val subWords = if (tok.all { it.isDigit() }) {
-                englishIntWords(tok.toLongOrNull() ?: 0L).split(" ")
-            } else {
-                listOf(tok)
-            }
-
-            for (w in subWords) {
-                if (w.isBlank()) continue
-                val ipaStr = lookupWord(w) ?: continue
-                if (prevWasPhone) {
-                    ids.add(spId); stress.add(0L)
-                }
-                for (unit in ipaStr.split(' ')) {
-                    if (unit.isEmpty()) continue
-                    var lvl = 0L
-                    var phone = unit
-                    if (phone.startsWith("ˈ")) { lvl = 1L; phone = phone.substring(1) }
-                    else if (phone.startsWith("ˌ")) { lvl = 2L; phone = phone.substring(1) }
-                    val id = vocab[phone]?.toLong() ?: unkId
-                    ids.add(id); stress.add(lvl)
-                    prevWasPhone = true
-                }
-            }
-        }
-
-        // Ensure terminal period so tiny-voca-en finishes the last syllable cleanly
-        val periodId = vocab["."]?.toLong()
-        if (periodId != null && prevWasPhone) {
-            ids.add(periodId); stress.add(0L)
-        }
-        ids.add(eosId); stress.add(0L)
-
-        if (ids.size <= 3) return null
-        return EnTokens(ids.toLongArray(), stress.toLongArray())
+        return spaced.split(Regex("[.,?!;:—…]")).map { clause ->
+            Regex("[A-Za-z]+(?:'[A-Za-z]+)?|\\d+").findAll(clause).flatMap { m ->
+                val word = m.value
+                if (word[0].isDigit()) englishIntWords(word.toLongOrNull() ?: 0L).split(" ") else listOf(word)
+            }.filter { it.isNotBlank() }.map { persianSounds(lookupWord(it)) }.filter { it.isNotEmpty() }.joinToString(" ")
+        }.filter { it.isNotEmpty() }
     }
 
-    private fun lookupWord(word: String): String? {
+    private fun lookupWord(word: String): String {
         val lower = word.lowercase(Locale.ROOT)
         lexicon[lower]?.let { return it }
 

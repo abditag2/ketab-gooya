@@ -1,7 +1,6 @@
 package app.ketabgooya
 
 import android.content.Context
-import android.media.MediaPlayer
 import android.os.SystemClock
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -23,7 +22,6 @@ import androidx.media3.exoplayer.ExoPlayer
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.io.File
 
 /** Where the listener is in a book. */
 data class Place(val chapter: Int, val ms: Int, val finished: Boolean, val at: Long)
@@ -32,7 +30,6 @@ data class Place(val chapter: Int, val ms: Int, val finished: Boolean, val at: L
 class Player(private val context: Context) {
   private val scope = MainScope()
   private val prefs = context.getSharedPreferences("listening", Context.MODE_PRIVATE)
-  private var sample: MediaPlayer? = null
 
   val places = mutableStateMapOf<String, Place>()
   var bookId by mutableStateOf<String?>(null)
@@ -155,7 +152,6 @@ class Player(private val context: Context) {
     val b = context.library.book(id) ?: return
     val ready = b.ready
     if (ready.isEmpty()) return
-    endSample()
     val place = places[id]?.takeIf { !it.finished && it.chapter < ready.size }
     val c = at ?: place?.chapter ?: 0
     val ms = if (at != null) 0 else maxOf(0, (place?.ms ?: 0) - 2000)  // two seconds back, to get into it again
@@ -171,7 +167,6 @@ class Player(private val context: Context) {
 
   fun toggle(id: String) {
     if (playing && bookId == id) exo.pause() else if (bookId == id && exo.playbackState != STATE_ENDED && exo.playbackState != STATE_IDLE) {
-      endSample()
       exo.play()
     } else open(id)
   }
@@ -224,25 +219,6 @@ class Player(private val context: Context) {
     if (bookId == id) stop()
     places.remove(id)
     prefs.edit().remove("book.$id").apply()
-  }
-
-  /** Plays a voice's sample; a book that is playing pauses. */
-  fun sample(file: File) {
-    exo.pause()
-    endSample()
-    val m = MediaPlayer()
-    runCatching {
-      m.setDataSource(file.path)
-      m.prepare()
-      m.setOnCompletionListener { endSample() }
-      m.start()
-      sample = m
-    }.onFailure { m.release() }
-  }
-
-  fun endSample() {
-    sample?.release()
-    sample = null
   }
 
   companion object {

@@ -12,12 +12,12 @@ listen as soon as the first chapter is ready. No account, no internet, no cost.
 | Library | Playing | Chapters |
 |:---:|:---:|:---:|
 | <img src="screenshots/1-library.png" width="240" alt="The list of books, with the one being listened to on top"> | <img src="screenshots/2-playing.png" width="240" alt="A book playing: cover, big play button, back and forward"> | <img src="screenshots/3-chapters.png" width="240" alt="The chapters of a book and their lengths"> |
-| **Speed** | **Voices** | **Fixing a word** |
-| <img src="screenshots/4-speed.png" width="240" alt="Choosing how fast the book is read"> | <img src="screenshots/5-voices.png" width="240" alt="The four voices, each with a sample"> | <img src="screenshots/6-words.png" width="240" alt="Writing how a word should be said"> |
+| **Speed** | **Fixing a word** | **The app tells its story** |
+| <img src="screenshots/4-speed.png" width="240" alt="Choosing how fast the book is read"> | <img src="screenshots/5-words.png" width="240" alt="Writing how a word should be said"> | <img src="screenshots/6-story.png" width="240" alt="A page in Persian that explains how the app reads a book"> |
 
 ## Install
 
-Download the APK from [the latest release](../../releases/latest) to an Android phone (Android 10 or newer, 64-bit ARM, about 350 MB) and open it.
+Download the APK from [the latest release](../../releases/latest) to an Android phone (Android 10 or newer, 64-bit ARM, about 300 MB) and open it.
 Android asks once whether to allow installing from your browser or file manager.
 
 ## What it does
@@ -25,7 +25,8 @@ Android asks once whether to allow installing from your browser or file manager.
 - **Reads the printed page**, not the PDF's hidden text, which is often broken in Persian files.
 - **Leaves out what should not be heard**: headers, footers, page numbers, footnotes, imprint pages, lists of sources.
 - **Joins sentences and paragraphs** that run over a page.
-- **Four voices**: مانا and پریسا are fast; رویا and کاوه sound more natural and take longer.
+- **The text along with the voice**: see what was read from the page, follow it, and touch a sentence to hear it.
+- **One natural voice**, رویا, which also says foreign words the way a Persian reader does. Making a book takes a while: it all happens on the phone.
 - **A simple player**: chapters, speed, sleep timer, lock-screen buttons, and it remembers the place in every book.
 - **Saves the audio** as one file or a file for each chapter. A word that sounds wrong can be corrected.
 
@@ -40,14 +41,14 @@ Lines that should not be read aloud, on 12 or 24 marked pages of each book:
 | 7 books never seen in training (3 novels) | 118 of 120 | 0 of 1,637 lines |
 | all 9 novels (6 of them were used in training) | 354 of 355 | 0 of 3,455 lines |
 
-**Limits of 0.1:** tried on a simulated phone only, not on a real one, and on parts of books, not on a whole long one. In a document of
+**Limits:** tried on a simulated phone only, not on a real one, and on parts of books, not on a whole long one. In a document of
 only a few pages a header may be read aloud, since the app knows headers by their coming back. Some words get a wrong vowel.
 
 ## How it works
 
 ```mermaid
 flowchart LR
-  A[PDF page] --> B[Read the lines<br>ketab-ocr] --> C[Drop headers, numbers, notes<br>small network] --> D[Join paragraphs,<br>cut chapters] --> E[Add the unwritten vowels<br>Homo-GE2PE] --> F[Speak<br>tiny-ava or pocket-tts] --> G[.m4a]
+  A[PDF page] --> B[Read the lines<br>ketab-ocr] --> C[Drop headers, numbers, notes<br>small network] --> D[Join paragraphs,<br>cut chapters] --> E[Add the unwritten vowels<br>Homo-GE2PE] --> F[Speak<br>pocket-tts] --> G[.m4a]
 ```
 
 - [docs/MODELS.md](docs/MODELS.md): every model, its size, inputs, licence and training
@@ -58,7 +59,7 @@ flowchart LR
 
 You need JDK 17 and the Android SDK 36.
 
-    scripts/fetch_models.sh          # once; 218 MB, checked against scripts/models.txt
+    scripts/fetch_models.sh          # once; 182 MB, checked against scripts/models.txt
     scripts/test.sh                  # quick tests
     ./gradlew :app:assembleDebug     # app/build/outputs/apk/debug/
 
@@ -79,8 +80,8 @@ The code is under the [Apache License 2.0](LICENSE), like ketab-ocr. It stands o
 | part | licence |
 |---|---|
 | [ketab-ocr](https://github.com/iw4p/ketab-ocr), and its Kotlin port [ketab-ocr-apps](https://github.com/saeid-h/ketab-ocr-apps) | Apache-2.0; MIT and Apache-2.0 |
-| مانا, پریسا and the English voice: Powered by [tiny-ava](https://huggingface.co/mehdi-hf/tiny-ava) (Mehdi Allahyari / OncillaAI) | CC BY 4.0, code Apache-2.0 |
-| رویا and کاوه: [pocket-tts-farsi-v2](https://huggingface.co/mehdi-hf/pocket-tts-farsi-v2) | **CC BY-NC 4.0: the app may not be sold while it holds these voices** |
+| Text preparation and English dictionary: [tiny-ava](https://github.com/mallahyari/tiny-ava) (Mehdi Allahyari) | Apache-2.0 |
+| The voice: [pocket-tts-farsi-v2](https://huggingface.co/mehdi-hf/pocket-tts-farsi-v2) | **CC BY-NC 4.0: the app may not be sold while it holds this voice** |
 | [Homo-GE2PE](https://huggingface.co/MahtaFetrat/Homo-GE2PE-Persian) | MIT |
 | [Vazirmatn](https://github.com/rastikerdar/vazirmatn) | OFL 1.1 |
 

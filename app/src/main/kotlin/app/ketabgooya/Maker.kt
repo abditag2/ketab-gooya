@@ -21,8 +21,9 @@ import app.ketabgooya.book.PdfBook
 import app.ketabgooya.book.SpeechText
 import app.ketabgooya.book.TextFiles
 import app.ketabgooya.voice.EnglishPhonemizer
+import app.ketabgooya.voice.FrontEnd
+import app.ketabgooya.voice.Pronouncer
 import app.ketabgooya.voice.Voice
-import app.ketabgooya.voice.VoiceId
 import io.github.saeidh.ketab.core.book.BookModels
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -34,11 +35,12 @@ import kotlin.math.exp
 
 /** The bundled models as files, which is how ONNX Runtime loads them without filling the Java heap. */
 object Models {
-  private const val VERSION = "1"
+  private const val VERSION = 2  // goes up when the files change
 
   @Synchronized
   fun dir(context: Context): File {
     val dir = File(context.noBackupFilesDir, "models-$VERSION").apply { mkdirs() }
+    dir.parentFile!!.listFiles { f -> f.name.startsWith("models-") && f != dir }?.forEach { it.deleteRecursively() }
     for (name in context.assets.list("models").orEmpty()) {
       val file = File(dir, name)
       if (file.exists()) continue
@@ -49,13 +51,13 @@ object Models {
     return dir
   }
 
-  fun has(context: Context, id: VoiceId) = !id.natural || "pocket_flow.onnx" in context.assets.list("models").orEmpty()
-
   /** Phones slow down when every core is busy; the fast cores are usually at most four. */
   val threads get() = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4)
 
-  fun voice(context: Context, id: VoiceId): Voice =
-    Voice.open(id, dir(context), EnglishPhonemizer.loadFromAssets(context), context.library.corrections.value, threads)
+  fun voice(context: Context): Voice {
+    val dir = dir(context)
+    return Voice(dir, FrontEnd(Pronouncer(dir, threads), context.library.corrections.value) { EnglishPhonemizer.loadFromAssets(context) }, threads)
+  }
 }
 
 /** Makes the audio of the waiting books, one after another. Every finished page and chapter is kept if it is stopped. */
@@ -142,7 +144,7 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
           val known = library.book(book.id)?.chapters?.getOrNull(next)
           if (known?.ready != true || !library.audio(book.id, next).exists()) {
             update(book) { b -> b.copy(chapters = b.chapters.take(next) + AudioChapter(chapter.title, 0.0, false)) }
-            val v = voice ?: Models.voice(applicationContext, book.voice).also { voice = it }
+            val v = voice ?: Models.voice(applicationContext).also { voice = it }
             val seconds = speak(book, next, chapter, v) { progress(spoken + it * chapter.letters) } ?: return checkStopped()
             update(book) { b -> b.copy(progress = if (first) 0f else b.progress, chapters = b.chapters.take(next) + AudioChapter(chapter.title, seconds, true)) }
             if (first) shown = 0
@@ -183,14 +185,17 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
   private suspend fun speak(book: Book, index: Int, chapter: Chapter, voice: Voice, onPart: suspend (Double) -> Unit): Double? {
     val file = library.audio(book.id, index).apply { parentFile!!.mkdirs() }
     val lines = chapter.paragraphs.flatMap(SpeechText::utterances)
+    val spoken = StringBuilder()
     AudioFile(file, Voice.SAMPLE_RATE).use { out ->
       out.silence(300)
       for ((k, u) in lines.withIndex()) {
         if (!running(book)) return null
+        spoken.append((out.seconds * 1000).toInt()).append('\t').append(u.text.replace('\n', ' ')).append(if (u.pauseMs == SpeechText.PAUSE_PARAGRAPH) "\t¶\n" else "\n")
         out.write(voice.speak(u.text))
         out.silence(u.pauseMs)
         onPart((k + 1.0) / lines.size)
       }
+      library.spoken(book.id, index).writeText(spoken.toString())
       out.finish()
       return out.seconds
     }

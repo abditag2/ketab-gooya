@@ -3,7 +3,7 @@
 | what | command | needs | time |
 |---|---|---|---|
 | clean text, chapters, page breaks, the network against its training code | `scripts/test.sh` | JDK, Android SDK | under a minute |
-| the four voices, vowels and ezafes, corrections | `scripts/test.sh '*VoiceTest*'` | the models | under a minute |
+| the voice, vowels and ezafes, corrections, foreign words | `scripts/test.sh '*VoiceTest*'` | the models | under a minute |
 | the network on marked real pages | `cd cleaner; python score.py` | Python | seconds |
 | a whole book, from PDF to sound | `tests/phone/phone.py` | a phone or simulated phone, debug build | minutes |
 
@@ -29,6 +29,11 @@ The first and third run for every pull request (`.github/workflows/test.yml`).
     python tests/phone/phone.py check sample tests/books/sample.txt     # 99% of the words, at most one paragraph off
 
 Test books are kept apart from the reader's own. `phone.py` without arguments shows everything it can do.
+
+> Does something sound wrong? Open **دیدن متن** in the player (or `phone.py text`). If the text is wrong too, the reading of the page is to blame; if it is right, the voice is.
+
+> The simulated phone makes speech many times slower than the computer it runs on (about 0.3 × real time), because its processor lacks AVX2 and FMA.
+> Use short books there, or `--minutes 30`, and never judge speed by it.
 
 ## Guide for coding agents: testing real books
 

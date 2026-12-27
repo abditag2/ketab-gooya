@@ -6,7 +6,6 @@ import android.content.Context
 import android.net.Uri
 import android.provider.MediaStore
 import android.provider.OpenableColumns
-import app.ketabgooya.voice.VoiceId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
@@ -26,11 +25,13 @@ enum class Stage { WAITING, MAKING, DONE, STOPPED, FAILED }
 
 data class AudioChapter(val title: String, val seconds: Double, val ready: Boolean)
 
+/** [at] is its place in the chapter in milliseconds. */
+data class Sentence(val at: Int, val text: String, val endsParagraph: Boolean)
+
 data class Book(
   val id: String,
   val title: String,
   val kind: String,  // pdf, epub or txt
-  val voice: VoiceId,
   val stage: Stage = Stage.WAITING,
   val progress: Float = 0f,  // of making the whole book
   val chapters: List<AudioChapter> = emptyList(),
@@ -52,11 +53,6 @@ class Library(private val context: Context) {
   private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
   private val fixes = MutableStateFlow(loadFixes())
 
-  /** The voice of new books. */
-  var voice: VoiceId
-    get() = VoiceId.entries.find { it.name == prefs.getString("voice", null) } ?: VoiceId.MANA
-    set(v) = prefs.edit().putString("voice", v.name).apply()
-
   /** Words the reader corrected: as printed to as it should be said. */
   val corrections: StateFlow<Map<String, String>> = fixes
 
@@ -64,6 +60,12 @@ class Library(private val context: Context) {
   fun source(b: Book) = File(dir(b.id), "source.${b.kind}")
   fun textDir(id: String) = File(dir(id), "text")
   fun audio(id: String, chapter: Int) = File(dir(id), "audio/%03d.m4a".format(chapter + 1))
+  fun spoken(id: String, chapter: Int) = File(dir(id), "audio/%03d.txt".format(chapter + 1))
+
+  /** What the voice was given to say in a chapter, sentence by sentence. */
+  fun text(id: String, chapter: Int): List<Sentence> = spoken(id, chapter).takeIf { it.exists() }?.readLines().orEmpty().map { it.split('\t') }
+    .filter { it.size > 1 }.map { Sentence(it[0].toInt(), it[1], it.size > 2) }
+
   fun book(id: String) = state.value.find { it.id == id }
 
   /** Copies a file into the library, or finds the book when it is already there. Throws [IllegalArgumentException] with a message for the reader. */
@@ -81,7 +83,7 @@ class Library(private val context: Context) {
         return it
       }
       val title = name.substringBeforeLast('.').replace(Regex("[_\\-\\s]+"), " ").trim().ifEmpty { "کتاب" }.take(120)
-      val book = Book(id, title, kind, voice)
+      val book = Book(id, title, kind)
       check(part.renameTo(source(book)))
       synchronized(this) {
         save(book)
@@ -128,8 +130,8 @@ class Library(private val context: Context) {
   }
 
   /** Forgets the audio so that the book is made again; what was read of it stays. */
-  fun remake(id: String, voice: VoiceId) = synchronized(this) {
-    update(id) { it.copy(voice = voice, stage = Stage.WAITING, progress = 0f, chapters = emptyList(), error = "", run = it.run + 1) }
+  fun remake(id: String) = synchronized(this) {
+    update(id) { it.copy(stage = Stage.WAITING, progress = 0f, chapters = emptyList(), error = "", run = it.run + 1) }
     File(dir(id), "audio").deleteRecursively()
   }
 
@@ -184,7 +186,7 @@ class Library(private val context: Context) {
     val file = File(dir(b.id), "book.json")
     val tmp = File(file.path + ".part")
     tmp.writeText(JSONObject().apply {
-      put("title", b.title); put("kind", b.kind); put("voice", b.voice.name); put("stage", b.stage.name)
+      put("title", b.title); put("kind", b.kind); put("stage", b.stage.name)
       put("progress", b.progress.toDouble()); put("error", b.error)
       put("chapters", JSONArray(b.chapters.map { JSONObject().put("title", it.title).put("seconds", it.seconds).put("ready", it.ready) }))
     }.toString())
@@ -198,7 +200,7 @@ class Library(private val context: Context) {
         val o = JSONObject(file.readText())
         val c = o.getJSONArray("chapters")
         Book(
-          file.parentFile!!.name, o.getString("title"), o.getString("kind"), VoiceId.valueOf(o.getString("voice")),
+          file.parentFile!!.name, o.getString("title"), o.getString("kind"),
           Stage.entries.find { it.name == o.getString("stage") } ?: Stage.STOPPED, o.optDouble("progress", 0.0).toFloat(),
           List(c.length()) { c.getJSONObject(it).run { AudioChapter(getString("title"), getDouble("seconds"), getBoolean("ready")) } },
           o.optString("error"),
