@@ -69,7 +69,10 @@ object Paragraphs {
       while (to < l.size && abs(l[to].box[2] - l[from].box[2]) < 0.4 * height) to++
       val block = l.subList(from, to)
       from = to
-      if (block.size < 3 || right - block[0].box[2] < 0.6 * height) continue
+      if (right - block[0].box[2] < 0.6 * height) continue
+      // two lines, at the foot of a page: the first goes on if it is full and its sentence is not over
+      if (block.size == 2 && abs(block[0].box[0] - left(l)) < 0.6 * height && !ends(block[0].text)) block[1].start = false
+      if (block.size < 3) continue
       val left = block.minOf { it.box[0] }
       val full = block.map { it.box[0] - left < 0.6 * height }
       // paragraphs of one line, as in talk, stop anywhere; the lines of a quotation all go to its edge
