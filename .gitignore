@@ -5,3 +5,4 @@ upstream/
 .kotlin/
 app/src/main/assets/models/
 *.apk
+samples/
