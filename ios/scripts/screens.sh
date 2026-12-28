@@ -3,17 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 xcodegen generate --quiet
-# the first iPhone of the newest iOS that is installed
-device=$(xcrun simctl list devices available -j | python3 -c '
-import json, sys
-runtimes = json.load(sys.stdin)["devices"]
-key = lambda name: [int(x) for x in name.split("iOS-")[-1].split("-") if x.isdigit()]
-for name in sorted((r for r in runtimes if "iOS-" in r), key=key, reverse=True):
-    phones = [d for d in runtimes[name] if d["name"].startswith("iPhone")]
-    if phones:
-        print(phones[0]["udid"])
-        break
-')
+device=$(scripts/simulator.sh)
 echo "simulator: $(xcrun simctl list devices available | grep "$device")"
 rm -rf build/screens build/screens.xcresult
 mkdir -p build/screens

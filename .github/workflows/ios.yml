@@ -10,8 +10,10 @@ jobs:
   ios:
     # a branch of this repository is built when it is pushed; a pull request only when it comes from elsewhere
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
-    runs-on: macos-15
-    timeout-minutes: 90
+    # GitHub's arm64 Macs were so scarce in December 2026 that jobs waited a quarter of an hour and were then dropped;
+    # its Intel Macs start at once. Everything here also works on macos-15 (arm64).
+    runs-on: macos-15-intel
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache/restore@v4
@@ -45,12 +47,7 @@ jobs:
           path: ios/Core/Frameworks
           key: onnxruntime-${{ hashFiles('ios/scripts/fetch_onnxruntime.sh') }}
       - name: Tests of the text, the books and the voice
-        working-directory: ios/Core
-        env:
-          KETAB_NEED_MODELS: "1"
-          KETAB_OUT: ${{ runner.temp }}/out
-        shell: bash
-        run: swift test 2>&1 | tee "$RUNNER_TEMP/test.log"
+        run: ios/scripts/test.sh
       - name: The app in a simulator, with pictures of its screens
         if: ${{ !cancelled() }}
         run: ios/scripts/screens.sh
@@ -62,8 +59,7 @@ jobs:
         with:
           name: tests
           path: |
-            ${{ runner.temp }}/out
-            ${{ runner.temp }}/test.log
+            ios/build/out
             ios/build/screens
             ios/build/*.log
           retention-days: 14
@@ -73,13 +69,3 @@ jobs:
           path: ios/build/KetabGooya-unsigned.ipa
           compression-level: 0
           retention-days: 30
-  # For now: shows whether GitHub's Intel Macs are easier to get than its arm64 ones.
-  probe:
-    if: github.ref_name == 'ios'
-    runs-on: macos-15-intel
-    timeout-minutes: 10
-    steps:
-      - run: |
-          sw_vers; uname -m; sysctl -n hw.ncpu hw.memsize
-          xcodebuild -version
-          xcrun simctl list devices available | grep -E "^--|iPhone" | head -20
