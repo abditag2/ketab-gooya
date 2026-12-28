@@ -33,16 +33,37 @@ static int failed(OrtStatus *status) {
 
 const char *ko_error(void) { return message; }
 
-KOSession *ko_open(const char *path, int threads) {
+static KOSession *open_session(const char *path, int threads, int small) {
   if (!ready()) return NULL;
   OrtSessionOptions *options = NULL;
   OrtSession *session = NULL;
   if (failed(ort->CreateSessionOptions(&options))) return NULL;
-  if (!failed(ort->SetIntraOpNumThreads(options, threads))) {
-    if (failed(ort->CreateSession(env, path, options, &session))) session = NULL;
+  int ok = !failed(ort->SetIntraOpNumThreads(options, threads));
+  if (ok && small) {
+    ok = !failed(ort->DisableCpuMemArena(options)) && !failed(ort->DisableMemPattern(options)) &&
+         !failed(ort->AddSessionConfigEntry(options, "session.disable_prepacking", "1"));
   }
+  if (ok && failed(ort->CreateSession(env, path, options, &session))) session = NULL;
   ort->ReleaseSessionOptions(options);
   return (KOSession *)session;
+}
+
+KOSession *ko_open(const char *path, int threads) { return open_session(path, threads, 0); }
+
+KOSession *ko_open_small(const char *path, int threads) { return open_session(path, threads, 1); }
+
+char *ko_metadata(const KOSession *session, const char *key) {
+  OrtAllocator *allocator = NULL;
+  OrtModelMetadata *metadata = NULL;
+  char *value = NULL;
+  if (failed(ort->GetAllocatorWithDefaultOptions(&allocator))) return NULL;
+  if (failed(ort->SessionGetModelMetadata((const OrtSession *)session, &metadata))) return NULL;
+  int bad = failed(ort->ModelMetadataLookupCustomMetadataMap(metadata, allocator, key, &value));
+  ort->ReleaseModelMetadata(metadata);
+  if (bad || value == NULL) return NULL;
+  char *copy = strdup(value);
+  allocator->Free(allocator, value);
+  return copy;
 }
 
 void ko_close(KOSession *session) {

@@ -61,8 +61,9 @@ public final class Model {
   private let session: OpaquePointer
   public let outputs: [String]
 
-  public init(_ file: URL, threads: Int) throws {
-    guard let s = ko_open(file.path, Int32(threads)) else { throw Ort.failure() }
+  /// `small` keeps the memory near the size of the model, for a run that takes a little longer.
+  public init(_ file: URL, threads: Int, small: Bool = false) throws {
+    guard let s = small ? ko_open_small(file.path, Int32(threads)) : ko_open(file.path, Int32(threads)) else { throw Ort.failure() }
     session = s
     outputs = (0..<ko_output_count(s)).compactMap { i -> String? in
       guard let name = ko_output_name(s, i) else { return nil }
@@ -73,6 +74,13 @@ public final class Model {
 
   deinit {
     ko_close(session)
+  }
+
+  /// What the makers of the model wrote in its file under `key`, or nil.
+  public func note(_ key: String) -> String? {
+    guard let value = ko_metadata(session, key) else { return nil }
+    defer { ko_free_name(value) }
+    return String(cString: value)
   }
 
   /// Runs the model and gives every output by its name.
