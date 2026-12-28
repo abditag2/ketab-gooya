@@ -4,6 +4,7 @@ The form follows [Keep a Changelog](https://keepachangelog.com), the numbers [Se
 
 ## [Unreleased]
 
+- The voice says a clause in one go and takes a breath where a narrator would, also where no comma is written (before و, که, تا …). Pauses at commas are a little longer, as narrators make them (see `docs/MODELS.md`, part 5).
 - Sample books (چند کتاب نمونه): a list from a shared Google Drive folder; a touch downloads a book and starts making it. The app may now use the internet, for this only.
 - "A copy to read (EPUB)" (نسخه‌ی خواندنی) in a book's menu: the clean text as an EPUB file in Download/کتاب گویا, for any reading app. If the book was not read to its end yet, that is done first and the audio goes on after it.
 - EPUB books: the first technical lines of each chapter's file (`<?xml …`) are no longer read aloud.

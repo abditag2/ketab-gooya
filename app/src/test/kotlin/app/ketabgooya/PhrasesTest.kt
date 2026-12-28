@@ -13,12 +13,18 @@ class PhrasesTest {
   /** One token for every letter. */
   private val letters = PhonemeTokenizer(emptyMap(), FloatArray(0))
 
-  @Test fun longClausesAreCutWhereAReaderBreathes() {
-    val parts = Phrases.cut("man raftam va ?u ?Amad", letters)
-    assertEquals(listOf("man raftam", "va ?u ?Amad"), parts)
+  @Test fun aClauseIsSaidInOneGo() = assertEquals(listOf("man raftam va ?u ?Amad"), Phrases.cut("man raftam va ?u ?Amad", letters))
+
+  @Test fun veryLongClausesAreCutWhereAReaderBreathes() {
+    val parts = Phrases.cut("man bA hame-ye dustAn-e qadimi-ye pedar be xAne-ye bozorg-e ?u raftam va ?u bA bacehA-ye kucak-e hamsAye be bAzAr-e Soluq-e Sahr ?Amad", letters)
+    assertEquals(parts.toString(), 2, parts.size)
+    assertTrue(parts.toString(), parts[1].startsWith("va ?u"))
   }
 
-  @Test fun goftKeStaysTogether() = assertEquals(listOf("?u ?Amad", "va goft ke man"), Phrases.cut("?u ?Amad va goft ke man", letters))
+  @Test fun goftKeStaysTogether() {
+    val parts = Phrases.cut("?u bA hame-ye dustAn-e qadimi-ye pedar be xAne-ye bozorg-e mA ?Amad va goft ke man fardA bA bacehA-ye kucak-e hamsAye be bAzAr miravam", letters)
+    assertTrue(parts.toString(), parts.size == 2 && parts.none { it.endsWith("goft") })
+  }
 
   @Test fun anEzafeIsNeverCut() {
     val parts = Phrases.cut("ketAb-e xub-e man ?injAst", letters)
