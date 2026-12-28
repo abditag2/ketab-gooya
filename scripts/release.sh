@@ -24,9 +24,11 @@ if [ -z "$try" ]; then
 fi
 
 out=$PWD/build/release/$version; rm -rf "$out"; mkdir -p "$out"
-# what "Unreleased" says in that commit and the last release did not say
-git show "$commit:CHANGELOG.md" | awk '/^## /{on=/Unreleased/;next} on' | grep -vxFf <(git show "$last:CHANGELOG.md") > "$out/notes.md" || true
-[ -s "$out/notes.md" ] || stop "nothing under Unreleased in CHANGELOG.md of ${commit:0:7}"
+# the notes: the titles of the pull requests that were merged since the last release
+for n in $(git log --first-parent --merges --format=%s "$last..$commit" | sed -n 's/^Merge pull request #\([0-9]*\) .*/\1/p'); do
+  echo "- $(gh pr view "$n" --json title --jq .title 2>/dev/null || echo "Pull request") (#$n)"
+done > "$out/notes.md"
+[ -s "$out/notes.md" ] || stop "no pull request was merged between $last and ${commit:0:7}"
 echo "== $version from $(git log -1 --format='%h %s' "$commit")"; echo "== since $last:"; cat "$out/notes.md"
 
 # a clean copy of the commit, so that nothing unfinished in this folder gets in
