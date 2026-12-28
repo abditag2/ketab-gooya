@@ -6,7 +6,7 @@
 | the voice, vowels and ezafes, corrections, foreign words | `scripts/test.sh '*VoiceTest*'` | the models | under a minute |
 | the network on marked real pages | `cd cleaner; python score.py` | Python | seconds |
 | a whole book, from PDF to sound | `tests/phone/phone.py` | a phone or simulated phone, debug build | minutes |
-| the iPhone app: the same text and voice tests in Swift, and its screens | `ios/scripts/test.sh`, `ios/scripts/screens.sh` | a Mac ([IOS.md](IOS.md)) | minutes |
+| the iPhone app: the same text, page-reading and voice tests in Swift, and its screens | `ios/scripts/test.sh`, `ios/scripts/screens.sh` | a Mac ([IOS.md](IOS.md)) | minutes |
 
 The first and third run for every pull request (`.github/workflows/test.yml`). The iPhone tests run for every push to the branch `ios` (`.github/workflows/ios.yml`).
 

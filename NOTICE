@@ -12,6 +12,7 @@ PersianPhonemeMapper, LanguageSpanSplitter) and app/src/main/assets/lexicon_en.t
 (Mehdi Allahyari, Apache-2.0, https://github.com/mallahyari/tiny-ava). The Kotlin files were modified.
 
 ios/Core/Sources/KetabCore/Voice/ holds the same four files in Swift, made from the Kotlin ones.
+ios/Core/Sources/KetabCore/Ocr/ is ocr-core in Swift, made from the Kotlin files, each with the note of its source.
 
 The Vazirmatn font is under the SIL Open Font License 1.1 (licenses/Vazirmatn-OFL-1.1.txt).
 

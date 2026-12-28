@@ -10,20 +10,28 @@ It was written without a Mac. Everything it claims below was shown by GitHub's M
 Shown by the tests in CI, in an iPhone simulator (see *Tests*):
 
 - Text and EPUB books become audio, chapter by chapter, with the voice رویا; a stop loses nothing and the work goes on from there.
+- PDF books are read from pictures of their pages, never from text hidden in the file: of the 815 words of the sample
+  book `tests/books/sample.pdf` all 815 are read right, in 29 paragraphs where the book has 28. One of its pages
+  goes through the maker and is spoken. The clean-up network gives the answers it gave in training (`CleanTextTest`).
 - The pronunciation gives the same vowels and ezafes as the Android app for the sentences of `VoiceTest`, and the
   breaths and the table of common words answer the Android app's own test files the same way.
-- In the app itself: the sample story نامه‌ی ناخدا is there on first start and plays and pauses; a text file handed to
-  the app becomes a book that plays; the text goes along with the voice; chapters, speed and sleep timer can be chosen;
+- In the app itself: the sample story نامه‌ی ناخدا is there on first start and plays and pauses; a text file and a
+  one-page PDF handed to the app become books that play; the text goes along with the voice; chapters, speed and sleep timer can be chosen;
   a word correction can be typed in; the guide, the settings and the story of the app open; light and dark colours.
 - A book's audio is saved as one file for each chapter or as one file for the book (in the package's tests, not through the screen).
 
 Built, but not tried by any test:
 
-- Everything on a real iPhone: how fast the voice is there, how much memory it takes, how warm the phone gets.
-  (GitHub's Intel Macs made 9 seconds of speech in about 25; that says nothing about an iPhone.)
+- Everything on a real iPhone: how fast the voice and the page reading are there, how much memory they take, how
+  warm the phone gets. (In the simulator on GitHub's Intel Macs 9 seconds of speech took 20 to 45 seconds and a page
+  52 seconds; on its Apple-silicon Mac, in a debug build, a page took 9 seconds. None of this says much about an iPhone.
+  The page reading is plain Swift loops where Android has OpenCV, and nobody has made it fast yet.)
+- A whole PDF book through the maker in the simulator, and a stop in the middle of a PDF: the whole sample book
+  (pages, then a chapter's voice, then more pages) was made once, by `swift test` on the Apple-silicon Mac (run 52214114398).
+- Pages with poems, with Latin lines, on dark or uneven paper, or with watermarks: the code for them is there, the
+  sample book has none.
 - The buttons of the lock screen and of headphones, playing on while the screen is off, a phone call in the middle.
-- Sample books: the page opens and asks Google Drive for the list, but all sample books are PDFs today (see below),
-  so no download was ever tried.
+- Sample books: the page opens and shows the list from Google Drive; no download was ever tried.
 - Picking a file with the system's file picker, "Open in کتاب گویا" from other apps, the share sheet for saved
   files, the EPUB copy from the menu, renaming, deleting and making a book again from the menu, iPads, VoiceOver.
 - The sleep timer running out, and the place being remembered after the app is closed.
@@ -36,6 +44,10 @@ Different from Android, on purpose:
   the app alive, and making goes on too.) There is no "only while charging" switch: the reader decides by plugging in.
 - **Saving** goes through the share sheet (Files, AirDrop, other apps); iOS has no shared Music or Download folder.
 - Books and audio are kept out of iCloud backups: the audio can be made again.
+- **PDF pages** are drawn by iOS itself (CoreGraphics) where Android uses pdfium, and the picture operations are
+  written out in Swift where Android uses OpenCV, so a pixel may differ in its last bit. The models that read pages
+  and the voice are never in memory together: one is let go before the other is loaded. The parts of `ocr-core` that
+  find pictures and tables on a page are not there: no pictures of a book are kept.
 
 ## Layout
 
@@ -45,6 +57,7 @@ Different from Android, on purpose:
 | `ios/Core/Sources/KetabCore/Kit/` | Small tools: text helpers that count like Kotlin does, regular expressions, ZIP, ONNX Runtime. |
 | `ios/Core/Sources/KetabCore/Voice/` | Text to phonemes to sound: the files of `app/.../voice/`, one to one. |
 | `ios/Core/Sources/KetabCore/Book/` | Reading books, cleaning text, chapters, EPUB: the files of `app/.../book/`. |
+| `ios/Core/Sources/KetabCore/Ocr/` | Reading the picture of a page: the files of `ocr-core/`, with the picture operations that OpenCV does there (`Image.swift`). |
 | `ios/Core/Sources/KetabCore/App/` | Library, maker, audio files, sample books (`Samples.swift`: the only place that goes online). |
 | `ios/Core/Sources/COrt/` | A few lines of C between Swift and ONNX Runtime's C API. |
 | `ios/App/` | The SwiftUI app: screens, player, theme. |
@@ -65,7 +78,7 @@ The Swift package and the download server that ONNX Runtime's documents name for
 (`github.com/microsoft/onnxruntime-swift-package-manager` answers 404; `download.onnxruntime.ai` has a wrong certificate).
 `ios/scripts/fetch_onnxruntime.sh` therefore takes Microsoft's own NuGet package `Microsoft.ML.OnnxRuntime` **1.32.0**,
 the version the Android app uses, checks it against the SHA-512 that nuget.org publishes, and makes an `.xcframework`
-of its iOS libraries and its Mac library (for `swift test`). Should the Swift package come back, `Package.swift` needs
+of its iOS libraries and its Mac library (for `swift test`; the package has none for Intel Macs). Should the Swift package come back, `Package.swift` needs
 one line changed and `COrt` can go.
 
 **Microsoft's builds of ONNX Runtime 1.32 report to Microsoft.** Its `docs/Privacy.md` says that the official builds for
@@ -132,11 +145,13 @@ on three of GitHub's Intel Macs side by side: its arm64 Macs were too scarce in 
 an hour and were dropped). The models and ONNX Runtime are fetched once and kept in the workflow's cache.
 
 1. `ios/scripts/test.sh`: the tests of `ios/Core` in an iPhone simulator with the real models. They are the tests of
-   `app/src/test` in Swift (`PhrasesTest`, `BreathsTest`, `WordSoundsTest`, `BookTextTest`, `EpubTextTest`,
-   `SamplesTextTest`, `VoiceTest`), with the Android app's test files, and tests of the library, the audio files and the
-   maker, which makes a two-chapter book from a text file, stops it in the middle, lets it go on and saves it.
+   `app/src/test` in Swift (`PhrasesTest`, `BreathsTest`, `WordSoundsTest`, `BookTextTest`, `CleanTextTest`,
+   `EpubTextTest`, `SamplesTextTest`, `VoiceTest`), with the Android app's test files; the sample PDF book read from
+   its pages and compared with `tests/books/sample.txt`; the picture operations; and tests of the library, the audio
+   files and the maker, which makes a two-chapter book from a text file, stops it in the middle, lets it go on and
+   saves it, and makes a book from one PDF page. About 22 minutes, 11 of them for the eleven pages of the sample book.
 2. `ios/scripts/screens.sh`: the app in an iPhone simulator. A new reader's walk through every screen; a text file
-   that becomes a book and plays; and the main screens again in dark colours. The pictures are in the artifact
+   and a PDF page that become books and play; and the main screens again in dark colours. The pictures are in the artifact
    `screens`. Somebody should look at them after a change to a screen: the test only checks that things are there.
 3. `ios/scripts/unsigned_ipa.sh`: the app for iPhones, not signed, as an `.ipa` (artifact `KetabGooya-unsigned-ipa`).
 
