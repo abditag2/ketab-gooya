@@ -7,19 +7,26 @@ It was written without a Mac. Everything it claims below was shown by GitHub's M
 
 ## What works, and what does not
 
-Shown by the tests in CI (see *Tests*):
+Shown by the tests in CI, in an iPhone simulator (see *Tests*):
 
 - Text and EPUB books become audio, chapter by chapter, with the voice رویا; a stop loses nothing and the work goes on from there.
-- The pronunciation gives the same vowels and ezafes as the Android app for the sentences of `VoiceTest`.
-- The sample story نامه‌ی ناخدا is there on first start and plays.
-- Player with chapters, speed, sleep timer and the remembered place; the text along with the voice; word corrections;
-  the guide; the story of the app; saving a book as audio files or as EPUB.
+- The pronunciation gives the same vowels and ezafes as the Android app for the sentences of `VoiceTest`, and the
+  breaths and the table of common words answer the Android app's own test files the same way.
+- In the app itself: the sample story نامه‌ی ناخدا is there on first start and plays and pauses; a text file handed to
+  the app becomes a book that plays; the text goes along with the voice; chapters, speed and sleep timer can be chosen;
+  a word correction can be typed in; the guide, the settings and the story of the app open; light and dark colours.
+- A book's audio is saved as one file for each chapter or as one file for the book (in the package's tests, not through the screen).
 
 Built, but not tried by any test:
 
-- The buttons of the lock screen and of headphones, and playing on while the screen is off.
-- The page of sample books beyond its first look: downloading one needs the internet and a long wait.
-- "Open in کتاب گویا" from other apps, the share sheet for saved files, iPads.
+- Everything on a real iPhone: how fast the voice is there, how much memory it takes, how warm the phone gets.
+  (GitHub's Intel Macs made 9 seconds of speech in about 25; that says nothing about an iPhone.)
+- The buttons of the lock screen and of headphones, playing on while the screen is off, a phone call in the middle.
+- Sample books: the page opens and asks Google Drive for the list, but all sample books are PDFs today (see below),
+  so no download was ever tried.
+- Picking a file with the system's file picker, "Open in کتاب گویا" from other apps, the share sheet for saved
+  files, the EPUB copy from the menu, renaming, deleting and making a book again from the menu, iPads, VoiceOver.
+- The sleep timer running out, and the place being remembered after the app is closed.
 
 Different from Android, on purpose:
 
@@ -34,7 +41,7 @@ Different from Android, on purpose:
 
 | | |
 |---|---|
-| `ios/Core/` | Swift package `KetabCore`: everything without a screen. Tested with `swift test` on a Mac. |
+| `ios/Core/` | Swift package `KetabCore`: everything without a screen, with its tests. |
 | `ios/Core/Sources/KetabCore/Kit/` | Small tools: text helpers that count like Kotlin does, regular expressions, ZIP, ONNX Runtime. |
 | `ios/Core/Sources/KetabCore/Voice/` | Text to phonemes to sound: the files of `app/.../voice/`, one to one. |
 | `ios/Core/Sources/KetabCore/Book/` | Reading books, cleaning text, chapters, EPUB: the files of `app/.../book/`. |
@@ -66,9 +73,10 @@ iOS, Android, macOS and Linux hold a telemetry client (1DS) that is on by defaul
 number to `mobile.events.data.microsoft.com`. That would break this app's promise. The same document names the
 switch: the environment variable `ORT_DISABLE_TELEMETRY=1`, set before ONNX Runtime starts, after which "the uploader,
 events, and persistent device identifier" are never created. `COrt/cort.c` sets it when the program is loaded and
-again before the first use, and `testOnnxRuntimeTellsNobody` checks in the simulator that the folder where the
-client keeps its device number never appears. (The Android app uses the same version of ONNX Runtime; see the note
-in the pull request.)
+again before the first use, and also asks ONNX Runtime's own `DisableTelemetryEvents`. `testOnnxRuntimeTellsNobody`
+checks that the switch is set once a model has run and that the folder where the client keeps its device number is
+not there. Nobody has watched the network of a real iPhone; that would be the proof. (The Android app uses the same
+version of ONNX Runtime and has no such switch yet: see the note in the pull request.)
 
 ## Build it, with a Mac
 
@@ -88,7 +96,7 @@ Tests:
 
 ## Without a Mac: the IPA from CI
 
-Every push to the branch builds `KetabGooya-unsigned.ipa` (about 190 MB): open the run of the workflow **ios** under
+Every push to the branch builds `KetabGooya-unsigned.ipa` (about 180 MB): open the run of the workflow **ios** under
 *Actions* and download the artifact `KetabGooya-unsigned-ipa`, or
 
     gh run download <run id> -n KetabGooya-unsigned-ipa
@@ -115,17 +123,21 @@ The Apple Developer Program costs 99 USD a year ([Apple](https://developer.apple
 - the App Store.
 
 Two things to settle before either: the voice's licence is **CC BY-NC 4.0** (non-commercial; see `NOTICE`), and the app
-is about 190 MB because the models are inside it. No Apple account exists for this project; nothing here is signed.
+is about 180 MB because the models are inside it. No Apple account exists for this project; nothing here is signed.
 
 ## Tests
 
 `.github/workflows/ios.yml` runs on every push to `ios` (and on pull requests from other repositories that touch `ios/`),
-on one of GitHub's Intel Macs: its arm64 Macs were too scarce in December 2026.
+on three of GitHub's Intel Macs side by side: its arm64 Macs were too scarce in December 2026 (jobs waited a quarter of
+an hour and were dropped). The models and ONNX Runtime are fetched once and kept in the workflow's cache.
 
 1. `ios/scripts/test.sh`: the tests of `ios/Core` in an iPhone simulator with the real models. They are the tests of
-   `app/src/test` in Swift (`PhrasesTest`, `BookTextTest`, `EpubTextTest`, `SamplesTextTest`, `VoiceTest`), and tests of the
-   library, the audio files and the maker, which makes a two-chapter book from a text file, stops it in the middle and
-   lets it go on.
-2. `ios/scripts/screens.sh`: the app in an iPhone simulator. A new reader's walk through every screen, and a text file
-   that becomes a book and plays. The pictures are in the artifact `tests`.
-3. `ios/scripts/unsigned_ipa.sh`: the app for iPhones, not signed, as an `.ipa`.
+   `app/src/test` in Swift (`PhrasesTest`, `BreathsTest`, `WordSoundsTest`, `BookTextTest`, `EpubTextTest`,
+   `SamplesTextTest`, `VoiceTest`), with the Android app's test files, and tests of the library, the audio files and the
+   maker, which makes a two-chapter book from a text file, stops it in the middle, lets it go on and saves it.
+2. `ios/scripts/screens.sh`: the app in an iPhone simulator. A new reader's walk through every screen; a text file
+   that becomes a book and plays; and the main screens again in dark colours. The pictures are in the artifact
+   `screens`. Somebody should look at them after a change to a screen: the test only checks that things are there.
+3. `ios/scripts/unsigned_ipa.sh`: the app for iPhones, not signed, as an `.ipa` (artifact `KetabGooya-unsigned-ipa`).
+
+What the simulator cannot show is listed at the top under *Built, but not tried by any test*.
