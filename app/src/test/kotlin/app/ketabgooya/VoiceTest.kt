@@ -25,8 +25,8 @@ class VoiceTest {
 
   @Test fun vowelsAndEzafes() {
     Pronouncer(dir, 2).use { p ->
-      assertEquals("Sab-e sard-e zemestAn bud va sedA-ye bAd dar kuCehAye bArik-e Sahr mipiCid", p.phonemes(listOf("شب سرد زمستان بود و صدای باد در کوچه‌های باریک شهر می‌پیچید")).single())
-      assertEquals("mAdar CerAq-e kuCak-e ?otAq rA roSan kard va kenAre-ye panjare neSast", p.phonemes(listOf("مادر چراغ کوچک اتاق را روشن کرد و کنار پنجره نشست")).single())
+      assertEquals("Sab-e sard-e zemestAn bud va sedA-ye bAd dar kuCehA-ye bArik-e Sahr mipiCid", p.phonemes(listOf("شب سرد زمستان بود و صدای باد در کوچه‌های باریک شهر می‌پیچید")).single())
+      assertEquals("mAdar CerAq-e kuCak-e ?otAq rA roSan kard va kenAr-e panjare neSast", p.phonemes(listOf("مادر چراغ کوچک اتاق را روشن کرد و کنار پنجره نشست")).single())
     }
   }
 

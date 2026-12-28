@@ -13,6 +13,7 @@ import java.io.File
 class Pronouncer(dir: File, threads: Int) : AutoCloseable {
   private val encoder = Onnx.session(File(dir, "g2p_encoder.onnx"), threads)
   private val decoder = Onnx.session(File(dir, "g2p_decoder.onnx"), threads)
+  private val sounds = File(dir, "words.tsv").takeIf { it.exists() }?.useLines { WordSounds(it) }
 
   /**
    * The clauses of one sentence, normalised and without punctuation. The model knows whole sentences; a clause of a word
@@ -21,7 +22,8 @@ class Pronouncer(dir: File, threads: Int) : AutoCloseable {
   fun phonemes(clauses: List<String>): List<String> = clauses.map { clause ->
     val w = words(clause)
     val said = w.singleOrNull()?.let { LETTERS[it] }?.let(::listOf) ?: words(say(clause)).let { if (stutters(it, w)) inSentence(w) ?: words(once(it.joinToString(" "), w.size)) else it }
-    (if (said.size == w.size) said.mapIndexed { i, p -> LETTERS[w[i]] ?: p } else said).joinToString(" ").replace(LAST_EZAFE, "")
+    val right = sounds?.repair(w, said) ?: said  // common words as they are usually said
+    (if (right.size == w.size) right.mapIndexed { i, p -> LETTERS[w[i]] ?: p } else right).joinToString(" ").replace(LAST_EZAFE, "")
   }
 
   private fun inSentence(w: List<String>): List<String>? =

@@ -22,6 +22,7 @@ import app.ketabgooya.book.Draft
 import app.ketabgooya.book.PdfBook
 import app.ketabgooya.book.SpeechText
 import app.ketabgooya.book.TextFiles
+import app.ketabgooya.voice.Breaths
 import app.ketabgooya.voice.EnglishPhonemizer
 import app.ketabgooya.voice.FrontEnd
 import app.ketabgooya.voice.Pronouncer
@@ -58,7 +59,8 @@ object Models {
 
   fun voice(context: Context): Voice {
     val dir = dir(context)
-    return Voice(dir, FrontEnd(Pronouncer(dir, threads), context.library.corrections.value) { EnglishPhonemizer.loadFromAssets(context) }, threads)
+    val breaths = File(dir, "breaths.tsv").takeIf { it.exists() }?.useLines { Breaths(it) }
+    return Voice(dir, FrontEnd(Pronouncer(dir, threads), context.library.corrections.value, breaths) { EnglishPhonemizer.loadFromAssets(context) }, threads)
   }
 }
 
