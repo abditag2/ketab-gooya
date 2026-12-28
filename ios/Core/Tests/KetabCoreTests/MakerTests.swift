@@ -92,7 +92,7 @@ final class MakerTests: XCTestCase {
     XCTAssertEqual(1, made.progress)
     let draft = Draft(library.textDir(book.id).appendingPathComponent("chapters.json"))
     XCTAssertTrue(draft.complete)
-    XCTAssertEqual(10, draft.nextPage)
+    XCTAssertEqual(11, draft.nextPage)
     XCTAssertEqual(["فصل اول", "فصل دوم", "فصل سوم", "فصل چهارم"], made.chapters.map(\.title))
     XCTAssertEqual(draft.chapters.map(\.title), made.chapters.map(\.title))
     for (i, chapter) in made.chapters.enumerated() {

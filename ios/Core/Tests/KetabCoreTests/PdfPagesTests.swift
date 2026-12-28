@@ -26,6 +26,41 @@ final class PdfPagesTests: XCTestCase {
     context.closePDF()
   }
 
+  /// The same page, but stored on its side: the file says to turn it a quarter to the right before it is shown.
+  static func writeTurned(_ file: URL) throws {
+    let bar = "0 g 30 320 120 40 re f"
+    let objects = [
+      "<< /Type /Catalog /Pages 2 0 R >>",
+      "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+      "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 400] /Rotate 90 /Contents 4 0 R /Resources << >> >>",
+      "<< /Length \(bar.utf8.count) >>\nstream\n" + bar + "\nendstream",
+    ]
+    var pdf = "%PDF-1.4\n"
+    var places: [Int] = []
+    for (i, object) in objects.enumerated() {
+      places.append(pdf.utf8.count)
+      pdf += "\(i + 1) 0 obj\n" + object + "\nendobj\n"
+    }
+    let table = pdf.utf8.count
+    pdf += "xref\n0 \(objects.count + 1)\n0000000000 65535 f \n"
+    for place in places { pdf += String(format: "%010ld 00000 n \n", place) }
+    pdf += "trailer\n<< /Size \(objects.count + 1) /Root 1 0 R >>\nstartxref\n\(table)\n%%EOF\n"
+    try Data(pdf.utf8).write(to: file)
+  }
+
+  func testAPageStoredOnItsSideIsTurned() throws {
+    try PdfPagesTests.writeTurned(file)
+    let (gray, scale) = try PdfPages(file).render(0)
+    XCTAssertEqual([1112, 834], [gray.width, gray.height])  // 400 x 300 points once it is turned
+    func at(_ x: Double, _ y: Double) -> Int { gray[Int(x * scale), Int(y * scale)] }  // points from the top left
+    XCTAssertLessThan(at(340, 90), 30)  // the bar: now 320 to 360 points from the left, 30 to 150 from the top
+    XCTAssertGreaterThan(at(60, 210), 225)  // where it would be if the page were turned to the left
+    XCTAssertGreaterThan(at(60, 90), 225)
+    XCTAssertGreaterThan(at(340, 210), 225)
+    XCTAssertGreaterThan(at(300, 90), 225)
+    XCTAssertGreaterThan(at(380, 90), 225)
+  }
+
   func testAPageComesOutTheRightWayUp() throws {
     try PdfPagesTests.write(file)
     let pages = try PdfPages(file)

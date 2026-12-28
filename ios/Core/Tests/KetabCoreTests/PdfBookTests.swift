@@ -65,6 +65,38 @@ final class PdfBookTests: XCTestCase {
     return out
   }
 
+  /// Where the seconds of a page go, for whoever wants to read pages faster.
+  func testWhereTheTimeOfAPageGoes() throws {
+    let models = try PdfBook.models(Repo.models, Maker.threads)
+    let pages = try PdfPages(Repo.root.appendingPathComponent("tests/books/sample.pdf"))
+    var last = Date()
+    var laps: [String] = []
+    func lap(_ name: String) {
+      laps.append(name + String(format: " %.2f", Date().timeIntervalSince(last)))
+      last = Date()
+    }
+    let (gray, _) = try pages.render(1)
+    lap("the picture of the page")
+    let found = try models.reader.detectLines(gray)
+    lap("finding the lines")
+    let boxes: [Box] = Boxes.partOverlaps(found.map { [$0.x0, $0.y0, $0.x1, $0.y1] }, gray)
+    let crops: [Gray] = boxes.map { Analyze.lineCrop(gray, $0) }
+    lap("cutting them out")
+    let cut: [Gray] = crops.flatMap { Preprocess.lineCrops($0, false) }
+    lap("their contrast")
+    let reads = try models.reader.recognize(cut, crop: false, split: false)
+    lap("reading them")
+    _ = PrintedLines.find(gray)
+    lap("printed lines")
+    let det = Analyze.Detections(
+      boxes: boxes, texts: reads.map { $0.text }, visuals: reads.map { $0.visual }, confidences: reads.map { $0.confidence }, english: [])
+    let page = try Analyze.buildPage("page", gray, det, models.couplets, nil)
+    lap("the layout, with the printed lines once more")
+    print("pdf: seconds of page 2, of \(boxes.count) lines: " + laps.joined(separator: ", "))
+    XCTAssertEqual(boxes.count, page.lines.count)
+    XCTAssertGreaterThan(boxes.count, 5)
+  }
+
   func testTheSampleBookIsReadFromItsPages() throws {
     let draft = Draft(work.appendingPathComponent("chapters.json"))
     let book = try PdfBook(Repo.root.appendingPathComponent("tests/books/sample.pdf"), work, cleaner: Repo.cleaner)
@@ -126,7 +158,7 @@ final class PdfBookTests: XCTestCase {
     }
     let ratio = 2.0 * Double(same.count) / Double(max(1, a.count + b.count))
     print("pdf: words alike: \(String(format: "%.2f", ratio * 100))% (\(same.count) of \(a.count), read \(b.count)); paragraphs: \(got.count), should be \(want.count)")
-    XCTAssertEqual(10, total)
+    XCTAssertEqual(11, total)
     XCTAssertGreaterThanOrEqual(ratio, 0.99, "words alike")
     XCTAssertLessThanOrEqual(abs(want.count - got.count), 1, "paragraphs")  // one: a page that ends with a sentence may end the paragraph too
   }

@@ -150,7 +150,7 @@ final class ImageTests: XCTestCase {
 
   func testAPageOfThePdfBecomesAPicture() throws {
     let pages = try PdfPages(Repo.root.appendingPathComponent("tests/books/sample.pdf"))
-    XCTAssertEqual(10, pages.count)
+    XCTAssertEqual(11, pages.count)
     let (gray, scale) = try pages.render(0)
     XCTAssertEqual(1556, gray.width)  // 595.2 x 841.92 points, the long side 2200 pixels
     XCTAssertTrue(gray.height == 2200 || gray.height == 2201, "\(gray.height)")
