@@ -162,6 +162,12 @@ final class BookTextTests: XCTestCase {
     XCTAssertTrue(c[0].letters <= 6000 && (6001...12_000).contains(c[1].letters) && c[2].letters > 12_000)
   }
 
+  func testMisreadHeadersAreStillAlike() {
+    XCTAssertTrue(Cleaner.alike("امینانصاری", "امینانصارى"))
+    XCTAssertFalse(Cleaner.alike("امینانصاری", "تاکسیمیایستد"))
+    XCTAssertFalse(Cleaner.alike("بله", "خیر"))
+  }
+
   func testListsOfSourcesAreSkipped() {
     func heard(_ p: Part...) -> [String] { Chapters.of(p).flatMap(\.paragraphs) }
     let text = Part.paragraph(String(repeating: "در آن روزگار مردم شهر هر صبح به بازار می‌رفتند و خبرهای تازه را از هم می‌پرسیدند. ", count: 3))
