@@ -8,6 +8,7 @@ struct SamplesScreen: View {
   @EnvironmentObject private var library: Library
   @State private var samples: [Sample]?
   @State private var failed = false
+  @State private var unreadable = false  // there are books, but only of a kind that this version cannot read
   @State private var attempt = 0
   @State private var coming: String?  // the one being downloaded
   @State private var share: Float = 0
@@ -28,7 +29,11 @@ struct SamplesScreen: View {
         }
       } else if failed || samples != nil {
         VStack(spacing: 16) {
-          Text(failed ? "فهرست کتاب‌ها باز نشد. اینترنت گوشی روشن است؟" : "فعلاً کتابی این‌جا نیست. بعداً سر بزنید.").multilineTextAlignment(.center)
+          Text(
+            failed ? "فهرست کتاب‌ها باز نشد. اینترنت گوشی روشن است؟"
+              : unreadable ? "کتاب‌های نمونه فعلاً همه PDF هستند و این نسخه هنوز کتاب PDF نمی‌خواند."
+              : "فعلاً کتابی این‌جا نیست. بعداً سر بزنید."
+          ).multilineTextAlignment(.center)
           Button("دوباره امتحان کن") {
             samples = nil
             attempt += 1
@@ -48,7 +53,10 @@ struct SamplesScreen: View {
       failed = false
       do {
         // books this version cannot read are not offered
-        samples = try await Samples.list().filter { Maker.readsPdf || !$0.file.lowercased().hasSuffix(".pdf") }
+        let all = try await Samples.list()
+        let readable = all.filter { Maker.readsPdf || !$0.file.lowercased().hasSuffix(".pdf") }
+        unreadable = readable.isEmpty && !all.isEmpty
+        samples = readable
       } catch {
         if !Task.isCancelled { failed = true }
       }

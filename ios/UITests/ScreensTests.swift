@@ -168,7 +168,7 @@ final class ScreensTests: XCTestCase {
     tap("speed")
     see("سرعت خواندن")
     shot("33-dark-speed")
-    tap("۱ برابر")
+    tap("۱٫۲۵ برابر")
     back()
     tap("تنظیمات")
     see("درباره‌ی برنامه")
