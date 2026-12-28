@@ -6,17 +6,20 @@ public final class Maker {
   private let library: Library
   private let models: URL
   private let lexicon: URL
+  private let cleaner: URL
   private let lock = NSLock()
   private var active = false  // the thread is at work
 
   /// Called on the main thread when the work starts or ends, so that the app can keep the screen awake meanwhile.
   public var onActive: ((Bool) -> Void)?
 
-  /// `models` is the folder of the model files, `lexicon` the English dictionary.
-  public init(library: Library, models: URL, lexicon: URL) {
+  /// `models` is the folder of the model files, `lexicon` the English dictionary, `cleaner` the file `cleaner.bin`
+  /// that PDF books need: when it is not given, it is looked for beside the folder of the models.
+  public init(library: Library, models: URL, lexicon: URL, cleaner: URL? = nil) {
     self.library = library
     self.models = models
     self.lexicon = lexicon
+    self.cleaner = cleaner ?? models.deletingLastPathComponent().appendingPathComponent("cleaner.bin")
   }
 
   /// Phones slow down when every core is busy; the fast cores are usually at most four.
@@ -133,6 +136,9 @@ public final class Maker {
     update(book) { $0.stage = .MAKING }
     let source = library.source(book)
     let draft = Draft(library.textDir(book.id).appendingPathComponent("chapters.json"))
+    let pdf = try book.kind == "pdf" ? PdfBook(source, library.textDir(book.id), cleaner: cleaner) : nil
+    // The voice and the models that read pages are never in memory together: one is let go before the other is loaded.
+    var eyes: BookModels?
     var voice: Voice?
     var pages = 1
     var read: Float = draft.complete ? 1 : 0  // share of the pages
@@ -170,7 +176,10 @@ public final class Maker {
         if known?.ready != true || !FileManager.default.fileExists(atPath: library.audio(book.id, next).path) {
           let index = next
           update(book) { $0.chapters = Array($0.chapters.prefix(index)) + [AudioChapter(chapter.title, 0, false)] }
-          if voice == nil { voice = try self.voice() }
+          if voice == nil {
+            eyes = nil
+            voice = try self.voice()
+          }
           let base = spoken
           guard let seconds = try speak(book, draft, next, chapter, voice!, { progress(base + $0 * Double(chapter.letters)) }) else {
             if !running(book) { return }
@@ -190,12 +199,28 @@ public final class Maker {
         if next == draft.chapters.count { break }
         continue
       }
-      switch book.kind {
-      case "epub": try draft.add(TextFiles.epub(source), nextPage: 0, last: true)
-      case "txt": try draft.add(TextFiles.txt(Data(contentsOf: source)), nextPage: 0, last: true)
-      default:
-        (pages, read) = (1, 0)
-        throw Failure("این نسخه هنوز کتاب PDF نمی‌خواند.")
+      if let pdf {
+        let base = spoken
+        let more = try pdf.read(
+          draft,
+          { () throws -> BookModels in
+            if let m = eyes { return m }
+            voice = nil
+            let m = try PdfBook.models(self.models, Self.threads)
+            eyes = m
+            return m
+          },
+          { done, total in
+            pages = max(1, total)
+            read = Float(done) / Float(max(1, total))
+            progress(base)
+            return self.running(book)
+          })
+        if !more { return }
+      } else if book.kind == "epub" {
+        try draft.add(TextFiles.epub(source), nextPage: 0, last: true)
+      } else {
+        try draft.add(TextFiles.txt(Data(contentsOf: source)), nextPage: 0, last: true)
       }
       if draft.chapters.isEmpty && draft.complete { throw Failure("در این کتاب متنی پیدا نشد.") }
     }
@@ -246,6 +271,6 @@ public final class Maker {
 
   private static let READING: Float = 0.2  // reading's share of the work
 
-  /// Whether this version makes books of PDF files. Not yet: their pages have to be read as pictures.
-  public static let readsPdf = false
+  /// Whether this version makes books of PDF files: their pages are read as pictures.
+  public static let readsPdf = true
 }
