@@ -51,11 +51,12 @@ jobs:
           KETAB_OUT: ${{ runner.temp }}/out
         shell: bash
         run: swift test 2>&1 | tee "$RUNNER_TEMP/test.log"
+      # side branches (ios-*) run the tests of the package only
       - name: The app in a simulator, with pictures of its screens
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && (github.ref_name == 'ios' || github.event_name == 'pull_request') }}
         run: ios/scripts/screens.sh
       - name: The app for iPhones, not signed
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && (github.ref_name == 'ios' || github.event_name == 'pull_request') }}
         run: ios/scripts/unsigned_ipa.sh
       - uses: actions/upload-artifact@v4
         if: ${{ !cancelled() }}
@@ -68,6 +69,7 @@ jobs:
             ios/build/*.log
           retention-days: 14
       - uses: actions/upload-artifact@v4
+        if: ${{ github.ref_name == 'ios' || github.event_name == 'pull_request' }}
         with:
           name: KetabGooya-unsigned-ipa
           path: ios/build/KetabGooya-unsigned.ipa
