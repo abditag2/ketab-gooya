@@ -76,4 +76,18 @@ final class VoiceTests: XCTestCase {
     for v in x { put(UInt32(UInt16(bitPattern: Int16(max(-1, min(1, v)) * 32767))), 2) }
     try d.write(to: f)
   }
+
+  /// Microsoft's ONNX Runtime would report its use to Microsoft, and keeps a device number in this folder when it
+  /// does; the app forbids it. (Checked in the simulator, whose home folder is its own; a Mac's may hold other programs' marks.)
+  func testOnnxRuntimeTellsNobody() throws {
+    _ = try Pronouncer(Repo.models, threads: 1).phonemes("سلام")
+    func env(_ name: String) -> String { getenv(name).map { String(cString: $0) } ?? "" }
+    XCTAssertEqual("1", env("ORT_DISABLE_TELEMETRY"))
+    #if os(iOS)
+      for home in Set([NSHomeDirectory(), env("HOME")]) {
+        let folder = home + "/Library/Application Support/Microsoft/DeveloperTools/.onnxruntime"
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder), "ONNX Runtime left its mark in \(folder)")
+      }
+    #endif
+  }
 }

@@ -43,7 +43,7 @@ Different from Android, on purpose:
 | `ios/App/` | The SwiftUI app: screens, player, theme. |
 | `ios/UITests/` | Walks through the app in a simulator and takes a picture of every screen. |
 | `ios/project.yml` | The Xcode project is made from this by [XcodeGen](https://github.com/yonaskolb/XcodeGen); it is not in git. |
-| `ios/scripts/` | `setup.sh` fetches models and ONNX Runtime, `screens.sh` runs the screen tests, `unsigned_ipa.sh` builds the IPA. |
+| `ios/scripts/` | `setup.sh` fetches models and ONNX Runtime, `test.sh` and `screens.sh` run the tests, `unsigned_ipa.sh` builds the IPA. |
 
 Models, fonts, the sample story, the English dictionary and the app's own story are not copied: the project takes them
 from where the Android app keeps them (`app/src/main/assets`, `app/src/main/res`).
@@ -61,6 +61,15 @@ the version the Android app uses, checks it against the SHA-512 that nuget.org p
 of its iOS libraries and its Mac library (for `swift test`). Should the Swift package come back, `Package.swift` needs
 one line changed and `COrt` can go.
 
+**Microsoft's builds of ONNX Runtime 1.32 report to Microsoft.** Its `docs/Privacy.md` says that the official builds for
+iOS, Android, macOS and Linux hold a telemetry client (1DS) that is on by default and sends events with a device
+number to `mobile.events.data.microsoft.com`. That would break this app's promise. The same document names the
+switch: the environment variable `ORT_DISABLE_TELEMETRY=1`, set before ONNX Runtime starts, after which "the uploader,
+events, and persistent device identifier" are never created. `COrt/cort.c` sets it when the program is loaded and
+again before the first use, and `testOnnxRuntimeTellsNobody` checks in the simulator that the folder where the
+client keeps its device number never appears. (The Android app uses the same version of ONNX Runtime; see the note
+in the pull request.)
+
 ## Build it, with a Mac
 
     brew install xcodegen
@@ -73,7 +82,8 @@ On the phone, iOS asks to turn on Developer Mode (Settings → Privacy & Securit
 
 Tests:
 
-    cd ios/Core && swift test            # text, books, voice; needs the models, about two minutes
+    ios/scripts/test.sh                  # text, books, voice, in a simulator; needs the models
+    cd ios/Core && swift test            # the same without a simulator, on a Mac with Apple silicon
     ios/scripts/screens.sh               # the screens in a simulator; pictures in ios/build/screens
 
 ## Without a Mac: the IPA from CI
@@ -109,11 +119,13 @@ is about 190 MB because the models are inside it. No Apple account exists for th
 
 ## Tests
 
-`.github/workflows/ios.yml` runs on every push to `ios` (and on pull requests from other repositories that touch `ios/`):
+`.github/workflows/ios.yml` runs on every push to `ios` (and on pull requests from other repositories that touch `ios/`),
+on one of GitHub's Intel Macs: its arm64 Macs were too scarce in December 2026.
 
-1. `swift test` in `ios/Core` with the real models: the tests of `app/src/test` in Swift (`PhrasesTest`, `BookTextTest`,
-   `EpubTextTest`, `SamplesTextTest`, `VoiceTest`), and tests of the library, the audio files and the maker, which makes a
-   two-chapter book from a text file, stops it in the middle and lets it go on.
-2. The app in an iPhone simulator: a new reader's walk through every screen, and a text file that becomes a book and plays.
-   The pictures are in the artifact `tests`.
-3. The app for iPhones, not signed, as an `.ipa`.
+1. `ios/scripts/test.sh`: the tests of `ios/Core` in an iPhone simulator with the real models. They are the tests of
+   `app/src/test` in Swift (`PhrasesTest`, `BookTextTest`, `EpubTextTest`, `SamplesTextTest`, `VoiceTest`), and tests of the
+   library, the audio files and the maker, which makes a two-chapter book from a text file, stops it in the middle and
+   lets it go on.
+2. `ios/scripts/screens.sh`: the app in an iPhone simulator. A new reader's walk through every screen, and a text file
+   that becomes a book and plays. The pictures are in the artifact `tests`.
+3. `ios/scripts/unsigned_ipa.sh`: the app for iPhones, not signed, as an `.ipa`.
