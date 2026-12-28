@@ -19,6 +19,7 @@ final class PdfPages {
     guard let d = CGPDFDocument(file as CFURL) else { throw Failure(PdfPages.BROKEN) }
     // many PDFs are locked only against changes, and open with no password
     if d.isEncrypted && !d.isUnlocked && !d.unlockWithPassword("") { throw Failure(PdfPages.LOCKED) }
+    if d.numberOfPages < 1 { throw Failure(PdfPages.BROKEN) }
     document = d
   }
 
