@@ -58,6 +58,11 @@ final class Player: ObservableObject {
       if let s = self, (n.object as? AVPlayerItem) === s.av.currentItem { s.chapterEnded() }
     })
     watching.append(center.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] n in self?.interrupted(n) })
+    watching.append(center.addObserver(forName: AVAudioSession.routeChangeNotification, object: nil, queue: .main) { [weak self] n in
+      // headphones pulled out: the book does not go on aloud, now or after a phone call
+      let reason = (n.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt).flatMap { AVAudioSession.RouteChangeReason(rawValue: $0) }
+      if reason == .oldDeviceUnavailable, self?.wanted == true { self?.pause() }
+    })
     follower = library.$books.receive(on: DispatchQueue.main).sink { [weak self] _ in self?.follow() }
     remoteButtons()
   }

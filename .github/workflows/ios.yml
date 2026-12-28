@@ -73,3 +73,13 @@ jobs:
           path: ios/build/KetabGooya-unsigned.ipa
           compression-level: 0
           retention-days: 30
+  # For now: shows whether GitHub's Intel Macs are easier to get than its arm64 ones.
+  probe:
+    if: github.ref_name == 'ios'
+    runs-on: macos-15-intel
+    timeout-minutes: 10
+    steps:
+      - run: |
+          sw_vers; uname -m; sysctl -n hw.ncpu hw.memsize
+          xcodebuild -version
+          xcrun simctl list devices available | grep -E "^--|iPhone" | head -20

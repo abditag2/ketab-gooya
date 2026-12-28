@@ -27,8 +27,10 @@ final class ScreensTests: XCTestCase {
     button.tap()
   }
 
+  /// Waits for these words on the screen, whatever shows them.
   private func see(_ text: String, _ seconds: Double = 15, file: StaticString = #filePath, line: UInt = #line) {
-    XCTAssertTrue(app.staticTexts[text].firstMatch.waitForExistence(timeout: seconds), "no text \(text)", file: file, line: line)
+    let it = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", text)).firstMatch
+    XCTAssertTrue(it.waitForExistence(timeout: seconds), "no text \(text)", file: file, line: line)
   }
 
   /// A button by what VoiceOver says of it.
@@ -143,7 +145,7 @@ final class ScreensTests: XCTestCase {
     XCUIDevice.shared.appearance = .dark
     sleep(2)
     shot("24-books-dark")
-    tap("now")
+    app.staticTexts["سفر به بندر"].firstMatch.tap()  // the card of the book being heard
     sleep(2)
     shot("25-player-dark")
     XCUIDevice.shared.appearance = .light
