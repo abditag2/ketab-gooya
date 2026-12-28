@@ -13,7 +13,16 @@ jobs:
     # GitHub's arm64 Macs were so scarce in December 2026 that jobs waited a quarter of an hour and were then dropped;
     # its Intel Macs start at once. Everything here also works on macos-15 (arm64).
     runs-on: macos-15-intel
-    timeout-minutes: 120
+    timeout-minutes: 90
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      # three Macs side by side: each part is done sooner, and its log can be read as soon as it ends
+      matrix:
+        include:
+          - { part: test, name: "Tests of the text, the books and the voice" }
+          - { part: screens, name: "The app in a simulator, with pictures of its screens" }
+          - { part: unsigned_ipa, name: "The app for iPhones, not signed" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache/restore@v4
@@ -36,35 +45,30 @@ jobs:
           ios/scripts/setup.sh 2> "$RUNNER_TEMP/setup.log" || { cat "$RUNNER_TEMP/setup.log"; exit 1; }
           xcodebuild -version
           swift --version
-      # kept also when a later step fails
+      # kept also when a later step fails; one of the three Macs saves, the others find it taken
       - uses: actions/cache/save@v4
-        if: steps.models.outputs.cache-hit != 'true'
+        if: steps.models.outputs.cache-hit != 'true' && matrix.part == 'test'
         with:
           path: app/src/main/assets/models
           key: models-${{ hashFiles('scripts/models.txt') }}
       - uses: actions/cache/save@v4
-        if: steps.onnxruntime.outputs.cache-hit != 'true'
+        if: steps.onnxruntime.outputs.cache-hit != 'true' && matrix.part == 'test'
         with:
           path: ios/Core/Frameworks
           key: onnxruntime-${{ hashFiles('ios/scripts/fetch_onnxruntime.sh') }}
-      - name: Tests of the text, the books and the voice
-        run: ios/scripts/test.sh
-      - name: The app in a simulator, with pictures of its screens
-        if: ${{ !cancelled() }}
-        run: ios/scripts/screens.sh
-      - name: The app for iPhones, not signed
-        if: ${{ !cancelled() }}
-        run: ios/scripts/unsigned_ipa.sh
+      - name: ${{ matrix.name }}
+        run: ios/scripts/${{ matrix.part }}.sh
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && matrix.part != 'unsigned_ipa' }}
         with:
-          name: tests
+          name: ${{ matrix.part }}
           path: |
             ios/build/out
             ios/build/screens
             ios/build/*.log
           retention-days: 14
       - uses: actions/upload-artifact@v4
+        if: matrix.part == 'unsigned_ipa'
         with:
           name: KetabGooya-unsigned-ipa
           path: ios/build/KetabGooya-unsigned.ipa

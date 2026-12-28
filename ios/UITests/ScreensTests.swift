@@ -24,7 +24,10 @@ final class ScreensTests: XCTestCase {
   private func tap(_ id: String, file: StaticString = #filePath, line: UInt = #line) {
     let button = app.buttons[id].firstMatch
     XCTAssertTrue(button.waitForExistence(timeout: 15), "no button \(id)", file: file, line: line)
-    button.tap()
+    // a sheet that is going away still covers the button for a moment
+    let patience = Date().addingTimeInterval(10)
+    while !button.isHittable && Date() < patience { usleep(200_000) }
+    if button.isHittable { button.tap() } else { button.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
   }
 
   /// Waits for these words on the screen, whatever shows them.
@@ -142,12 +145,33 @@ final class ScreensTests: XCTestCase {
 
     see("کتاب‌های من", 30)
     shot("23-books")
-    XCUIDevice.shared.appearance = .dark
-    sleep(2)
-    shot("24-books-dark")
     app.staticTexts["سفر به بندر"].firstMatch.tap()  // the card of the book being heard
-    sleep(2)
-    shot("25-player-dark")
-    XCUIDevice.shared.appearance = .light
+    XCTAssertTrue(app.buttons["play"].waitForExistence(timeout: 15), "the card does not open the book")
+  }
+
+  /// The colours of the night. ios/scripts/screens.sh runs this one alone, after it has made the simulator dark.
+  func testTheDarkColours() {
+    app.launchArguments = ["-fresh", "-noguide"]
+    app.launch()
+    see("نامه‌ی ناخدا")
+    shot("30-dark-first-page")
+    tap("book-sample")
+    tap("play")
+    XCTAssertTrue(labelled("مکث").waitForExistence(timeout: 15), "the story does not play")
+    sleep(3)
+    shot("31-dark-player")
+    tap("text")
+    see("باران از سر شب می‌بارید و کوچه‌های بندر خالی بود.")
+    shot("32-dark-text")
+    tap("close")
+    tap("play")  // pause
+    tap("speed")
+    see("سرعت خواندن")
+    shot("33-dark-speed")
+    tap("۱ برابر")
+    back()
+    tap("تنظیمات")
+    see("درباره‌ی برنامه")
+    shot("34-dark-settings")
   }
 }

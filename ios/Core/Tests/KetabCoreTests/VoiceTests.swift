@@ -80,7 +80,7 @@ final class VoiceTests: XCTestCase {
   /// Microsoft's ONNX Runtime would report its use to Microsoft, and keeps a device number in this folder when it
   /// does; the app forbids it. (Checked in the simulator, whose home folder is its own; a Mac's may hold other programs' marks.)
   func testOnnxRuntimeTellsNobody() throws {
-    _ = try Pronouncer(Repo.models, threads: 1).phonemes("سلام")
+    _ = try Pronouncer(Repo.models, threads: 1).phonemes(["سلام"])
     func env(_ name: String) -> String { getenv(name).map { String(cString: $0) } ?? "" }
     XCTAssertEqual("1", env("ORT_DISABLE_TELEMETRY"))
     #if os(iOS)
