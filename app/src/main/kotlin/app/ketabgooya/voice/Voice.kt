@@ -36,9 +36,11 @@ class Voice(dir: File, private val front: FrontEnd, threads: Int) : AutoCloseabl
   fun speak(text: String): FloatArray {
     val parts = mutableListOf<FloatArray>()
     for (clause in Phrases.join(front.clauses(text), tokenizer)) {
-      Phrases.cut(clause, tokenizer).forEachIndexed { i, phrase ->
-        if (parts.isNotEmpty()) parts += FloatArray(if (i == 0) CLAUSE_GAP else PHRASE_GAP)
-        parts += say(phrase)
+      Phrases.breaths(clause, tokenizer).forEach { piece ->
+        Phrases.cut(piece, tokenizer).forEachIndexed { i, phrase ->
+          if (parts.isNotEmpty()) parts += FloatArray(if (i == 0) CLAUSE_GAP else PHRASE_GAP)
+          parts += say(phrase)
+        }
       }
     }
     return parts.fold(FloatArray(parts.sumOf { it.size }) to 0) { (out, at), p -> p.copyInto(out, at); out to at + p.size }.first
@@ -119,7 +121,7 @@ class Voice(dir: File, private val front: FrontEnd, threads: Int) : AutoCloseabl
 
   companion object {
     const val SAMPLE_RATE = 24_000
-    private const val CLAUSE_GAP = 3400  // samples of silence after a comma
+    private const val CLAUSE_GAP = 6240  // samples of silence after a comma and at a breath without one: 0.26 s, as narrators pause
     private const val PHRASE_GAP = 480  // and where a long clause had to be cut
     private const val TAIL = 3
     private const val TRIES = 3
