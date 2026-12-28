@@ -1,0 +1,40 @@
+name: ios
+on:
+  push: { branches: [ios, "ios-*"] }
+  pull_request: { paths: ["ios/**", ".github/workflows/ios.yml"] }
+permissions: { contents: read }
+concurrency:
+  group: ios-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
+jobs:
+  core:
+    # a branch of this repository is built when it is pushed; a pull request only when it comes from elsewhere
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with:
+          path: app/src/main/assets/models
+          key: models-${{ hashFiles('scripts/models.txt') }}
+      - uses: actions/cache@v4
+        with:
+          path: ios/Core/Frameworks
+          key: onnxruntime-${{ hashFiles('ios/scripts/fetch_onnxruntime.sh') }}
+      - run: ios/scripts/setup.sh
+      - name: Tests of the text, the books and the voice
+        working-directory: ios/Core
+        env:
+          KETAB_NEED_MODELS: "1"
+          KETAB_OUT: ${{ runner.temp }}/out
+        shell: bash
+        run: swift test 2>&1 | tee "$RUNNER_TEMP/test.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: core-tests
+          path: |
+            ${{ runner.temp }}/out
+            ${{ runner.temp }}/test.log
+          retention-days: 14
