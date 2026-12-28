@@ -4,6 +4,7 @@ The form follows [Keep a Changelog](https://keepachangelog.com), the numbers [Se
 
 ## [Unreleased]
 
+- A first version for iPhones in `ios/` (Swift): text and EPUB books, the same voice, player and screens; PDF books are not read there yet. It was built and tested by GitHub's Macs only, never on a real iPhone: see `docs/IOS.md`.
 - Sample books (چند کتاب نمونه): a list from a shared Google Drive folder; a touch downloads a book and starts making it. The app may now use the internet, for this only.
 - "A copy to read (EPUB)" (نسخه‌ی خواندنی) in a book's menu: the clean text as an EPUB file in Download/کتاب گویا, for any reading app. If the book was not read to its end yet, that is done first and the audio goes on after it.
 - EPUB books: the first technical lines of each chapter's file (`<?xml …`) are no longer read aloud.

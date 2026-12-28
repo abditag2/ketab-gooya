@@ -11,6 +11,8 @@ Four files in app/src/main/kotlin/app/ketabgooya/voice/ (EnglishPhonemizer, Pers
 PersianPhonemeMapper, LanguageSpanSplitter) and app/src/main/assets/lexicon_en.tsv are derived from tiny-ava
 (Mehdi Allahyari, Apache-2.0, https://github.com/mallahyari/tiny-ava). The Kotlin files were modified.
 
+ios/Core/Sources/KetabCore/Voice/ holds the same four files in Swift, made from the Kotlin ones.
+
 The Vazirmatn font is under the SIL Open Font License 1.1 (licenses/Vazirmatn-OFL-1.1.txt).
 
 The models are not in this repository, but in the app files (APK) made from it. Each keeps its own licence:
@@ -20,3 +22,6 @@ The models are not in this repository, but in the app files (APK) made from it. 
   pocket-tts-farsi-v2                     CC BY-NC 4.0  https://huggingface.co/mehdi-hf/pocket-tts-farsi-v2
     (voice_f.bin was made with it and has the same licence)
     ONNX files by mrfakename. NON-COMMERCIAL: an app file that holds this voice may not be sold.
+
+The iPhone app file (IPA) made from ios/ also holds ONNX Runtime (Microsoft Corporation, MIT,
+https://github.com/microsoft/onnxruntime), taken from the NuGet package Microsoft.ML.OnnxRuntime.

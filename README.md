@@ -69,6 +69,7 @@ You need JDK 17 and the Android SDK 36.
 |---|---|
 | `app/` | the Android app: `book/` (clean text), `voice/`, `ui/`, the player and the maker |
 | `ocr-core/` | the page reader, a Kotlin port of ketab-ocr |
+| `ios/` | a first version for iPhones, in Swift: [docs/IOS.md](docs/IOS.md) |
 | `cleaner/` | data, training and scoring of the clean-up network |
 | `tests/` | the sample book and the phone test tool (unit tests are in `app/src/test`) |
 | `docs/`, `scripts/`, `screenshots/`, `licenses/` | |
