@@ -59,6 +59,16 @@ struct Gray {
 /// The picture operations of OpenCV that the Android app uses, written out for gray pictures. Each follows what OpenCV
 /// documents for it, so that the models see pages as they do on Android; the last bit of a pixel may differ.
 enum Img {
+  /// A number as a pixel, to the nearest whole one and kept between 0 and 255 (OpenCV's saturate_cast).
+  static func pixel(_ v: Float) -> UInt8 { cut(v.rounded(.toNearestOrEven)) }
+
+  /// A number as a pixel, what is after the point dropped, and kept between 0 and 255 (numpy's clip and cast).
+  static func cut(_ v: Float) -> UInt8 {
+    if !(v > 0) { return 0 }
+    if v >= 255 { return 255 }
+    return UInt8(v)
+  }
+
   /// The threshold of Otsu's method: the gray that best parts dark from light (OpenCV's THRESH_OTSU).
   static func otsu(_ pixels: [UInt8]) -> Double {
     let hist = histogram(pixels)
@@ -143,7 +153,10 @@ enum Img {
   static func mirrored(_ index: Int, _ n: Int) -> Int {
     if n <= 1 { return 0 }
     var i = index
-    while i < 0 || i >= n { i = i < 0 ? -i : 2 * (n - 1) - i }
+    let far = 2 * (n - 1)
+    while i < 0 || i >= n {
+      if i < 0 { i = -i } else { i = far - i }
+    }
     return i
   }
 
@@ -180,7 +193,7 @@ enum Img {
       let row = mirrored(d, h) * w
       for x in 0..<w { column[x] += rows[row + x] }
     }
-    let scale = 1.0 / Double(k * k)
+    let scale: Double = 1.0 / Double(k * k)
     rows.withUnsafeBufferPointer { sums in
       out.withUnsafeMutableBufferPointer { o in
         column.withUnsafeMutableBufferPointer { c in
@@ -188,7 +201,8 @@ enum Img {
           while y < h {
             var x = 0
             while x < w {
-              o[y * w + x] = UInt8(max(0.0, min(255.0, (Double(c[x]) * scale).rounded(.toNearestOrEven))))
+              let mean: Double = Double(c[x]) * scale
+              o[y * w + x] = pixel(Float(mean))
               x += 1
             }
             if y + 1 < h {
@@ -277,24 +291,28 @@ enum Img {
         }
       }
     }
-    for i in out.indices { out[i] = UInt8(max(Float(0), min(Float(255), sums[i].rounded(.toNearestOrEven)))) }
+    for i in out.indices { out[i] = pixel(sums[i]) }
     return Gray(width, height, out)
   }
 
   /// A picture shrunk a whole number of times each way: every new pixel is the mean of a block of old ones.
   private static func resizeBlocks(_ g: Gray, _ width: Int, _ height: Int, _ nx: Int, _ ny: Int) -> Gray {
     var out = [UInt8](repeating: 0, count: width * height)
-    let scale = 1 / Float(nx * ny)
+    let scale: Float = 1 / Float(nx * ny)
+    let quarters = nx == 2 && ny == 2
     let sw = g.width
-    g.data.withUnsafeBufferPointer { s in
-      for y in 0..<height {
-        for x in 0..<width {
-          var sum = 0
-          for dy in 0..<ny {
-            let row = (y * ny + dy) * sw + x * nx
-            for dx in 0..<nx { sum += Int(s[row + dx]) }
-          }
-          out[y * width + x] = nx == 2 && ny == 2 ? UInt8((sum + 2) >> 2) : UInt8(min(Float(255), (Float(sum) * scale).rounded(.toNearestOrEven)))
+    for y in 0..<height {
+      for x in 0..<width {
+        var sum = 0
+        for dy in 0..<ny {
+          let row = (y * ny + dy) * sw + x * nx
+          for dx in 0..<nx { sum += Int(g.data[row + dx]) }
+        }
+        if quarters {
+          let mean: Int = (sum + 2) / 4
+          out[y * width + x] = UInt8(mean)
+        } else {
+          out[y * width + x] = pixel(Float(sum) * scale)
         }
       }
     }
@@ -351,7 +369,9 @@ enum Img {
             var x = 0
             while x < width {
               let t = taps[x]
-              m[y * width + x] = Int(s[y * sw + t.first]) * t.a + Int(s[y * sw + t.second]) * t.b
+              let left: Int = Int(s[y * sw + t.first]) * t.a
+              let right: Int = Int(s[y * sw + t.second]) * t.b
+              m[y * width + x] = left + right
               x += 1
             }
             y += 1
@@ -368,8 +388,11 @@ enum Img {
           let r1 = t.second * width
           var x = 0
           while x < width {
-            let v = (((t.a * (m[r0 + x] >> 4)) >> 16) + ((t.b * (m[r1 + x] >> 4)) >> 16) + 2) >> 2
-            o[y * width + x] = UInt8(v < 0 ? 0 : (v > 255 ? 255 : v))
+            // whole numbers only, as OpenCV: the rows hold values times 2048, the weights are parts of 2048
+            let top: Int = (t.a * (m[r0 + x] / 16)) / 65536
+            let bottom: Int = (t.b * (m[r1 + x] / 16)) / 65536
+            let v: Int = (top + bottom + 2) / 4
+            o[y * width + x] = UInt8(min(255, max(0, v)))
             x += 1
           }
           y += 1
@@ -393,7 +416,8 @@ enum Img {
           let lo = max(0, x - rx)
           let hi = min(w - 1, x + rx)
           let n = sums[hi + 1] - sums[lo]
-          out[y * w + x] = (all ? n == hi - lo + 1 : n > 0) ? 1 : 0
+          let on: Bool = all ? n == hi - lo + 1 : n > 0
+          out[y * w + x] = on ? 1 : 0
         }
       }
     }
@@ -405,7 +429,8 @@ enum Img {
           let lo = max(0, y - ry)
           let hi = min(h - 1, y + ry)
           let n = sums[hi + 1] - sums[lo]
-          out[y * w + x] = (all ? n == hi - lo + 1 : n > 0) ? 1 : 0
+          let on: Bool = all ? n == hi - lo + 1 : n > 0
+          out[y * w + x] = on ? 1 : 0
         }
       }
     }

@@ -15,17 +15,18 @@ enum Preprocess {
   /// PIL's `convert("L")` of pixels of four bytes, red first: L = (19595 R + 38470 G + 7471 B + 0x8000) >> 16.
   static func toGray(_ rgbx: UnsafePointer<UInt8>, _ width: Int, _ height: Int, _ bytesPerRow: Int) -> Gray {
     var gray = [UInt8](repeating: 0, count: width * height)
-    gray.withUnsafeMutableBufferPointer { out in
-      var y = 0
-      while y < height {
-        let row = rgbx + y * bytesPerRow
-        var x = 0
-        while x < width {
-          let r = Int(row[4 * x]), g = Int(row[4 * x + 1]), b = Int(row[4 * x + 2])
-          out[y * width + x] = UInt8((19595 * r + 38470 * g + 7471 * b + 0x8000) >> 16)
-          x += 1
-        }
-        y += 1
+    var at = 0
+    for y in 0..<height {
+      var p = rgbx + y * bytesPerRow
+      for _ in 0..<width {
+        let r: Int = 19595 * Int(p[0])
+        let g: Int = 38470 * Int(p[1])
+        let b: Int = 7471 * Int(p[2])
+        let sum: Int = r + g + b + 0x8000
+        let level: Int = sum / 65536
+        gray[at] = UInt8(level)
+        at += 1
+        p += 4
       }
     }
     return Gray(width, height, gray)
@@ -44,7 +45,10 @@ enum Preprocess {
     if hi - lo < 25 { return pixels }
     let loF = Float(lo)
     let scale = Float(255.0 / (hi - lo))
-    return pixels.map { UInt8(min(max((Float($0) - loF) * scale, 0), 255)) }
+    return pixels.map { p -> UInt8 in
+      let v: Float = (Float(p) - loF) * scale
+      return Img.cut(v)
+    }
   }
 
   private static func isDark(_ pixels: [UInt8]) -> Bool {
@@ -85,8 +89,9 @@ enum Preprocess {
       if !gentle || pHi - pLo > UNEVEN {
         let src = px
         for i in src.indices {
-          let flat = Float(src[i]) / Float(max(paperPx[i], 1)) * 255
-          px[i] = UInt8(min(max(flat, 0), 255))
+          let under: Float = Float(max(paperPx[i], 1))
+          let flat: Float = Float(src[i]) / under * 255
+          px[i] = Img.cut(flat)
         }
       }
     }
@@ -174,6 +179,10 @@ enum Preprocess {
   static func scaleToHeight(_ gray: Gray, _ lineHeight: Int) -> ([Float], Int) {
     let newWidth = max(8, min(MAX_WIDTH, pyRound(Double(gray.width) * Double(lineHeight) / Double(max(1, gray.height)))))
     let resized = Img.resizeArea(gray, newWidth, lineHeight)
-    return (resized.data.map { 1 - Float($0) / 255 }, newWidth)
+    let ink: [Float] = resized.data.map { p -> Float in
+      let v: Float = Float(p) / 255
+      return 1 - v
+    }
+    return (ink, newWidth)
   }
 }

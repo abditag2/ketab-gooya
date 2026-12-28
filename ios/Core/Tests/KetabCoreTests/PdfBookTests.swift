@@ -38,10 +38,14 @@ final class PdfBookTests: XCTestCase {
     let y = b.map(id)
     let n = x.count
     let m = y.count
-    var best = [Int32](repeating: 0, count: (n + 1) * (m + 1))  // of what is left from i and j on
+    let wide = m + 1
+    var best = [Int32](repeating: 0, count: (n + 1) * wide)  // of what is left from i and j on
     for i in stride(from: n - 1, through: 0, by: -1) {
       for j in stride(from: m - 1, through: 0, by: -1) {
-        best[i * (m + 1) + j] = x[i] == y[j] ? best[(i + 1) * (m + 1) + j + 1] + 1 : max(best[(i + 1) * (m + 1) + j], best[i * (m + 1) + j + 1])
+        let down: Int32 = best[(i + 1) * wide + j]
+        let right: Int32 = best[i * wide + j + 1]
+        let both: Int32 = best[(i + 1) * wide + j + 1]
+        if x[i] == y[j] { best[i * wide + j] = both + 1 } else { best[i * wide + j] = max(down, right) }
       }
     }
     var out: [(Int, Int)] = []
@@ -52,7 +56,7 @@ final class PdfBookTests: XCTestCase {
         out.append((i, j))
         i += 1
         j += 1
-      } else if best[(i + 1) * (m + 1) + j] >= best[i * (m + 1) + j + 1] {
+      } else if best[(i + 1) * wide + j] >= best[i * wide + j + 1] {
         i += 1
       } else {
         j += 1

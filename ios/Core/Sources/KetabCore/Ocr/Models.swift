@@ -47,7 +47,8 @@ final class EnglishReader {
     var x = [Float](repeating: 0, count: 3 * lineHeight * width)
     for y in 0..<lineHeight {
       for xx in 0..<resizedW {
-        let v = (Float(pixels[y * resizedW + xx]) / 255 - 0.5) / 0.5
+        let gray: Float = Float(pixels[y * resizedW + xx]) / 255
+        let v: Float = (gray - 0.5) / 0.5
         for c in 0..<3 { x[(c * lineHeight + y) * width + xx] = v }
       }
     }

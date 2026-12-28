@@ -33,8 +33,11 @@ enum PrintedLines {
     var out: [[Double]] = []
     for box in Img.boxes(found.labels, found.count, w, h) {
       let x = box[0], y = box[1], wide = box[2], t = box[3]
-      if wide < 50 || Double(t) > 4 + 0.03 * Double(wide) || Double(y) < 0.15 * Double(h) || Double(y + t) > 0.96 * Double(h) { continue }
-      if share(y - 5, y - 1, x, wide) >= 0.12 || share(y + t + 1, y + t + 5, x, wide) >= 0.12 { continue }
+      let thick: Double = 4 + 0.03 * Double(wide)
+      if wide < 50 || Double(t) > thick { continue }
+      if Double(y) < 0.15 * Double(h) || Double(y + t) > 0.96 * Double(h) { continue }
+      if share(y - 5, y - 1, x, wide) >= 0.12 { continue }
+      if share(y + t + 1, y + t + 5, x, wide) >= 0.12 { continue }
       out.append([Double(x) / Double(WIDTH), Double(x + wide) / Double(WIDTH), (Double(y) + Double(t) / 2.0) / Double(h)])
     }
     return out.sortedBy { $0[2] }
