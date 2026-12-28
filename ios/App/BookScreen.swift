@@ -20,7 +20,7 @@ private enum Sheet: Identifiable {
 private enum Question { case remake, rename, delete }
 
 private let READING = "در حال آماده کردن نسخه‌ی خواندنی. وقتی تمام شد، همین‌جا خبرتان می‌کنیم."
-private let KEEP_OPEN = "آیفون کار برنامه‌ای را که بسته یا پشت صفحه است نگه می‌دارد. برنامه را باز بگذارید و گوشی را به شارژ بزنید؛ هر جا بماند، بار بعد از همان‌جا ادامه می‌دهد."
+private let KEEP_OPEN = "وقتی برنامه بسته یا پشت برنامه‌های دیگر است، آیفون کارش را متوقف می‌کند. برنامه را باز بگذارید و گوشی را به شارژ بزنید. اگر بسته شد، بار بعد از همان‌جا ادامه می‌دهد."
 
 /// The player of one book. While its first chapter is being made it says so instead.
 struct BookScreen: View {

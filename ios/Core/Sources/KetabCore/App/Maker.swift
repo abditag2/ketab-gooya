@@ -127,7 +127,9 @@ public final class Maker {
 
   private func voice() throws -> Voice {
     let dir = models, words = lexicon
-    let front = FrontEnd(try Pronouncer(dir, threads: Self.threads), corrections: library.fixes) { try EnglishPhonemizer.load(words) }
+    let table = dir.appendingPathComponent("breaths.tsv")
+    let breaths = FileManager.default.fileExists(atPath: table.path) ? try Breaths.load(table) : nil
+    let front = FrontEnd(try Pronouncer(dir, threads: Self.threads), corrections: library.fixes, breaths: breaths) { try EnglishPhonemizer.load(words) }
     return try Voice(dir, front: front, threads: Self.threads)
   }
 

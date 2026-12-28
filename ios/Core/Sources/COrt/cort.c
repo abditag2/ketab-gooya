@@ -11,9 +11,21 @@ static OrtEnv *env;
 static pthread_once_t once = PTHREAD_ONCE_INIT;
 static _Thread_local char message[512];
 
+// Microsoft's builds of ONNX Runtime report its use to Microsoft over the internet, unless this is set before it
+// starts (docs/Privacy.md of ONNX Runtime 1.32). This app tells nobody anything: it is set when the program is
+// loaded, and again before the first use.
+__attribute__((constructor)) static void quiet(void) { setenv("ORT_DISABLE_TELEMETRY", "1", 1); }
+
 static void start(void) {
+  quiet();
   ort = OrtGetApiBase()->GetApi(ORT_API_VERSION);
-  if (ort != NULL && ort->CreateEnv(ORT_LOGGING_LEVEL_WARNING, "ketabgooya", &env) != NULL) env = NULL;
+  if (ort == NULL) return;
+  if (ort->CreateEnv(ORT_LOGGING_LEVEL_WARNING, "ketabgooya", &env) != NULL) {
+    env = NULL;
+    return;
+  }
+  OrtStatus *status = ort->DisableTelemetryEvents(env);
+  if (status != NULL) ort->ReleaseStatus(status);
 }
 
 static int ready(void) {

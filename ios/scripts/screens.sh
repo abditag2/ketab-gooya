@@ -3,22 +3,25 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 xcodegen generate --quiet
-# the first iPhone of the newest iOS that is installed
-device=$(xcrun simctl list devices available -j | python3 -c '
-import json, sys
-runtimes = json.load(sys.stdin)["devices"]
-key = lambda name: [int(x) for x in name.split("iOS-")[-1].split("-") if x.isdigit()]
-for name in sorted((r for r in runtimes if "iOS-" in r), key=key, reverse=True):
-    phones = [d for d in runtimes[name] if d["name"].startswith("iPhone")]
-    if phones:
-        print(phones[0]["udid"])
-        break
-')
+device=$(scripts/simulator.sh)
 echo "simulator: $(xcrun simctl list devices available | grep "$device")"
-rm -rf build/screens build/screens.xcresult
+rm -rf build/screens
 mkdir -p build/screens
-if ! TEST_RUNNER_KETAB_SHOTS="$PWD/build/screens" xcodebuild test -project KetabGooya.xcodeproj -scheme KetabGooya \
-  -destination "id=$device" -derivedDataPath build/derived -resultBundlePath build/screens.xcresult > build/screens.log 2>&1; then
+dark=KetabGooyaUITests/ScreensTests/testTheDarkColours
+run() {
+  TEST_RUNNER_KETAB_SHOTS="$PWD/build/screens" xcodebuild "$@" -project KetabGooya.xcodeproj -scheme KetabGooya \
+    -destination "id=$device" -derivedDataPath build/derived >> build/screens.log 2>&1
+}
+all() {
+  : > build/screens.log
+  xcrun simctl boot "$device" 2>/dev/null || true
+  xcrun simctl ui "$device" appearance light
+  run build-for-testing || return 1
+  run test-without-building -skip-testing:$dark || return 1
+  xcrun simctl ui "$device" appearance dark
+  run test-without-building -only-testing:$dark
+}
+if ! all; then
   grep -E "error:|ld: |XCTAssert|failed|Test Case" build/screens.log | sort -u | head -80 || true
   tail -n 30 build/screens.log
   exit 1

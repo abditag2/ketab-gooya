@@ -11,6 +11,7 @@ Everything runs on the phone's processor with [ONNX Runtime](https://onnxruntime
 | pair the halves of a couplet | Ketab OCR couplets | `ocr_couplets.onnx` | 7.7 MB | Apache-2.0 |
 | **drop headers, numbers, notes** | **ours, 18,369 parameters** | `cleaner.bin` | 73 KB | Apache-2.0 |
 | letters to sounds | Homo-GE2PE (T5 on bytes) | `g2p_encoder/decoder.onnx` | 33.8 MB | MIT |
+| common words as they are usually said | a table of 16,980 words, counted in HomoRich | `words.tsv` | 0.4 MB | CC0 |
 | the voice | pocket-tts-farsi-v2, 110 M parameters | `pocket_*`, `voice_f.bin` | 114 MB | **CC BY-NC 4.0** |
 
 ## 1. Reading the page (`ocr-core/`)
@@ -80,19 +81,47 @@ SentenceBench with a wider search (5 beams) than the app uses, so the app may do
 A clause of a word or two makes the model stutter (نه → `ne na ne na ne na se`). More words than were written, some of them repeated, show it; the clause is then said inside
 a sentence made around it. More words without repeats are right: یکنفر is `yek nafar`. Letters that stand alone get their names.
 
+**The word table (`WordSounds.kt`, `words.tsv`).** The model guesses each word from its letters, and now and then gives a common word the wrong vowels (کنار as
+`kenAre`). The table holds, for 16,980 words, how they are said in HomoRich, the public data the model itself learnt from (the usual way first, other ways after it), with a few
+corrections of our own. What the model said stays if the table allows it; otherwise the usual way is said. Whether an ezafe follows a word is left to the model, since only it has seen
+the sentence. Where the model wrote two words as one, the letters tell them apart.
+
+We measured it on 120 sentences that were written for this test apart from the work on the table, kept sealed, and scored by a program that only gives totals, so that nothing could
+be tuned to them:
+of 1,329 words the model alone said 112 wrong (8.4 %), with the table 81 (6.1 %). On the sentences we had practised with, the gain had looked twice as large; the sealed number is the
+honest one. Most of what is still wrong is an ezafe that is missing or one too many. A separate ezafe model (a small ALBERT tagger) in place of the model's own decision did not help.
+
 ## 5. The voice (`Voice.kt`)
 
 رویا is [pocket-tts-farsi-v2](https://huggingface.co/mehdi-hf/pocket-tts-farsi-v2), a Persian training of [Kyutai's Pocket TTS](https://github.com/kyutai-labs/pocket-tts):
 a language model whose "words" are 80 ms pieces of sound, each a list of 32 numbers.
 
 1. The model first "hears" a short recording (`voice_f.bin`); what it remembers of it is kept, and gives the voice.
-2. It gets a phrase in phonemes, at most 17 tokens. `Phrases.kt` cuts longer clauses where a reader could breathe, such as before *va*, not after an ezafe or between *goft* and *ke*,
-   and joins very short ones.
+2. It gets a clause in phonemes: the words from one comma, or one breath, to the next. `Breaths.kt` says where a narrator would take a breath though no comma is written
+   (see below). Only a clause of more than 80 tokens (about 15 seconds) is cut further by `Phrases.kt`, where a reader could breathe, such as before *va*,
+   not after an ezafe or between *goft* and *ke*. Very short clauses are joined.
 3. `pocket_flow.onnx` makes one piece after the other, each from all before it and a little noise, until it says that the clause is over.
 4. `pocket_decoder.onnx` turns the pieces into 24 kHz sound, which is brought to one loudness and saved as AAC, 64 kbit/s, about 28 MB an hour.
 
-5. `Silence.kt` cuts the silence around each phrase, and any over 0.2 s inside it. The app sets the pauses itself: 0.14 s after a comma, 0.38 s after a sentence, 0.75 s after a paragraph.
+5. `Silence.kt` cuts the silence around each phrase, and any over 0.2 s inside it. The app sets the pauses itself: 0.26 s after a comma or at a breath, 0.38 s after a sentence, 0.75 s after a paragraph.
 6. A phrase that takes a third longer than its letters should is made again, up to three times, and the shortest is kept: then the voice has said something that is not in the text.
+
+**Where to breathe (`Breaths.kt`, `breaths.tsv`, 153 kB).** A narrator pauses at four commas in five, and about as often again where nothing is written, mostly before
+*va*, *ke* and *tA* when a new clause starts. The table gives every gap between two words a chance of a pause from the words around it, their endings, and how far the
+last pause and the end of the sentence are; the app takes a breath where the chance is at least a half. It was fitted on the pauses that a narrator made in 86 uncut
+readings of magazine articles (75,241 gaps, 9,882 pauses, half of them with no mark; the recordings are not ours and are not given out, the table holds only weights of
+words and endings). Tested on readers it was not fitted on, two pauses in three that it adds are the narrator's own. The app used to cut every clause into pieces of up to
+17 tokens instead, because the voice was taught on short pieces; each cut was heard as a small pause, often in a wrong place. On 23 paragraphs of three readings kept apart
+(956 gaps, 134 pauses of the narrator), said by the app's own code:
+
+| | pauses in the narrator's places | narrator's pauses found | gaps with a pause where he made none |
+|---|---|---|---|
+| pieces of up to 17 tokens, as before | 59 % | 85 % | 7.4 % |
+| whole clauses | 63 % | 77 % | 5.6 % |
+| **whole clauses, with breaths** | 63 % | 81 % | 5.9 % |
+| the narrator against his own text | 83 % | 92 % | 2.4 % |
+
+Not yet heard on a phone, and magazine articles are not novels.
 
 **The recording matters more than any setting**, because the voice copies everything in it. `voice_f.bin` is our own: the published voice says one calm sentence
 (مادر از آن‌ها پرسید چه کسی حاضر است به جزیره برود.), and the

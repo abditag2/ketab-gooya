@@ -6,7 +6,7 @@ final class VoiceTests: XCTestCase {
   private func english() throws -> EnglishPhonemizer { try EnglishPhonemizer.load(Repo.lexicon) }
 
   private func front(_ corrections: [String: String] = [:], threads: Int = 2) throws -> FrontEnd {
-    FrontEnd(try Pronouncer(Repo.models, threads: threads), corrections: corrections, english: english)
+    FrontEnd(try Pronouncer(Repo.models, threads: threads), corrections: corrections, breaths: nil, english: english)
   }
 
   override func setUpWithError() throws {
@@ -16,8 +16,8 @@ final class VoiceTests: XCTestCase {
   /// The same sounds as the Android app writes for these sentences (`VoiceTest.vowelsAndEzafes`).
   func testVowelsAndEzafes() throws {
     let p = try Pronouncer(Repo.models, threads: 2)
-    XCTAssertEqual(["Sab-e sard-e zemestAn bud va sedA-ye bAd dar kuCehAye bArik-e Sahr mipiCid"], try p.phonemes(["شب سرد زمستان بود و صدای باد در کوچه‌های باریک شهر می‌پیچید"]))
-    XCTAssertEqual(["mAdar CerAq-e kuCak-e ?otAq rA roSan kard va kenAre-ye panjare neSast"], try p.phonemes(["مادر چراغ کوچک اتاق را روشن کرد و کنار پنجره نشست"]))
+    XCTAssertEqual(["Sab-e sard-e zemestAn bud va sedA-ye bAd dar kuCehA-ye bArik-e Sahr mipiCid"], try p.phonemes(["شب سرد زمستان بود و صدای باد در کوچه‌های باریک شهر می‌پیچید"]))
+    XCTAssertEqual(["mAdar CerAq-e kuCak-e ?otAq rA roSan kard va kenAr-e panjare neSast"], try p.phonemes(["مادر چراغ کوچک اتاق را روشن کرد و کنار پنجره نشست"]))
   }
 
   func testShortClausesDoNotStutter() throws {
@@ -75,5 +75,19 @@ final class VoiceTests: XCTestCase {
     put(UInt32(x.count * 2), 4)
     for v in x { put(UInt32(UInt16(bitPattern: Int16(max(-1, min(1, v)) * 32767))), 2) }
     try d.write(to: f)
+  }
+
+  /// Microsoft's ONNX Runtime would report its use to Microsoft, and keeps a device number in this folder when it
+  /// does; the app forbids it. (Checked in the simulator, whose home folder is its own; a Mac's may hold other programs' marks.)
+  func testOnnxRuntimeTellsNobody() throws {
+    _ = try Pronouncer(Repo.models, threads: 1).phonemes(["سلام"])
+    func env(_ name: String) -> String { getenv(name).map { String(cString: $0) } ?? "" }
+    XCTAssertEqual("1", env("ORT_DISABLE_TELEMETRY"))
+    #if os(iOS)
+      for home in Set([NSHomeDirectory(), env("HOME")]) {
+        let folder = home + "/Library/Application Support/Microsoft/DeveloperTools/.onnxruntime"
+        XCTAssertFalse(FileManager.default.fileExists(atPath: folder), "ONNX Runtime left its mark in \(folder)")
+      }
+    #endif
   }
 }
