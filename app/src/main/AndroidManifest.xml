@@ -49,5 +49,11 @@
       android:name="androidx.work.impl.foreground.SystemForegroundService"
       android:foregroundServiceType="dataSync"
       tools:node="merge" />
+
+    <!-- The ONNX Runtime library brings telemetry that would report to Microsoft. This app sends nothing about its reader: the part is taken out here, and switched off in App. -->
+    <provider
+      android:name="ai.onnxruntime.TelemetryInitializer"
+      android:authorities="${applicationId}.onnxruntime_telemetry_initializer"
+      tools:node="remove" />
   </application>
 </manifest>

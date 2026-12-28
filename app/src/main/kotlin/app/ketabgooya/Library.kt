@@ -6,6 +6,7 @@ import android.content.Context
 import android.net.Uri
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import android.system.Os
 import app.ketabgooya.book.Chapter
 import app.ketabgooya.book.Chapters
 import app.ketabgooya.book.Draft
@@ -22,6 +23,12 @@ import java.util.UUID
 class App : Application() {
   val library by lazy { Library(this) }
   val player by lazy { Player(this) }
+
+  override fun attachBaseContext(base: Context) {
+    super.attachBaseContext(base)
+    // Before anything of ONNX Runtime starts: its official build would otherwise report to Microsoft (its docs/Privacy.md).
+    Os.setenv("ORT_DISABLE_TELEMETRY", "1", true)
+  }
 
   override fun onCreate() {
     super.onCreate()
