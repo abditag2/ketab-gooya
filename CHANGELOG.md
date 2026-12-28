@@ -4,7 +4,6 @@ The form follows [Keep a Changelog](https://keepachangelog.com), the numbers [Se
 
 ## [Unreleased]
 
-- A first version for iPhones in `ios/` (Swift): text and EPUB books, the same voice, player and screens; PDF books are not read there yet. It was built and tested by GitHub's Macs only, never on a real iPhone: see `docs/IOS.md`.
 - The voice says a clause in one go and takes a breath where a narrator would, also where no comma is written (before و, که, تا …). Pauses at commas are a little longer, as narrators make them (see `docs/MODELS.md`, part 5).
 - Common words get their usual vowels: a table of 17,000 words corrects the pronunciation model. In a test on 120 unseen sentences, wrong words fell from 8.4 % to 6.1 % (see `docs/MODELS.md`, part 4).
 - No ezafe where a narrator says none: «را» is no longer read "rā-ye", «دوست و همراه» no longer "dust-e va", and «بدون» has one ezafe, not two. The places were counted in eight hours of narrated recordings.
