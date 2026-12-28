@@ -1,0 +1,68 @@
+# The Xcode project is made from this file: `xcodegen generate` in this folder (see docs/IOS.md).
+name: KetabGooya
+options:
+  bundleIdPrefix: app.ketabgooya
+  deploymentTarget:
+    iOS: "16.0"
+  developmentLanguage: fa
+  createIntermediateGroups: true
+packages:
+  KetabCore:
+    path: Core
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  KetabGooya:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+      # What the Android app has too is used from where it is.
+      # The models are fetched by ios/scripts/setup.sh, not kept in git.
+      - path: ../app/src/main/assets/models
+        type: folder
+        buildPhase: resources
+      - path: ../app/src/main/assets/sample
+        type: folder
+        buildPhase: resources
+      - path: ../app/src/main/assets/lexicon_en.tsv
+        buildPhase: resources
+      - path: ../app/src/main/resources/cleaner.bin
+        buildPhase: resources
+      - path: ../app/src/main/res/raw/story.txt
+        buildPhase: resources
+      - path: ../app/src/main/res/font/vazirmatn_regular.ttf
+        buildPhase: resources
+      - path: ../app/src/main/res/font/vazirmatn_medium.ttf
+        buildPhase: resources
+      - path: ../app/src/main/res/font/vazirmatn_bold.ttf
+        buildPhase: resources
+    dependencies:
+      - package: KetabCore
+        product: KetabCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.ketabgooya
+        INFOPLIST_FILE: App/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_STYLE: Automatic
+        DEVELOPMENT_TEAM: ""  # choose your own in Xcode: Signing & Capabilities
+    scheme:
+      testTargets:
+        - KetabGooyaUITests
+  KetabGooyaUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: KetabGooya
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: KetabGooya

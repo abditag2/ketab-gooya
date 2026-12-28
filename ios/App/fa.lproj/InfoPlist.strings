@@ -1,0 +1,2 @@
+/* The app is in Persian only. This file makes iOS run it in Persian, right to left, whatever the phone's language. */
+"CFBundleDisplayName" = "کتاب گویا";
