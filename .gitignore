@@ -17,3 +17,14 @@ samples/
 *.jks
 *.keystore
 keystore.properties
+
+# iOS: fetched or built
+ios/Core/Frameworks/
+ios/Core/.build/
+ios/Core/.swiftpm/
+ios/build/
+ios/*.xcodeproj/
+*.ipa
+*.xcarchive/
+.DS_Store
+xcuserdata/
