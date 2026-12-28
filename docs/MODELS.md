@@ -11,6 +11,7 @@ Everything runs on the phone's processor with [ONNX Runtime](https://onnxruntime
 | pair the halves of a couplet | Ketab OCR couplets | `ocr_couplets.onnx` | 7.7 MB | Apache-2.0 |
 | **drop headers, numbers, notes** | **ours, 18,369 parameters** | `cleaner.bin` | 73 KB | Apache-2.0 |
 | letters to sounds | Homo-GE2PE (T5 on bytes) | `g2p_encoder/decoder.onnx` | 33.8 MB | MIT |
+| common words as they are usually said | a table of 16,980 words, counted in HomoRich | `words.tsv` | 0.4 MB | CC0 |
 | the voice | pocket-tts-farsi-v2, 110 M parameters | `pocket_*`, `voice_f.bin` | 114 MB | **CC BY-NC 4.0** |
 
 ## 1. Reading the page (`ocr-core/`)
@@ -79,6 +80,16 @@ SentenceBench with a wider search (5 beams) than the app uses, so the app may do
 
 A clause of a word or two makes the model stutter (نه → `ne na ne na ne na se`). More words than were written, some of them repeated, show it; the clause is then said inside
 a sentence made around it. More words without repeats are right: یکنفر is `yek nafar`. Letters that stand alone get their names.
+
+**The word table (`WordSounds.kt`, `words.tsv`).** The model guesses each word from its letters, and now and then gives a common word the wrong vowels (کنار as
+`kenAre`). The table holds, for 16,980 words, how they are said in HomoRich, the public data the model itself learnt from (the usual way first, other ways after it), with a few
+corrections of our own. What the model said stays if the table allows it; otherwise the usual way is said. Whether an ezafe follows a word is left to the model, since only it has seen
+the sentence. Where the model wrote two words as one, the letters tell them apart.
+
+We measured it on 120 sentences that were written for this test apart from the work on the table, kept sealed, and scored by a program that only gives totals, so that nothing could
+be tuned to them:
+of 1,329 words the model alone said 112 wrong (8.4 %), with the table 81 (6.1 %). On the sentences we had practised with, the gain had looked twice as large; the sealed number is the
+honest one. Most of what is still wrong is an ezafe that is missing or one too many. A separate ezafe model (a small ALBERT tagger) in place of the model's own decision did not help.
 
 ## 5. The voice (`Voice.kt`)
 
