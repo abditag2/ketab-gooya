@@ -118,7 +118,10 @@ final class ScreensTests: XCTestCase {
     // the only page that goes online; whatever it shows, with or without the internet, is kept
     tap("samples")
     see("کتاب‌های نمونه")
-    sleep(8)
+    let asking = app.activityIndicators.firstMatch
+    let patience = Date().addingTimeInterval(45)
+    while asking.exists && Date() < patience { sleep(1) }
+    sleep(1)
     shot("13-samples")
   }
 
