@@ -69,6 +69,7 @@
       <array>
         <string>org.idpf.epub-container</string>
         <string>public.plain-text</string>
+        <string>com.adobe.pdf</string>
       </array>
     </dict>
   </array>

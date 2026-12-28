@@ -75,6 +75,77 @@ final class MakerTests: XCTestCase {
     try FileManager.default.copyItem(at: whole[0], to: Repo.out.appendingPathComponent("book.m4a"))
   }
 
+  /// A PDF of one page, the third of the sample book: its lines are read from the picture of the page, then spoken.
+  func testAPageOfAPdfIsReadAndSpoken() throws {
+    let library = Library(base)
+    let book = try library.add("یک صفحه.pdf") { try PdfPagesTests.writePage(3, $0) }
+    XCTAssertEqual("pdf", book.kind)
+    let maker = Maker(library: library, models: Repo.models, lexicon: Repo.lexicon, cleaner: Repo.cleaner)
+    let start = Date()
+    maker.start(book.id)
+    wait(900, "the book is made") { library.book(book.id)?.working == false }
+    let made = try XCTUnwrap(library.book(book.id))
+    XCTAssertEqual(.DONE, made.stage, made.error)
+    XCTAssertEqual(1, made.progress)
+    XCTAssertEqual(1, made.chapters.count)
+    guard let chapter = made.chapters.first else { return }
+    let said = library.text(book.id, 0).map(\.text).joined(separator: " ")
+    for words in ["پیرمرد خوابید", "چراغ را خاموش نکنید", "از دور آن را"] { XCTAssertTrue(said.has(words), said) }
+    XCTAssertTrue(chapter.ready)
+    XCTAssertEqual(chapter.seconds, try AudioFile.seconds(library.audio(book.id, 0)), accuracy: 0.2)
+    XCTAssertGreaterThan(chapter.seconds, 5)
+    print(String(format: "pdf page: %.0f s of speech, read and made in %.0f s", chapter.seconds, Date().timeIntervalSince(start)))
+  }
+
+  #if targetEnvironment(simulator)
+    private static let simulator = true
+  #else
+    private static let simulator = false
+  #endif
+
+  /// The whole sample book: pages are read, a chapter is spoken, more pages are read, and so on to the end.
+  func testAPdfBookIsReadFromItsPagesAndSpoken() throws {
+    try XCTSkipIf(MakerTests.simulator, "five minutes of speech take too long in a simulator; `swift test` on a Mac runs this")
+    let library = Library(base)
+    let pdf = Repo.root.appendingPathComponent("tests/books/sample.pdf")
+    let book = try library.add("چراغ‌های بندر.pdf") { try FileManager.default.copyItem(at: pdf, to: $0) }
+    XCTAssertEqual("pdf", book.kind)
+    let maker = Maker(library: library, models: Repo.models, lexicon: Repo.lexicon, cleaner: Repo.cleaner)
+    let start = Date()
+    maker.start(book.id)
+    // the first chapter can be heard while the later pages are still to be read
+    wait(900, "the first chapter") { library.book(book.id).map { !$0.ready.isEmpty || !$0.working } ?? true }
+    print(String(format: "pdf book: the first chapter after %.0f s", Date().timeIntervalSince(start)))
+    wait(1800, "the book is made") { library.book(book.id)?.working == false }
+    let made = try XCTUnwrap(library.book(book.id))
+    XCTAssertEqual(.DONE, made.stage, made.error)
+    XCTAssertEqual(1, made.progress)
+    let draft = Draft(library.textDir(book.id).appendingPathComponent("chapters.json"))
+    XCTAssertTrue(draft.complete)
+    XCTAssertEqual(11, draft.nextPage)
+    XCTAssertEqual(["فصل اول", "فصل دوم", "فصل سوم", "فصل چهارم"], made.chapters.map(\.title))
+    XCTAssertEqual(draft.chapters.map(\.title), made.chapters.map(\.title))
+    for (i, chapter) in made.chapters.enumerated() {
+      XCTAssertTrue(chapter.ready)
+      XCTAssertEqual(chapter.seconds, try AudioFile.seconds(library.audio(book.id, i)), accuracy: 0.2)
+      XCTAssertGreaterThan(chapter.seconds, 20)
+      XCTAssertFalse(library.text(book.id, i).isEmpty)
+    }
+    let seconds = made.chapters.reduce(0) { $0 + $1.seconds }
+    print(String(format: "pdf book: %.0f s of speech, read and made in %.0f s", seconds, Date().timeIntervalSince(start)))
+  }
+
+  func testALockedPdfFailsInPersian() throws {
+    let library = Library(base)
+    let book = try library.add("locked.pdf") { try PdfPagesTests.write($0, password: "secret") }
+    XCTAssertEqual("pdf", book.kind)
+    let maker = Maker(library: library, models: Repo.models, lexicon: Repo.lexicon, cleaner: Repo.cleaner)
+    maker.start(book.id)
+    wait(60, "the maker gives up") { library.book(book.id)?.working == false }
+    XCTAssertEqual(.FAILED, library.book(book.id)?.stage)
+    XCTAssertEqual("این PDF رمز دارد. اول رمزش را بردارید.", library.book(book.id)?.error)
+  }
+
   func testAFileWithoutTextFailsInPersian() throws {
     let library = Library(base)
     let book = try library.add("empty.txt") { try Data("...\n---\n".utf8).write(to: $0) }

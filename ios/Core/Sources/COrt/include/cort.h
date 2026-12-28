@@ -16,7 +16,13 @@ const char *ko_error(void);
 
 /// Loads a model from a file. NULL on failure.
 KOSession *ko_open(const char *path, int threads);
+/// As ko_open, but keeps the memory near the size of the model: no arena that keeps its peak, no memory plan, no
+/// second (pre-packed) copy of the weights. The results are the same; a run takes a little longer.
+KOSession *ko_open_small(const char *path, int threads);
 void ko_close(KOSession *session);
+
+/// What the makers of a model wrote in its file under `key`, or NULL. Free it with ko_free_name.
+char *ko_metadata(const KOSession *session, const char *key);
 
 size_t ko_output_count(const KOSession *session);
 /// The name of an output, or NULL. Free it with ko_free_name.
