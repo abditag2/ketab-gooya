@@ -5,12 +5,19 @@ final class PhrasesTests: XCTestCase {
   /// One token for every letter.
   private let letters = PhonemeTokenizer(ids: [:], scores: [])
 
-  func testLongClausesAreCutWhereAReaderBreathes() {
-    XCTAssertEqual(["man raftam", "va ?u ?Amad"], Phrases.cut("man raftam va ?u ?Amad", letters))
+  func testAClauseIsSaidInOneGo() {
+    XCTAssertEqual(["man raftam va ?u ?Amad"], Phrases.cut("man raftam va ?u ?Amad", letters))
+  }
+
+  func testVeryLongClausesAreCutWhereAReaderBreathes() {
+    let parts = Phrases.cut("man bA hame-ye dustAn-e qadimi-ye pedar be xAne-ye bozorg-e ?u raftam va ?u bA bacehA-ye kucak-e hamsAye be bAzAr-e Soluq-e Sahr ?Amad", letters)
+    XCTAssertEqual(2, parts.count, "\(parts)")
+    XCTAssertTrue(parts.last?.startsWith("va ?u") ?? false, "\(parts)")
   }
 
   func testGoftKeStaysTogether() {
-    XCTAssertEqual(["?u ?Amad", "va goft ke man"], Phrases.cut("?u ?Amad va goft ke man", letters))
+    let parts = Phrases.cut("?u bA hame-ye dustAn-e qadimi-ye pedar be xAne-ye bozorg-e mA ?Amad va goft ke man fardA bA bacehA-ye kucak-e hamsAye be bAzAr miravam", letters)
+    XCTAssertTrue(parts.count == 2 && !parts.contains { $0.endsWith("goft") }, "\(parts)")
   }
 
   func testAnEzafeIsNeverCut() {

@@ -6,9 +6,11 @@ public final class FrontEnd {
   private let load: () throws -> EnglishPhonemizer
   private var loaded: EnglishPhonemizer?  // most books never need its big dictionary
   private let rules: [(Rx, String)]
+  private let breaths: Breaths?
 
-  public init(_ pronouncer: Pronouncer, corrections: [String: String], english: @escaping () throws -> EnglishPhonemizer) {
+  public init(_ pronouncer: Pronouncer, corrections: [String: String], breaths: Breaths? = nil, english: @escaping () throws -> EnglishPhonemizer) {
     self.pronouncer = pronouncer
+    self.breaths = breaths
     load = english
     rules = corrections.filter { !$0.key.isBlank }.sorted { $0.key.length > $1.key.length }.map { from, to in
       (Rx("(?<![\\p{L}\\p{N}\\u200c])\(Rx.escape(from))(?![\\p{L}\\p{N}\\u200c])"), to)
@@ -37,10 +39,20 @@ public final class FrontEnd {
     return e
   }
 
+  /// A word that ends in `BREATH` is one after which a narrator would pause though no comma is printed.
   private func persian(_ text: String) throws -> [String] {
-    let clauses = PersianPhonemeMapper.clauses(PersianTextNormalizer.normalize(text, convertEnglishUi: false)).filter { $0.any(\.isLetterOrDigit) }
-    return try clauses.isEmpty ? clauses : pronouncer.phonemes(clauses).filter { !$0.isBlank }
+    let written = PersianPhonemeMapper.clauses(PersianTextNormalizer.normalize(text, convertEnglishUi: false)).filter { $0.any(\.isLetterOrDigit) }
+    if written.isEmpty { return written }
+    let words = written.map { c in c.split(" ").filter { !$0.isEmpty } }
+    let pauses = breaths?.after(words)
+    return try pronouncer.phonemes(written).enumerated().map { k, said -> String in
+      let w = said.split(" ").filter { !$0.isEmpty }
+      // the model wrote two words as one: no telling where
+      guard let pauses, !pauses[k].isEmpty, w.count == words[k].count else { return said }
+      return w.enumerated().map { i, p in pauses[k].contains(i) ? p + Self.BREATH : p }.joined(separator: " ")
+    }.filter { !$0.isBlank }
   }
 
+  public static let BREATH = "/"
   private static let MARKS = ".,;:!?،؛؟…—\"()«»"
 }

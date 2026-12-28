@@ -32,9 +32,11 @@ public final class Voice {
   public func speak(_ text: String) throws -> [Float] {
     var out: [Float] = []
     for clause in try Phrases.join(front.clauses(text), tokenizer) {
-      for (i, phrase) in Phrases.cut(clause, tokenizer).enumerated() {
-        if !out.isEmpty { out += [Float](repeating: 0, count: i == 0 ? Self.CLAUSE_GAP : Self.PHRASE_GAP) }
-        out += try say(phrase)
+      for piece in Phrases.breaths(clause, tokenizer) {
+        for (i, phrase) in Phrases.cut(piece, tokenizer).enumerated() {
+          if !out.isEmpty { out += [Float](repeating: 0, count: i == 0 ? Self.CLAUSE_GAP : Self.PHRASE_GAP) }
+          out += try say(phrase)
+        }
       }
     }
     return out
@@ -113,7 +115,7 @@ public final class Voice {
   }
 
   public static let SAMPLE_RATE = 24_000
-  private static let CLAUSE_GAP = 3400  // samples of silence after a comma
+  private static let CLAUSE_GAP = 6240  // samples of silence after a comma and at a breath without one: 0.26 s, as narrators pause
   private static let PHRASE_GAP = 480  // and where a long clause had to be cut
   private static let TAIL = 3
   private static let TRIES = 3

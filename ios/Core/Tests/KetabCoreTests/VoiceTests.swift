@@ -6,7 +6,7 @@ final class VoiceTests: XCTestCase {
   private func english() throws -> EnglishPhonemizer { try EnglishPhonemizer.load(Repo.lexicon) }
 
   private func front(_ corrections: [String: String] = [:], threads: Int = 2) throws -> FrontEnd {
-    FrontEnd(try Pronouncer(Repo.models, threads: threads), corrections: corrections, english: english)
+    FrontEnd(try Pronouncer(Repo.models, threads: threads), corrections: corrections, breaths: nil, english: english)
   }
 
   override func setUpWithError() throws {
@@ -16,8 +16,8 @@ final class VoiceTests: XCTestCase {
   /// The same sounds as the Android app writes for these sentences (`VoiceTest.vowelsAndEzafes`).
   func testVowelsAndEzafes() throws {
     let p = try Pronouncer(Repo.models, threads: 2)
-    XCTAssertEqual(["Sab-e sard-e zemestAn bud va sedA-ye bAd dar kuCehAye bArik-e Sahr mipiCid"], try p.phonemes(["شب سرد زمستان بود و صدای باد در کوچه‌های باریک شهر می‌پیچید"]))
-    XCTAssertEqual(["mAdar CerAq-e kuCak-e ?otAq rA roSan kard va kenAre-ye panjare neSast"], try p.phonemes(["مادر چراغ کوچک اتاق را روشن کرد و کنار پنجره نشست"]))
+    XCTAssertEqual(["Sab-e sard-e zemestAn bud va sedA-ye bAd dar kuCehA-ye bArik-e Sahr mipiCid"], try p.phonemes(["شب سرد زمستان بود و صدای باد در کوچه‌های باریک شهر می‌پیچید"]))
+    XCTAssertEqual(["mAdar CerAq-e kuCak-e ?otAq rA roSan kard va kenAr-e panjare neSast"], try p.phonemes(["مادر چراغ کوچک اتاق را روشن کرد و کنار پنجره نشست"]))
   }
 
   func testShortClausesDoNotStutter() throws {

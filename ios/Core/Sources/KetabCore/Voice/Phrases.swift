@@ -1,16 +1,16 @@
 import Foundation
 
-/// Cuts clauses into phrases that the voice can say in one go. It was taught on about 11 tokens at a time, says 9 to 16
-/// best and gets lost above 18. Every phrase starts anew, so there should be few, cut where a reader could take a breath.
+/// What the voice says in one go: a clause, from one comma or breath to the next. Every piece starts anew, in tone too, so
+/// a clause is cut further only when it is longer than the voice was tried with, where a reader could take a breath.
 public enum Phrases {
-  private static let MOST = 17
+  private static let MOST = 80  // tokens, about 15 seconds
   private static let FEW = 5
   // belong to the next word
   private static let TIED: Set<String> = ["be", "?az", "dar", "bA", "bar", "barAye", "va", "ke", "tA", "har", "?in", "?An", "yek", "bi", "Ce", "?agar", "?u"]
   private static let OPENERS: Set<String> = ["va", "tA", "?ammA", "vali", "yA", "Con", "zirA", "?agar", "balke"]
 
   private static func text(_ w: ArraySlice<String>) -> String {
-    w.map { $0.replace("-", "").replace("Z", ";") }.joined(separator: " ")
+    w.map { $0.replace("-", "").replace("/", "").replace("Z", ";") }.joined(separator: " ")
   }
 
   private static func words(_ s: String) -> [String] { s.split(" ").filter { !$0.isEmpty } }
@@ -27,6 +27,21 @@ public enum Phrases {
       }
     }
     return out
+  }
+
+  /// A clause as the pieces between the breaths that a narrator would take in it (words that end in `/`). A breath that
+  /// would leave a piece too short for the voice is not taken.
+  public static func breaths(_ clause: String, _ tokenizer: PhonemeTokenizer) -> [String] {
+    let w = words(clause)
+    func enough(_ part: ArraySlice<String>) -> Bool { part.count >= 2 && tokenizer.encode(text(part)).count >= FEW }
+    func plain(_ part: ArraySlice<String>) -> String { part.map { $0.removeSuffix("/") }.joined(separator: " ") }
+    var out: [String] = []
+    var from = 0
+    for i in 0..<max(0, w.count - 1) where w[i].endsWith("/") && enough(w[from...i]) && enough(w[(i + 1)...]) {
+      out.append(plain(w[from...i]))
+      from = i + 1
+    }
+    return out + [plain(w[from...])]
   }
 
   /// `clause` in phonemes, with ezafes marked `-e`, as phrases ready for the voice.

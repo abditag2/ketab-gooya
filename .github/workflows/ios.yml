@@ -4,7 +4,7 @@ on:
   pull_request: { paths: ["ios/**", ".github/workflows/ios.yml"] }
 permissions: { contents: read }
 concurrency:
-  group: ios-${{ github.head_ref || github.ref_name }}
+  group: ios-${{ github.event_name }}-${{ github.head_ref || github.ref_name }}  # a pull request's run does not stop the push's
   cancel-in-progress: true
 jobs:
   ios:
@@ -31,6 +31,7 @@ jobs:
           HOMEBREW_NO_AUTO_UPDATE: "1"
           HOMEBREW_NO_INSTALL_CLEANUP: "1"
         run: |
+          git checkout -- app/src/main/assets/models  # the files that are in git, not older ones from the cache
           command -v xcodegen || brew install --quiet xcodegen
           ios/scripts/setup.sh 2> "$RUNNER_TEMP/setup.log" || { cat "$RUNNER_TEMP/setup.log"; exit 1; }
           xcodebuild -version

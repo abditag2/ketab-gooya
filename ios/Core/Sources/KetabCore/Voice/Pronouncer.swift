@@ -5,10 +5,13 @@ import Foundation
 public final class Pronouncer {
   private let encoder: Model
   private let decoder: Model
+  private let sounds: WordSounds?
 
   public init(_ dir: URL, threads: Int) throws {
     encoder = try Model(dir.appendingPathComponent("g2p_encoder.onnx"), threads: threads)
     decoder = try Model(dir.appendingPathComponent("g2p_decoder.onnx"), threads: threads)
+    let table = dir.appendingPathComponent("words.tsv")
+    sounds = FileManager.default.fileExists(atPath: table.path) ? try WordSounds.load(table) : nil
   }
 
   /// The clauses of one sentence, normalised and without punctuation. The model knows whole sentences; a clause of a word
@@ -23,8 +26,9 @@ public final class Pronouncer {
         said = try words(say(clause))
         if Self.stutters(said, w) { said = try inSentence(w) ?? words(Self.once(said.joined(separator: " "), w.count)) }
       }
-      if said.count == w.count { said = said.enumerated().map { i, p in Self.LETTERS[w[i]] ?? p } }
-      return Self.LAST_EZAFE.replace(said.joined(separator: " "), "")
+      var right = sounds?.repair(w, said) ?? said  // common words as they are usually said
+      if right.count == w.count { right = right.enumerated().map { i, p in Self.LETTERS[w[i]] ?? p } }
+      return Self.LAST_EZAFE.replace(right.joined(separator: " "), "")
     }
   }
 
