@@ -7,11 +7,11 @@ concurrency:
   group: ios-${{ github.head_ref || github.ref_name }}
   cancel-in-progress: true
 jobs:
-  core:
+  ios:
     # a branch of this repository is built when it is pushed; a pull request only when it comes from elsewhere
     if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/cache@v4
@@ -22,7 +22,12 @@ jobs:
         with:
           path: ios/Core/Frameworks
           key: onnxruntime-${{ hashFiles('ios/scripts/fetch_onnxruntime.sh') }}
-      - run: ios/scripts/setup.sh
+      - name: Models and ONNX Runtime
+        run: |
+          ios/scripts/setup.sh
+          xcodebuild -version
+          swift --version
+          command -v xcodegen || brew install xcodegen
       - name: Tests of the text, the books and the voice
         working-directory: ios/Core
         env:
@@ -30,11 +35,25 @@ jobs:
           KETAB_OUT: ${{ runner.temp }}/out
         shell: bash
         run: swift test 2>&1 | tee "$RUNNER_TEMP/test.log"
+      - name: The app in a simulator, with pictures of its screens
+        if: ${{ !cancelled() }}
+        run: ios/scripts/screens.sh
+      - name: The app for iPhones, not signed
+        if: ${{ !cancelled() }}
+        run: ios/scripts/unsigned_ipa.sh
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: ${{ !cancelled() }}
         with:
-          name: core-tests
+          name: tests
           path: |
             ${{ runner.temp }}/out
             ${{ runner.temp }}/test.log
+            ios/build/screens
+            ios/build/*.log
           retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KetabGooya-unsigned-ipa
+          path: ios/build/KetabGooya-unsigned.ipa
+          compression-level: 0
+          retention-days: 30
