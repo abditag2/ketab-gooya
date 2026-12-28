@@ -75,7 +75,37 @@ final class MakerTests: XCTestCase {
     try FileManager.default.copyItem(at: whole[0], to: Repo.out.appendingPathComponent("book.m4a"))
   }
 
+  /// A PDF of one page, the third of the sample book: its lines are read from the picture of the page, then spoken.
+  func testAPageOfAPdfIsReadAndSpoken() throws {
+    let library = Library(base)
+    let book = try library.add("یک صفحه.pdf") { try PdfPagesTests.writePage(3, $0) }
+    XCTAssertEqual("pdf", book.kind)
+    let maker = Maker(library: library, models: Repo.models, lexicon: Repo.lexicon, cleaner: Repo.cleaner)
+    let start = Date()
+    maker.start(book.id)
+    wait(900, "the book is made") { library.book(book.id)?.working == false }
+    let made = try XCTUnwrap(library.book(book.id))
+    XCTAssertEqual(.DONE, made.stage, made.error)
+    XCTAssertEqual(1, made.progress)
+    XCTAssertEqual(1, made.chapters.count)
+    guard let chapter = made.chapters.first else { return }
+    let said = library.text(book.id, 0).map(\.text).joined(separator: " ")
+    for words in ["پیرمرد خوابید", "چراغ را خاموش نکنید", "از دور آن را"] { XCTAssertTrue(said.has(words), said) }
+    XCTAssertTrue(chapter.ready)
+    XCTAssertEqual(chapter.seconds, try AudioFile.seconds(library.audio(book.id, 0)), accuracy: 0.2)
+    XCTAssertGreaterThan(chapter.seconds, 5)
+    print(String(format: "pdf page: %.0f s of speech, read and made in %.0f s", chapter.seconds, Date().timeIntervalSince(start)))
+  }
+
+  #if targetEnvironment(simulator)
+    private static let simulator = true
+  #else
+    private static let simulator = false
+  #endif
+
+  /// The whole sample book: pages are read, a chapter is spoken, more pages are read, and so on to the end.
   func testAPdfBookIsReadFromItsPagesAndSpoken() throws {
+    try XCTSkipIf(MakerTests.simulator, "five minutes of speech take too long in a simulator; `swift test` on a Mac runs this")
     let library = Library(base)
     let pdf = Repo.root.appendingPathComponent("tests/books/sample.pdf")
     let book = try library.add("چراغ‌های بندر.pdf") { try FileManager.default.copyItem(at: pdf, to: $0) }

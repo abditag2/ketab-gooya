@@ -26,6 +26,18 @@ final class PdfPagesTests: XCTestCase {
     context.closePDF()
   }
 
+  /// Page `number` (from 1) of the sample book as a PDF of its own.
+  static func writePage(_ number: Int, _ file: URL) throws {
+    let sample = Repo.root.appendingPathComponent("tests/books/sample.pdf")
+    let page = try XCTUnwrap(CGPDFDocument(sample as CFURL)?.page(at: number))
+    var box = page.getBoxRect(.mediaBox)
+    let context = try XCTUnwrap(CGContext(file as CFURL, mediaBox: &box, nil))
+    context.beginPDFPage(nil)
+    context.drawPDFPage(page)
+    context.endPDFPage()
+    context.closePDF()
+  }
+
   /// The same page, but stored on its side: the file says to turn it a quarter to the right before it is shown.
   static func writeTurned(_ file: URL) throws {
     let bar = "0 g 30 320 120 40 re f"
