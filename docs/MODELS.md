@@ -97,13 +97,31 @@ honest one. Most of what is still wrong is an ezafe that is missing or one too m
 a language model whose "words" are 80 ms pieces of sound, each a list of 32 numbers.
 
 1. The model first "hears" a short recording (`voice_f.bin`); what it remembers of it is kept, and gives the voice.
-2. It gets a phrase in phonemes, at most 17 tokens. `Phrases.kt` cuts longer clauses where a reader could breathe, such as before *va*, not after an ezafe or between *goft* and *ke*,
-   and joins very short ones.
+2. It gets a clause in phonemes: the words from one comma, or one breath, to the next. `Breaths.kt` says where a narrator would take a breath though no comma is written
+   (see below). Only a clause of more than 80 tokens (about 15 seconds) is cut further by `Phrases.kt`, where a reader could breathe, such as before *va*,
+   not after an ezafe or between *goft* and *ke*. Very short clauses are joined.
 3. `pocket_flow.onnx` makes one piece after the other, each from all before it and a little noise, until it says that the clause is over.
 4. `pocket_decoder.onnx` turns the pieces into 24 kHz sound, which is brought to one loudness and saved as AAC, 64 kbit/s, about 28 MB an hour.
 
-5. `Silence.kt` cuts the silence around each phrase, and any over 0.2 s inside it. The app sets the pauses itself: 0.14 s after a comma, 0.38 s after a sentence, 0.75 s after a paragraph.
+5. `Silence.kt` cuts the silence around each phrase, and any over 0.2 s inside it. The app sets the pauses itself: 0.26 s after a comma or at a breath, 0.38 s after a sentence, 0.75 s after a paragraph.
 6. A phrase that takes a third longer than its letters should is made again, up to three times, and the shortest is kept: then the voice has said something that is not in the text.
+
+**Where to breathe (`Breaths.kt`, `breaths.tsv`, 153 kB).** A narrator pauses at four commas in five, and about as often again where nothing is written, mostly before
+*va*, *ke* and *tA* when a new clause starts. The table gives every gap between two words a chance of a pause from the words around it, their endings, and how far the
+last pause and the end of the sentence are; the app takes a breath where the chance is at least a half. It was fitted on the pauses that a narrator made in 86 uncut
+readings of magazine articles (75,241 gaps, 9,882 pauses, half of them with no mark; the recordings are not ours and are not given out, the table holds only weights of
+words and endings). Tested on readers it was not fitted on, two pauses in three that it adds are the narrator's own. The app used to cut every clause into pieces of up to
+17 tokens instead, because the voice was taught on short pieces; each cut was heard as a small pause, often in a wrong place. On 23 paragraphs of three readings kept apart
+(956 gaps, 134 pauses of the narrator), said by the app's own code:
+
+| | pauses in the narrator's places | narrator's pauses found | gaps with a pause where he made none |
+|---|---|---|---|
+| pieces of up to 17 tokens, as before | 59 % | 85 % | 7.4 % |
+| whole clauses | 63 % | 77 % | 5.6 % |
+| **whole clauses, with breaths** | 63 % | 81 % | 5.9 % |
+| the narrator against his own text | 83 % | 92 % | 2.4 % |
+
+Not yet heard on a phone, and magazine articles are not novels.
 
 **The recording matters more than any setting**, because the voice copies everything in it. `voice_f.bin` is our own: the published voice says one calm sentence
 (مادر از آن‌ها پرسید چه کسی حاضر است به جزیره برود.), and the

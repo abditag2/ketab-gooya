@@ -13,6 +13,7 @@ __pycache__/
 app/src/main/assets/models/*
 !app/src/main/assets/models/voice_f.bin
 !app/src/main/assets/models/words.tsv
+!app/src/main/assets/models/breaths.tsv
 cleaner/work/
 samples/
 *.jks

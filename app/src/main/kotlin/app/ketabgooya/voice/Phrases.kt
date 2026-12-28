@@ -1,16 +1,16 @@
 package app.ketabgooya.voice
 
 /**
- * Cuts clauses into phrases that the voice can say in one go. It was taught on about 11 tokens at a time, says 9 to 16
- * best and gets lost above 18. Every phrase starts anew, so there should be few, cut where a reader could take a breath.
+ * What the voice says in one go: a clause, from one comma or breath to the next. Every piece starts anew, in tone too, so
+ * a clause is cut further only when it is longer than the voice was tried with, where a reader could take a breath.
  */
 object Phrases {
-  private const val MOST = 17
+  private const val MOST = 80  // tokens, about 15 seconds
   private const val FEW = 5
   private val TIED = setOf("be", "?az", "dar", "bA", "bar", "barAye", "va", "ke", "tA", "har", "?in", "?An", "yek", "bi", "Ce", "?agar", "?u")  // belong to the next word
   private val OPENERS = setOf("va", "tA", "?ammA", "vali", "yA", "Con", "zirA", "?agar", "balke")
 
-  private fun text(w: List<String>) = w.joinToString(" ") { it.replace("-", "").replace('Z', ';') }
+  private fun text(w: List<String>) = w.joinToString(" ") { it.replace("-", "").replace("/", "").replace('Z', ';') }
   private fun words(s: String) = s.split(' ').filter { it.isNotEmpty() }
 
   /** Very short clauses go together with a neighbour: alone the voice says them badly. */
@@ -22,6 +22,24 @@ object Phrases {
       if (last != null && (size(last) < FEW || size(c) < FEW) && size("$last $c") <= MOST) out[out.lastIndex] = "$last $c" else out += c
     }
     return out
+  }
+
+  /**
+   * A clause as the pieces between the breaths that a narrator would take in it (words that end in `/`). A breath that
+   * would leave a piece too short for the voice is not taken.
+   */
+  fun breaths(clause: String, tokenizer: PhonemeTokenizer): List<String> {
+    val w = words(clause)
+    fun enough(part: List<String>) = part.size >= 2 && tokenizer.encode(text(part)).size >= FEW
+    val out = mutableListOf<String>()
+    var from = 0
+    for (i in 0 until w.lastIndex) {
+      if (w[i].endsWith("/") && enough(w.subList(from, i + 1)) && enough(w.subList(i + 1, w.size))) {
+        out += w.subList(from, i + 1).joinToString(" ") { it.removeSuffix("/") }
+        from = i + 1
+      }
+    }
+    return out + w.subList(from, w.size).joinToString(" ") { it.removeSuffix("/") }
   }
 
   /** [clause] in phonemes, with ezafes marked `-e`, as phrases ready for the voice. */
