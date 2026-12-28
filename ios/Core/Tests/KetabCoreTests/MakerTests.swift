@@ -68,6 +68,10 @@ final class MakerTests: XCTestCase {
     XCTAssertEqual(["001 - فصل اول.m4a", "002 - فصل دوم.m4a"], each.map(\.lastPathComponent))
     let whole = try await library.export(made, oneFile: true)
     XCTAssertEqual(seconds, try AudioFile.seconds(whole[0]), accuracy: 0.3)
+    let size = try Data(contentsOf: whole[0]).count
+    print(String(format: "book.m4a: %d bytes, %.0f kbit/s", size, Double(size) * 8 / seconds / 1000))
+    XCTAssertTrue((20_000...120_000).contains(Double(size) * 8 / seconds), "the audio file has an odd size")
+    try? FileManager.default.removeItem(at: Repo.out.appendingPathComponent("book.m4a"))
     try FileManager.default.copyItem(at: whole[0], to: Repo.out.appendingPathComponent("book.m4a"))
   }
 

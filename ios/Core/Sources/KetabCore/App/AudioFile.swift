@@ -3,35 +3,38 @@ import Foundation
 
 /// Speech as .m4a files (AAC, mono, 64 kbit/s: about 28 MB per hour).
 public enum AudioFile {
-  /// Writes 16-bit sound from a file of raw samples to a new .m4a file.
-  static func encode(_ pcm: URL, sampleRate: Int, to: URL) throws {
-    do {
-      try encode(pcm, sampleRate: sampleRate, to: to, bitRate: 64_000)
-    } catch {
-      try encode(pcm, sampleRate: sampleRate, to: to, bitRate: nil)  // let the encoder choose, should it not know this rate
-    }
+  /// A new .m4a file for sound at this rate. It is complete when the object goes away.
+  private static func writer(_ to: URL, sampleRate: Double, bitRate: Int?) throws -> AVAudioFile {
+    try? FileManager.default.removeItem(at: to)
+    var settings: [String: Any] = [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: sampleRate, AVNumberOfChannelsKey: 1]
+    if let bitRate { settings[AVEncoderBitRateKey] = bitRate }
+    return try AVAudioFile(forWriting: to, settings: settings, commonFormat: .pcmFormatFloat32, interleaved: false)
   }
 
-  private static func encode(_ pcm: URL, sampleRate: Int, to: URL, bitRate: Int?) throws {
-    try? FileManager.default.removeItem(at: to)
-    var settings: [String: Any] = [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: Double(sampleRate), AVNumberOfChannelsKey: 1]
-    if let bitRate { settings[AVEncoderBitRateKey] = bitRate }
-    // the file is complete when this object goes away, at the end of this function
-    let file = try AVAudioFile(forWriting: to, settings: settings, commonFormat: .pcmFormatFloat32, interleaved: false)
-    let input = try FileHandle(forReadingFrom: pcm)
-    defer { try? input.close() }
-    let frames = sampleRate  // a second at a time
-    guard let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(frames)) else { throw Failure("no room for sound") }
-    while true {
-      let data = input.readData(ofLength: frames * 2)
-      let n = data.count / 2
-      if n == 0 { break }
-      guard let out = buffer.floatChannelData?[0] else { throw Failure("no room for sound") }
-      data.withUnsafeBytes { raw in
-        for i in 0..<n { out[i] = Float(Int16(littleEndian: raw.loadUnaligned(fromByteOffset: i * 2, as: Int16.self))) / 32768 }
+  /// Does the work at 64 kbit/s, or at the rate the encoder likes should it not know that one.
+  private static func encoding(_ work: (Int?) throws -> Void) throws {
+    do { try work(64_000) } catch { try work(nil) }
+  }
+
+  /// Writes 16-bit sound from a file of raw samples to a new .m4a file.
+  static func encode(_ pcm: URL, sampleRate: Int, to: URL) throws {
+    try encoding { bitRate in
+      let file = try writer(to, sampleRate: Double(sampleRate), bitRate: bitRate)
+      let input = try FileHandle(forReadingFrom: pcm)
+      defer { try? input.close() }
+      let frames = sampleRate  // a second at a time
+      guard let buffer = AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: AVAudioFrameCount(frames)) else { throw Failure("no room for sound") }
+      while true {
+        let data = input.readData(ofLength: frames * 2)
+        let n = data.count / 2
+        if n == 0 { break }
+        guard let out = buffer.floatChannelData?[0] else { throw Failure("no room for sound") }
+        data.withUnsafeBytes { raw in
+          for i in 0..<n { out[i] = Float(Int16(littleEndian: raw.loadUnaligned(fromByteOffset: i * 2, as: Int16.self))) / 32768 }
+        }
+        buffer.frameLength = AVAudioFrameCount(n)
+        try file.write(from: buffer)
       }
-      buffer.frameLength = AVAudioFrameCount(n)
-      try file.write(from: buffer)
     }
   }
 
@@ -41,24 +44,21 @@ public enum AudioFile {
     return Double(f.length) / f.fileFormat.sampleRate
   }
 
-  /// Puts files made here one after another, without encoding them again.
-  public static func join(_ files: [URL], _ out: URL) async throws {
-    let all = AVMutableComposition()
-    guard let track = all.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else { throw Failure("the files could not be joined") }
-    var at = CMTime.zero
-    for f in files {
-      let asset = AVURLAsset(url: f)
-      guard let sound = try await asset.loadTracks(withMediaType: .audio).first else { continue }
-      let range = try await sound.load(.timeRange)
-      try track.insertTimeRange(range, of: sound, at: at)
-      at = at + range.duration
+  /// Puts files made here one after another in a new file. The sound is encoded once more: iOS would not copy it as it is.
+  public static func join(_ files: [URL], _ out: URL) throws {
+    try encoding { bitRate in
+      var to: AVAudioFile?
+      for f in files {
+        let from = try AVAudioFile(forReading: f, commonFormat: .pcmFormatFloat32, interleaved: false)
+        if to == nil { to = try writer(out, sampleRate: from.processingFormat.sampleRate, bitRate: bitRate) }
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: from.processingFormat, frameCapacity: 1 << 15) else { throw Failure("no room for sound") }
+        while from.framePosition < from.length {
+          try from.read(into: buffer)
+          if buffer.frameLength == 0 { break }
+          try to?.write(from: buffer)
+        }
+      }
     }
-    try? FileManager.default.removeItem(at: out)
-    guard let export = AVAssetExportSession(asset: all, presetName: AVAssetExportPresetPassthrough) else { throw Failure("the files could not be joined") }
-    export.outputURL = out
-    export.outputFileType = .m4a
-    await export.export()
-    if export.status != .completed { throw export.error ?? Failure("the files could not be joined") }
   }
 }
 

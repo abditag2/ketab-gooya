@@ -243,7 +243,7 @@ public final class Library: ObservableObject {
     let made = chapters.indices.map { audio(b.id, $0) }
     if oneFile {
       let whole = out.appendingPathComponent(Self.fileName(b.title) + ".m4a")
-      try await AudioFile.join(made, whole)
+      try AudioFile.join(made, whole)
       return [whole]
     }
     return try chapters.enumerated().map { i, c -> URL in

@@ -13,6 +13,7 @@ let package = Package(
       name: "COrt", dependencies: ["onnxruntime"],
       linkerSettings: [
         .linkedLibrary("c++"),
+        .linkedLibrary("sqlite3", .when(platforms: [.iOS])),  // the iOS library of ONNX Runtime wants it
         .linkedFramework("CoreML", .when(platforms: [.iOS])),
         .linkedFramework("Network", .when(platforms: [.iOS])),
         .linkedFramework("Security", .when(platforms: [.iOS])),
