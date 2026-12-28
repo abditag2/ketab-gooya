@@ -46,7 +46,9 @@ cat > "$mac/Versions/A/Resources/Info.plist" <<PLIST
 </dict></plist>
 PLIST
 install_name_tool -id @rpath/onnxruntime.framework/Versions/A/onnxruntime "$mac/Versions/A/onnxruntime" 2>/dev/null
-codesign --force --sign - "$mac/Versions/A/onnxruntime"
+# its name changed, so Microsoft's signature no longer holds; a Mac runs it with a local one
+codesign --remove-signature "$mac/Versions/A/onnxruntime"
+codesign --force --sign - --timestamp=none "$mac/Versions/A/onnxruntime"
 
 library() {  # folder, architectures, extra keys
   echo "<dict><key>BinaryPath</key><string>onnxruntime.framework/$4onnxruntime</string><key>LibraryIdentifier</key><string>$1</string>"

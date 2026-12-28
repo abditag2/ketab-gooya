@@ -14,20 +14,36 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
+        id: models
         with:
           path: app/src/main/assets/models
           key: models-${{ hashFiles('scripts/models.txt') }}
-      - uses: actions/cache@v4
+      - uses: actions/cache/restore@v4
+        id: onnxruntime
         with:
           path: ios/Core/Frameworks
           key: onnxruntime-${{ hashFiles('ios/scripts/fetch_onnxruntime.sh') }}
-      - name: Models and ONNX Runtime
+      - name: Models, ONNX Runtime and XcodeGen
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
         run: |
-          ios/scripts/setup.sh
+          command -v xcodegen || brew install --quiet xcodegen
+          ios/scripts/setup.sh 2> "$RUNNER_TEMP/setup.log" || { cat "$RUNNER_TEMP/setup.log"; exit 1; }
           xcodebuild -version
           swift --version
-          command -v xcodegen || brew install xcodegen
+      # kept also when a later step fails
+      - uses: actions/cache/save@v4
+        if: steps.models.outputs.cache-hit != 'true'
+        with:
+          path: app/src/main/assets/models
+          key: models-${{ hashFiles('scripts/models.txt') }}
+      - uses: actions/cache/save@v4
+        if: steps.onnxruntime.outputs.cache-hit != 'true'
+        with:
+          path: ios/Core/Frameworks
+          key: onnxruntime-${{ hashFiles('ios/scripts/fetch_onnxruntime.sh') }}
       - name: Tests of the text, the books and the voice
         working-directory: ios/Core
         env:
