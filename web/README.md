@@ -1,0 +1,73 @@
+# The website: a book in, an audiobook out, for family and friends
+
+A friend opens a page, gives a book (PDF, also scanned, EPUB or text) and the family code, and listens in the browser as soon as the first
+chapter is ready, or takes the whole book as MP3. The work is done by **the app's own code and models**, on a computer you choose.
+
+| folder | |
+|---|---|
+| `site/` | the page: plain HTML and JavaScript, nothing to build. Vercel can give it out, and so does the server itself |
+| `server/` | the web server in Python: codes, queue, progress, sound, deleting. `pages.py` draws PDF pages |
+| `maker/` | compiles `app/…/book`, `app/…/voice` and `ocr-core` for a computer, with small stand-ins for what they use of Android |
+| `run.sh` | starts it all; `./run.sh test.py` tries it all with the sample book, in about 3 minutes |
+
+## Putting it online for nothing
+
+Your own computer makes the books. No card is asked for in what follows, so nothing can be billed.
+
+**1. The server.** On a Linux computer with Java 17 and Python 3.10 or newer, 2 GB of free memory and some disk:
+
+    web/run.sh                                                    # the first time it fetches 182 MB of models
+    systemd-run --user --unit=ketab-gooya --collect "$PWD/web/run.sh"    # instead: in the background, until the computer restarts
+    systemctl --user stop ketab-gooya                             # and this stops it
+
+Try it on that computer at http://127.0.0.1:8765. The family code is in `web/data/codes.txt`, made by chance. Write a line for each person if you like: a line
+taken out shuts that person out.
+
+**2. A way in from outside**, with [Tailscale Funnel](https://tailscale.com/kb/1223/funnel) (free account; friends need none). Install Tailscale as its site says, then:
+
+    sudo tailscale up --hostname=ketab      # opens a sign-in page. The name becomes public: do not use your own
+    sudo tailscale funnel --bg 8765         # the first time it gives a link where Funnel is switched on; then it prints the address
+
+The address looks like `https://ketab.something.ts.net` and stays the same. **It already is the whole website**: send it with a code to a friend.
+`sudo tailscale funnel --bg 8765 off` closes it.
+
+**3. Vercel, if you want it** (free Hobby account). It gives the page an address that also answers while your computer is off: it then says so, and offers the Android app.
+On [vercel.com/new](https://vercel.com/new) choose this repository, set *Root Directory* to `web/site`, and add the environment variable `SERVER` with the address of step 2.
+The books go straight from the reader to your computer, not through Vercel.
+
+## Who can get in
+
+- Sending a book needs a code. The server lets everybody together try one wrong code a second, so guessing is hopeless. But a code can be passed on, and then
+  whoever has it can use the computer's time.
+- A book has an address with 22 random letters. Who has it can listen and delete, without the code. Nothing lists the books.
+- The page itself is open to anyone who knows its address, and asks search engines to stay away (`noindex`).
+- Vercel's own password page costs $20 a month on a paid plan. Its free "Vercel Authentication" lets in only people with a Vercel account and access to the project.
+
+## What happens to a book
+
+It leaves the reader's device: the page says so before it is sent. The book and its text are deleted when the sound is made or has failed, the sound after 7 days (`KEEP_DAYS`)
+or when the reader presses delete. The title stays as long as the sound. The log holds four letters of the random address, the kind of file and the minutes.
+The person whose computer it is could look at the files while they are there. Readers should only send books they have the right to use.
+
+## How long it takes
+
+Measured on a 2014 laptop (i7-4870HQ) with 2 threads and other work running: an 11-page PDF with 5 minutes 7 seconds of speech took 99 seconds, about **0.32 seconds for a
+second of speech**, with 1 GB of memory. A book of 8 hours would take **about 2.6 hours** (calculated, not tried), and 170 MB as MP3. Books are made one after another.
+
+## Other places for the work (official pages read on 29 December 2026)
+
+| place | what is free | fits? | card, and at the limit |
+|---|---|---|---|
+| **your own computer** and a tunnel | everything | yes; only while it is on | no card |
+| Modal | $30 of computing a month, by our estimate around 100 books; no sleep to worry about | yes, needs a small adapter that is not written | **card needed**; a "Workspace budget" of $30 or less is described as a hard cap |
+| Google Cloud Run jobs | 240,000 processor-seconds a month, around 12 books | yes, needs an adapter | billing account needed; **beyond that it bills** |
+| Oracle Always Free | 2 Arm processors, 12 GB, all month (reported in the press; Oracle's page could not be opened) | probably: `run.sh` should run there, not tried | card needed for signing up |
+| Hugging Face Spaces | 2 processors, 16 GB | creating a Docker Space now needs PRO, $9 a month | free accounts only get ZeroGPU: 5 minutes of GPU a day for a visitor, PyTorch only |
+| Vercel functions | 4 processor-hours a month | **no**: at most 300 seconds at a time; a book needs about 5 processor-hours | stops for up to 30 days |
+| Render | 0.1 processor, 512 MB | no: too small | sleeps after 15 minutes |
+| Google Colab | | no: its rules forbid web services | |
+| the reader's own browser | everything, and no book leaves the device | too slow today | no server at all |
+
+**In the browser.** With onnxruntime-web 1.31.1 in Firefox on the same laptop, the voice alone needed 1.5 seconds for a second of speech with 4 threads and 4.0 with one (the
+4-bit model; the half-precision one of the app 2.1 and 5.0), and a first visit would load about 190 MB. That is slower than listening, before the page reader is added. WebGPU, which
+that Firefox does not have, may change this.
