@@ -17,8 +17,9 @@ class Reader(dir: File, threads: Int) : AutoCloseable {
   private val pieces = WordPieces(File(dir, "reader_tokens.txt"))
   private val lists = WordLists(File(dir, "reader_words.txt"))
 
-  /** The clauses of [text], which has gone through [StandardText]. [before] and [after] are what stands around it in the paragraph. */
-  fun clauses(text: String, before: String = "", after: String = ""): List<List<Word>> {
+  /** The clauses of [printed], which has gone through [StandardText]. [before] and [after] are what stands around it in the paragraph. */
+  fun clauses(printed: String, before: String = "", after: String = ""): List<List<Word>> {
+    val text = lists.apart(printed)
     val start = if (before.isEmpty()) "" else "$before "
     val signs = signs(start + text + if (after.isEmpty()) "" else " $after")
     val out = mutableListOf(mutableListOf<Word>())

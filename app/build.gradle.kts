@@ -35,7 +35,10 @@ android {
     targetCompatibility = JavaVersion.VERSION_17
   }
   buildFeatures { compose = true }
-  androidResources { noCompress += listOf("onnx") }
+  androidResources {
+    noCompress += listOf("onnx")
+    ignoreAssetsPatterns += listOf("!g2p_encoder.onnx", "!g2p_decoder.onnx", "!words.tsv")  // only the iPhone app still reads with these
+  }
   packaging { jniLibs.useLegacyPackaging = true }
 }
 

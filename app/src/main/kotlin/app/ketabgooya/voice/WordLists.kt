@@ -1,26 +1,77 @@
 package app.ketabgooya.voice
 
 import java.io.File
+import kotlin.math.ln
+import kotlin.math.max
 
 /**
  * How rare words are said: a dictionary, Wiktionary, and names and words that somebody has read (ketab-voice, `lists_export.py`).
  * No model learns 100,000 rare words by heart, so [Reader] looks them up. It still chooses among the forms that exist, and decides the ezafe.
  *
- * A line of the file is `word TAB level TAB forms`, sorted by its bytes; a form has one letter for each sign, `a` for 0.
- * Level 0: the reader's lessons hardly had the word, the list decides. 1: the list decides if the reader held its form for possible. 2: the reader decides.
+ * A line of the file is `word TAB times TAB forms`, sorted by its bytes: how often the reader's lessons have the word, and its forms with one letter for
+ * each sign, `a` for 0. The first line (`#`) has the number of all words in the lessons.
  */
 class WordLists(file: File) {
   private val bytes = file.readBytes()
 
   /** The signs of [word] (letters only, see [letters]), better than the reader's own [signs] if the lists know better. [odds]: for each letter the logarithms of all signs. */
   fun better(word: String, signs: IntArray, odds: (letter: Int, sign: Int) -> Float): IntArray {
-    val level = find(word)?.first ?: 0
-    if (level == 2 || word.length < 2 || word.startsWith("می") || word.startsWith("نمی")) return signs  // the reader knows its verbs
+    val times = find(word)?.first ?: 0
+    if (times >= WELL_KNOWN || word.length < 2 || word.startsWith("می") || word.startsWith("نمی")) return signs  // the reader knows its verbs
     val options = options(word, signs)
     if (options.isEmpty() || options.any { it.contentEquals(signs) }) return signs
     fun sure(form: IntArray) = form.indices.sumOf { odds(it, form[it]).toDouble() }
     val best = options.maxBy(::sure)
-    return if (level == 0 || sure(signs) - sure(best) <= POSSIBLE) best else signs
+    return if (times < HARDLY_KNOWN || sure(signs) - sure(best) <= POSSIBLE) best else signs
+  }
+
+  private val total = ln((find("#")?.first ?: 1).toDouble())
+
+  /** [text] with a space or half space where words have lost it (پنجاهونهم): only in a word that nobody knows, and only between words that the reader knows well. */
+  fun apart(text: String): String = text.split(' ').joinToString(" ") { written ->
+    val word = String(written.filter(::isLetter).map(::fold).toCharArray())
+    val parts = if (word.length > 5 && HALF !in written && (find(word)?.first ?: 0) == 0 && options(word, IntArray(word.length) { 8 }).isEmpty()) parts(word) else emptyList()
+    val cuts = HashMap<Int, String>()
+    var at = 0
+    for ((a, b) in parts.zipWithNext()) {
+      at += a.length
+      cuts[at] = if (a == "و" || b == "و" || a in PREPOSITIONS) " " else HALF
+    }
+    at = 0
+    buildString {
+      for (c in written) {
+        if (isLetter(c)) cuts[at++]?.let(::append)
+        append(c)
+      }
+    }
+  }
+
+  /** The likeliest parts of a joined [word], at most four, or none. */
+  private fun parts(word: String): List<String> {
+    val known = HashMap<String, Double?>()
+    fun worth(part: String) = known.getOrPut(part) {
+      val times = find(part)?.first ?: 0
+      if (if (part in SMALL) part !in ENDS && times < PART else part.length < 3 || times < PART) null
+      else ln(max(times, 20).toDouble()) - total - if (part.length > 2) 0 else 2
+    }
+    val done = HashMap<Pair<Int, Int>, Pair<Double, List<String>>?>()
+    fun best(from: Int, left: Int): Pair<Double, List<String>>? {
+      if (from == word.length) return 0.0 to emptyList()
+      if (left == 0) return null
+      return done.getOrPut(from to left) {
+        var out: Pair<Double, List<String>>? = null
+        for (to in from + 1..word.length) {
+          val part = word.substring(from, to)
+          val worth = worth(part) ?: continue
+          if (from == 0 && part in ENDS || part == "و" && to == word.length || part == "ی" && (to < word.length || word[from - 1] != 'ه')) continue  // a last و is the -o of ناهارو
+          val rest = best(to, left - 1) ?: continue
+          val sum = rest.first + worth
+          if (out == null || sum > out.first) out = sum to listOf(part) + rest.second
+        }
+        out
+      }
+    }
+    return best(0, 4)?.second?.takeIf { p -> p.size > 1 && p.any { it.length > 2 && it !in SMALL } }.orEmpty()
   }
 
   /** Every form of [word] that the lists allow: the word itself, or a word they know with an ending or a beginning. */
@@ -48,7 +99,7 @@ class WordLists(file: File) {
     form
   }
 
-  /** The level and the forms of [word]. */
+  /** How often the lessons have [word], and its forms. */
   private fun find(word: String): Pair<Int, List<IntArray>>? {
     val key = "$word\t".toByteArray()
     var low = 0
@@ -63,8 +114,8 @@ class WordLists(file: File) {
         order < 0 -> high = start
         order > 0 -> low = end + 1
         else -> {
-          val (level, forms) = String(bytes, start + key.size, end - start - key.size).split('\t')
-          return level.toInt() to forms.split(' ').filter { it.isNotEmpty() }.map { f -> IntArray(f.length) { f[it] - 'a' } }
+          val (times, forms) = String(bytes, start + key.size, end - start - key.size).split('\t')
+          return times.toInt() to forms.split(' ').filter { it.isNotEmpty() }.map { f -> IntArray(f.length) { f[it] - 'a' } }
         }
       }
     }
@@ -73,10 +124,17 @@ class WordLists(file: File) {
 
   companion object {
     private const val POSSIBLE = 4.0  // e^-4 of the reader's own reading
+    private const val HARDLY_KNOWN = 5
+    private const val WELL_KNOWN = 100
+    private const val PART = 50
+    private const val HALF = "\u200c"
     private const val EZAFE = 3
     private const val YE = 7
     private const val NEW_LINE = '\n'.code.toByte()
     private val ENDINGS = "هایشان هایمان هایتان هایش هایم هایت هایی های ها شان مان تان ترین تر اش ام ات ای ش م ت ی".split(' ')
+    private val SMALL = "ات از اش ام اند ای ایم بر به بی تا تر ته در ده را رو سر سی مو می نمی نه ها های هایی هم و پا که گه ی".split(' ').toSet()  // short words that can be a part
+    private val ENDS = "ات اش ام اند ای ایم تر ها های هایی ی".split(' ').toSet()  // never the first part
+    private val PREPOSITIONS = setOf("به", "از", "در", "بر", "تا")
     private val BEGINNINGS = listOf("نمی", "می", "ب", "ن")
 
     /** Is [c] a letter as the lists count them? */
