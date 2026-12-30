@@ -17,7 +17,7 @@ listen as soon as the first chapter is ready. No account, no cost, and no intern
 
 ## Install
 
-Download the APK from [the latest release](../../releases/latest) to an Android phone (Android 10 or newer, 64-bit ARM, about 300 MB) and open it.
+Download the APK from [the latest release](../../releases/latest) to an Android phone (Android 10 or newer, 64-bit ARM, about 360 MB) and open it.
 Android asks once whether to allow installing from your browser or file manager.
 
 ## What it does
