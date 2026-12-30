@@ -17,7 +17,7 @@ listen as soon as the first chapter is ready. No account, no cost, and no intern
 
 ## Install
 
-Download the APK from [the latest release](../../releases/latest) to an Android phone (Android 10 or newer, 64-bit ARM, about 300 MB) and open it.
+Download the APK from [the latest release](../../releases/latest) to an Android phone (Android 10 or newer, 64-bit ARM, about 360 MB) and open it.
 Android asks once whether to allow installing from your browser or file manager.
 
 ## What it does
@@ -74,6 +74,7 @@ You need JDK 17 and the Android SDK 36.
 | `ios/` | a first version for iPhones, in Swift: [docs/IOS.md](docs/IOS.md) |
 | `cleaner/` | data, training and scoring of the clean-up network |
 | `improve/` | for later: takes in the words that readers allow the app to send, and makes lessons of them |
+| `web/` | a website for family and friends that makes books on a computer of yours: [web/README.md](web/README.md) |
 | `tests/` | the sample book and the phone test tool (unit tests are in `app/src/test`) |
 | `docs/`, `scripts/`, `screenshots/`, `licenses/` | |
 

@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https:; media-src 'self' https:; form-action 'none'; base-uri 'none'">
+<title>کتاب گویا</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <img src="icon.svg" alt="" width="56" height="56">
+  <div>
+    <h1>کتاب گویا</h1>
+    <p>کتاب فارسی‌تان را بدهید، کتاب صوتی بگیرید.</p>
+  </div>
+</header>
+
+<main>
+  <p id="off" class="note" role="status" hidden>کامپیوتری که کتاب‌ها را می‌سازد الان خاموش است. کمی بعد دوباره سر بزنید.</p>
+
+  <section id="book" hidden>
+    <h2 id="title"></h2>
+    <p id="state" role="status"></p>
+    <progress id="bar" max="1"></progress>
+    <div id="player" hidden>
+      <p id="now"></p>
+      <audio id="audio" controls preload="metadata"></audio>
+      <label>سرعت
+        <select id="speed">
+          <option value="0.8">آهسته</option>
+          <option value="1" selected>معمولی</option>
+          <option value="1.2">کمی تند</option>
+          <option value="1.5">تند</option>
+        </select>
+      </label>
+      <ol id="chapters"></ol>
+      <details id="reading">
+        <summary>متن کتاب، و کلمه‌هایی که غلط خوانده شد</summary>
+        <p class="small">روی هر کلمه‌ای که غلط شنیدید بزنید. با این کار برنامه بهتر یاد می‌گیرد.</p>
+        <div id="words"></div>
+      </details>
+      <p><a id="save" class="button">گرفتن همه‌ی کتاب (MP3)</a></p>
+    </div>
+    <form id="mark" class="note" hidden>
+      <h3>«<span id="marked"></span>» چه مشکلی داشت؟</h3>
+      <label><input type="radio" name="kind" value="wrong" required> تلفظش غلط بود</label>
+      <label><input type="radio" name="kind" value="extra"> «ـِ» اضافه داشت (مثل کتابِ به جای کتاب)</label>
+      <label><input type="radio" name="kind" value="missing"> «ـِ» کم داشت (مثل کتاب به جای کتابِ)</label>
+      <label><input type="radio" name="kind" value="sound"> صدایش بد یا نامفهوم بود</label>
+      <label>درستش چیست؟ (اگر خواستید)
+        <input id="right" type="text" dir="auto" maxlength="60" autocomplete="off" placeholder="مثلا: بَنّا">
+      </label>
+      <p class="small">این کلمه و همین یک جمله، بدون نام کتاب و بدون نام شما، نزد صاحب این صفحه می‌ماند و برای بهتر شدن خواندن به کار می‌رود. برای بررسی، به یک هوش مصنوعی (Claude) هم نشان داده می‌شود.</p>
+      <p class="row">
+        <button id="markit" type="submit">بفرست</button>
+        <button id="hear" type="button" class="quiet">دوباره بشنو</button>
+        <button id="unmark" type="button" class="quiet">بستن</button>
+      </p>
+      <p id="thanks" role="status"></p>
+    </form>
+    <p id="until" class="small"></p>
+    <p class="row">
+      <button id="back" type="button" class="quiet">کتاب دیگر</button>
+      <button id="delete" type="button" class="quiet">پاک کردن این کتاب</button>
+    </p>
+    <p class="small">نشانی همین صفحه، نشانی کتاب شماست. هر کس آن را داشته باشد می‌تواند کتاب را بشنود یا پاک کند.</p>
+  </section>
+
+  <form id="send">
+    <h2>کتاب تازه</h2>
+    <label>فایل کتاب: PDF (اسکن هم می‌شود)، EPUB یا متن
+      <input id="file" type="file" accept=".pdf,.epub,.txt,application/pdf,application/epub+zip,text/plain">
+    </label>
+    <label>یا متن را این‌جا بگذارید
+      <textarea id="text" rows="5" dir="auto"></textarea>
+    </label>
+    <label>رمز خانوادگی
+      <input id="code" type="text" dir="ltr" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+    </label>
+    <div class="note">
+      <strong>پیش از فرستادن بدانید:</strong>
+      کتاب از دستگاه شما به کامپیوتر صاحب این صفحه می‌رود و همان‌جا خوانده می‌شود. فایل کتاب همین که صدا ساخته شد پاک می‌شود، و صدا و متنی که کنارش نشان داده می‌شود <span id="keep">چند</span> روز بعد. فقط اگر خودتان کلمه‌ای را غلط علامت بزنید، همان جمله می‌ماند. کسی فهرست کتاب‌ها را نمی‌بیند. نامه و نوشته‌ی خصوصی نفرستید، و فقط کتابی را بفرستید که حق استفاده از آن را دارید.
+    </div>
+    <button id="go" type="submit" class="button">بفرست</button>
+    <p id="problem" role="alert"></p>
+  </form>
+
+  <section id="mine" hidden>
+    <h2>کتاب‌های من</h2>
+    <ul id="books"></ul>
+    <p class="small">این فهرست فقط در همین مرورگر است.</p>
+  </section>
+
+  <section>
+    <h2>برنامه‌ی اندروید</h2>
+    <p>با برنامه، همه‌ی کار روی گوشی خودتان انجام می‌شود و کتاب جایی فرستاده نمی‌شود. اندروید ۱۰ یا تازه‌تر می‌خواهد و حدود ۳۶۰ مگابایت است.</p>
+    <p><a class="button quiet" href="https://github.com/abditag2/ketab-gooya/releases/latest" rel="noreferrer">گرفتن برنامه</a></p>
+  </section>
+</main>
+
+<footer class="small">
+  صدا: رویا، از <a href="https://huggingface.co/mehdi-hf/pocket-tts-farsi-v2" rel="noreferrer">pocket-tts-farsi-v2</a> با مجوز
+  <a href="https://creativecommons.org/licenses/by-nc/4.0/deed.fa" rel="noreferrer">CC BY-NC 4.0</a>، فقط برای استفاده‌ی غیرتجاری.
+  <a href="https://github.com/abditag2/ketab-gooya" rel="noreferrer">سازندگان دیگر</a>
+</footer>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
