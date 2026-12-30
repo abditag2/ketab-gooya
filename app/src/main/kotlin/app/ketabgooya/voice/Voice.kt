@@ -26,16 +26,18 @@ class Voice(dir: File, private val front: FrontEnd, threads: Int) : AutoCloseabl
   private val tokenizer = PhonemeTokenizer.load(File(dir, "pocket_tokens.json"))
   private val random = Random(7)
   private val speaker: OrtSession.Result  // the model's memory after hearing the voice sample
+  private val alone = Any()
+  private var closed = false
 
   init {
     // The voice copies everything in its sample: silence at the ends, and now and then its words. See docs/MODELS.md before changing it.
     speaker = step(Onnx.readFloats(File(dir, "voice_f.bin")), null, FloatArray(LATENT))
   }
 
-  /** Says one utterance as 24 kHz mono samples. */
-  fun speak(text: String): FloatArray {
+  /** Says one utterance as 24 kHz mono samples. [before] and [after]: what stands around it in its paragraph. */
+  fun speak(text: String, before: String = "", after: String = ""): FloatArray {
     val parts = mutableListOf<FloatArray>()
-    for (clause in Phrases.join(front.clauses(text), tokenizer)) {
+    for (clause in Phrases.join(front.clauses(text, before, after), tokenizer)) {
       Phrases.breaths(clause, tokenizer).forEach { piece ->
         Phrases.cut(piece, tokenizer).forEachIndexed { i, phrase ->
           if (parts.isNotEmpty()) parts += FloatArray(if (i == 0) CLAUSE_GAP else PHRASE_GAP)
@@ -61,6 +63,9 @@ class Voice(dir: File, private val front: FrontEnd, threads: Int) : AutoCloseabl
     }
     return best
   }
+
+  /** One word alone, in the reader's sounds, for somebody who asks how it is said. Also from another thread, while a book is being made. */
+  fun word(said: String): FloatArray = synchronized(alone) { if (closed) FloatArray(0) else say(Phrases.cut(said, tokenizer).first()) }
 
   private fun sound(latents: List<FloatArray>): FloatArray {
     val flat = FloatArray(latents.size * LATENT) { latents[it / LATENT][it % LATENT] }
@@ -112,7 +117,8 @@ class Voice(dir: File, private val front: FrontEnd, threads: Int) : AutoCloseabl
     }
   }
 
-  override fun close() {
+  override fun close() = synchronized(alone) {
+    closed = true
     speaker.close()
     flow.close()
     mimi.close()

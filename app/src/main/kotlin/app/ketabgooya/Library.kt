@@ -23,6 +23,8 @@ import java.util.UUID
 class App : Application() {
   val library by lazy { Library(this) }
   val player by lazy { Player(this) }
+  val words by lazy { Words(this) }
+  val outbox by lazy { outbox(this) }
 
   override fun attachBaseContext(base: Context) {
     super.attachBaseContext(base)
@@ -38,6 +40,7 @@ class App : Application() {
 
 val Context.library get() = (applicationContext as App).library
 val Context.player get() = (applicationContext as App).player
+val Context.words get() = (applicationContext as App).words
 
 /** Whether the book's text was asked for as an EPUB file: read all of it first, and then go on with the audio or not. */
 enum class TextFirst { NO, THEN_AUDIO, ONLY }

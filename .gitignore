@@ -16,6 +16,8 @@ app/src/main/assets/models/*
 !app/src/main/assets/models/breaths.tsv
 cleaner/work/
 samples/
+improve/*.db
+improve/*.jsonl
 *.jks
 *.keystore
 keystore.properties

@@ -2,7 +2,6 @@ package app.ketabgooya
 
 import app.ketabgooya.voice.PhonemeTokenizer
 import app.ketabgooya.voice.Phrases
-import app.ketabgooya.voice.Pronouncer
 import app.ketabgooya.voice.Silence
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -32,11 +31,6 @@ class PhrasesTest {
   }
 
   @Test fun shortClausesJoin() = assertEquals(listOf("na man raftam"), Phrases.join(listOf("na", "man raftam"), letters))
-
-  @Test fun repeatedWordsGo() {
-    assertEquals("Sab ke Sod", Pronouncer.once("Sab ke Sod Sod ke Sod", 3))
-    assertEquals("yeki yeki ?Amad", Pronouncer.once("yeki yeki ?Amad", 2))
-  }
 
   @Test fun silenceAroundAndInsideSpeechIsCut() {
     fun tone(ms: Int) = FloatArray(ms * 24) { 0.2f * sin(it * 0.1f) }

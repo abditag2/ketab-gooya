@@ -1,7 +1,8 @@
 # The models
 
 Everything runs on the phone's processor with [ONNX Runtime](https://onnxruntime.ai) 1.32, except the clean-up network, which is plain Kotlin.
-`scripts/models.txt` pins each file to one revision and SHA-256. Together: 182 MB.
+`scripts/models.txt` pins each file to one revision and SHA-256. Together: 297 MB in the Android app. `reader.onnx`, `reader_tokens.txt` and `reader_words.txt` have no public
+place yet, so they are not in that list: ask the maintainer.
 
 | step | model | file | size | licence |
 |---|---|---|---:|---|
@@ -10,8 +11,11 @@ Everything runs on the phone's processor with [ONNX Runtime](https://onnxruntime
 | read small English | PaddleOCR PP-OCRv5 English | `ocr_english.onnx` | 7.9 MB | Apache-2.0 |
 | pair the halves of a couplet | Ketab OCR couplets | `ocr_couplets.onnx` | 7.7 MB | Apache-2.0 |
 | **drop headers, numbers, notes** | **ours, 18,369 parameters** | `cleaner.bin` | 73 KB | Apache-2.0 |
-| letters to sounds | Homo-GE2PE (T5 on bytes) | `g2p_encoder/decoder.onnx` | 33.8 MB | MIT |
-| common words as they are usually said | a table of 16,980 words, counted in HomoRich | `words.tsv` | 0.4 MB | CC0 |
+| **vowels, ezafes, doubled letters** | **ours, 133 M parameters on TookaBERT-Base** | `reader.onnx`, `reader_tokens.txt` | 135 MB | Apache-2.0 (TookaBERT) |
+| letters to sounds (iPhone only) | Homo-GE2PE (T5 on bytes) | `g2p_encoder/decoder.onnx` | 33.8 MB | MIT |
+| common words as they are usually said (iPhone only) | a table of 16,980 words, counted in HomoRich | `words.tsv` | 0.4 MB | CC0 |
+| rare words, looked up while reading | 175,000 words with their vowels (`WordLists.kt`; made by ketab-voice, `lists_export.py`) | `reader_words.txt` | 4.3 MB, 1 packed | **Kaamel-Dict GPL**, Wiktionary and Wikipedia names CC BY-SA, own lists |
+| words not to ask about | the 23,533 words that stand five times or more in the reader's lessons (`scripts/make_known_words.py`) | `known_words.txt` | 0.3 MB | words only |
 | the voice | pocket-tts-farsi-v2, 110 M parameters | `pocket_*`, `voice_f.bin` | 114 MB | **CC BY-NC 4.0** |
 
 ## 1. Reading the page (`ocr-core/`)
@@ -72,7 +76,23 @@ come back on nearby pages to be sure: in documents of a few pages one can slip t
 `BookRules` finds headings; `Paragraphs` decides whether a page's first line goes on from the page before (does the last line end a sentence, does it reach the edge);
 `FrontMatter` skips covers and imprints; `Chapters` cuts files of at most half an hour and leaves out captions and source lists; `SpeechText` makes units of at most 160 letters.
 
-## 4. Letters to sounds (`Pronouncer.kt`)
+## 4. Vowels and ezafes (`Reader.kt`, `WordLists.kt`)
+
+Persian does not write most short vowels, doubled letters, nor the ezafe that joins words. Our reader sees the whole paragraph, both as letters and as the word pieces of a Persian
+language model (TookaBERT-Base), and gives every letter one of 24 signs: silent, said or said twice, and the vowel after it. So it can never add, drop or repeat a word.
+It was trained in the private project ketab-voice, on open Persian text whose readings were checked by several language models.
+
+**Rare words are looked up.** No model of this size learns 100,000 rare words by heart. `reader_words.txt` holds 175,000 words: how often the lessons have each, and its known readings.
+A word from fewer than 5 lessons is read as the list has it; from fewer than 100, only if the reader held that reading for possible; else the reader decides. It always chooses among
+several readings, and it decides the ezafe and the endings. Words that have lost the space between them (common in PDF books) are parted first, if both parts are well known.
+
+Measured on 154 passages of six modern novels that gave no lesson, against readings that two judges wrote without seeing the reader's: of 1,000 words the reader alone read 31 wrong on
+the four novels used for choosing, with the lists 23; on the two novels that were kept aside until the end 27.5 and 22.3. About one in six of these is another good reading.
+What is left: rare words and foreign names (half), ezafes (a quarter), and common words with two readings, such as دور.
+
+**On the iPhone** the older model still does this (`Pronouncer.swift`).
+
+### The older model (`Pronouncer.swift`)
 
 Persian does not write most short vowels, nor the ezafe that joins words. Homo-GE2PE reads the clause as UTF-8 bytes (id = byte + 3) and writes sounds one by one, choosing the
 likeliest each time (2 layers, 6 heads; keys and values are kept between steps). A `1` after a vowel marks an ezafe. Its authors' packaging reports 3.2% wrong sounds and 85% ezafe F1 on
@@ -81,7 +101,7 @@ SentenceBench with a wider search (5 beams) than the app uses, so the app may do
 A clause of a word or two makes the model stutter (نه → `ne na ne na ne na se`). More words than were written, some of them repeated, show it; the clause is then said inside
 a sentence made around it. More words without repeats are right: یکنفر is `yek nafar`. Letters that stand alone get their names.
 
-**The word table (`WordSounds.kt`, `words.tsv`).** The model guesses each word from its letters, and now and then gives a common word the wrong vowels (کنار as
+**The word table (`WordSounds.swift`, `words.tsv`).** The model guesses each word from its letters, and now and then gives a common word the wrong vowels (کنار as
 `kenAre`). The table holds, for 16,980 words, how they are said in HomoRich, the public data the model itself learnt from (the usual way first, other ways after it), with a few
 corrections of our own. What the model said stays if the table allows it; otherwise the usual way is said. Whether an ezafe follows a word is left to the model, since only it has seen
 the sentence. Where the model wrote two words as one, the letters tell them apart.

@@ -5,9 +5,9 @@
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
   <uses-permission android:name="android.permission.WAKE_LOCK" />
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-  <!-- Only for the sample books, see Samples.kt -->
+  <!-- Only for the sample books (Samples.kt), and for the words that somebody lets the app send (Improve.kt) -->
   <uses-permission android:name="android.permission.INTERNET" />
-  <!-- Libraries ask for this one -->
+  <!-- Libraries ask for this one. Improve.kt needs it too, once it has an address: to send only where the network costs nothing. -->
   <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 
   <application
@@ -50,7 +50,7 @@
       android:foregroundServiceType="dataSync"
       tools:node="merge" />
 
-    <!-- The ONNX Runtime library brings telemetry that would report to Microsoft. This app sends nothing about its reader: the part is taken out here, and switched off in App. -->
+    <!-- The ONNX Runtime library brings telemetry that would report to Microsoft. This app does not do that: the part is taken out here, and switched off in App. -->
     <provider
       android:name="ai.onnxruntime.TelemetryInitializer"
       android:authorities="${applicationId}.onnxruntime_telemetry_initializer"

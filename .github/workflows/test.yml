@@ -22,3 +22,8 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install numpy rapidfuzz && pip install torch --index-url https://download.pytorch.org/whl/cpu
       - run: python score.py
+  improve:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover improve

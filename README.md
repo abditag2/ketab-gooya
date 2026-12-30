@@ -1,11 +1,11 @@
 # کتاب گویا · Ketab Gooya
 
 **An Android app that turns Persian books into audiobooks, entirely on the phone.** Open a PDF (scans too), EPUB or text file, and
-listen as soon as the first chapter is ready. No account, no cost, and no internet except to fetch the sample books.
+listen as soon as the first chapter is ready. No account, no cost, and no internet except to fetch the sample books. Nothing leaves the phone unless you allow it.
 
 <div dir="rtl">
 
-کتاب گویا کتاب‌های فارسی را به کتاب صوتی تبدیل می‌کند. فایل PDF (حتی اسکن‌شده)، EPUB یا متنی را باز کنید و همین که فصل اول آماده شد گوش بدهید. همه چیز روی خود گوشی انجام می‌شود: بدون ثبت‌نام و رایگان. اینترنت فقط برای گرفتن کتاب‌های نمونه لازم است.
+کتاب گویا کتاب‌های فارسی را به کتاب صوتی تبدیل می‌کند. فایل PDF (حتی اسکن‌شده)، EPUB یا متنی را باز کنید و همین که فصل اول آماده شد گوش بدهید. همه چیز روی خود گوشی انجام می‌شود: بدون ثبت‌نام و رایگان. اینترنت فقط برای گرفتن کتاب‌های نمونه لازم است و بی‌اجازه‌ی شما هیچ چیز از گوشی بیرون نمی‌رود.
 
 </div>
 
@@ -31,6 +31,7 @@ Android asks once whether to allow installing from your browser or file manager.
 - **Sample books**: a list from a shared Google Drive folder. A touch downloads a book and starts making it.
 - **A simple player**: chapters, speed, sleep timer, lock-screen buttons, and it remembers the place in every book.
 - **Saves the audio** as one file or a file for each chapter. A word that sounds wrong can be corrected.
+- **Asks about rare names**, if you like: while a book is being made, its page asks how a few of its names are said. The answer holds for the rest of that book.
 
 It is made for **novels and books of plain text**. Magazines, tables, formulas and poetry in columns are not its strength.
 
@@ -55,13 +56,14 @@ flowchart LR
 
 - [docs/MODELS.md](docs/MODELS.md): every model, its size, inputs, licence and training
 - [docs/TESTING.md](docs/TESTING.md): all tests, the test books, and a guide for coding agents
+- [docs/IMPROVE.md](docs/IMPROVE.md): the questions about rare words, and the permission to send them, which is not in use yet
 - [cleaner/README.md](cleaner/README.md): data and training of the clean-up network
 
 ## Build
 
 You need JDK 17 and the Android SDK 36.
 
-    scripts/fetch_models.sh          # once; 182 MB, checked against scripts/models.txt
+    scripts/fetch_models.sh          # once; 182 MB, checked against scripts/models.txt; for the reader_* files see docs/MODELS.md
     scripts/test.sh                  # quick tests
     ./gradlew :app:assembleDebug     # app/build/outputs/apk/debug/
 
@@ -71,6 +73,7 @@ You need JDK 17 and the Android SDK 36.
 | `ocr-core/` | the page reader, a Kotlin port of ketab-ocr |
 | `ios/` | a first version for iPhones, in Swift: [docs/IOS.md](docs/IOS.md) |
 | `cleaner/` | data, training and scoring of the clean-up network |
+| `improve/` | for later: takes in the words that readers allow the app to send, and makes lessons of them |
 | `tests/` | the sample book and the phone test tool (unit tests are in `app/src/test`) |
 | `docs/`, `scripts/`, `screenshots/`, `licenses/` | |
 

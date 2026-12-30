@@ -2,11 +2,12 @@ package app.ketabgooya.book
 
 /** Prepares printed text for a voice: removes what only makes sense on paper and cuts it into short utterances. */
 object SpeechText {
-  /** What the voice says in one go, and the silence after it. */
-  data class Utterance(val text: String, val pauseMs: Int)
+  /** What the voice says in one go, and the silence after it. [before] and [after]: what stands around it in its paragraph, which tells how to read it. */
+  data class Utterance(val text: String, val pauseMs: Int, val before: String = "", val after: String = "")
 
   private const val MAX_CHARS = 160
   private const val MAX_CLAUSE = 320  // words without any mark between them; the voice finds the places to breathe itself
+  private const val AROUND = 160  // letters of the paragraph before and after an utterance; more did not help
   private const val PAUSE_CLAUSE = 180
   private const val PAUSE_NONE = 20
   private const val PAUSE_SENTENCE = 380
@@ -93,7 +94,10 @@ object SpeechText {
       }
     }
     if (out.isNotEmpty()) out[out.lastIndex] = out.last().copy(pauseMs = PAUSE_PARAGRAPH)
-    return out
+    return out.mapIndexed { i, u ->
+      u.copy(before = out.take(i).joinToString(" ") { it.text }.takeLast(AROUND).let { if (it.length < AROUND) it else it.substringAfter(' ') },
+        after = out.drop(i + 1).joinToString(" ") { it.text }.take(AROUND).let { if (it.length < AROUND) it else it.substringBeforeLast(' ') })
+    }
   }
 
   private fun pack(sentence: String): List<String> {

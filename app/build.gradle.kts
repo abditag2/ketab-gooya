@@ -16,6 +16,8 @@ android {
     // The number comes from scripts/release.sh; a build of your own is "dev". 0.2.1 has the code 201.
     val version = providers.gradleProperty("appVersion").orNull
     versionName = version ?: "dev"
+    // Where the words go that people send to help (docs/IMPROVE.md). Empty: nobody is asked and nothing is sent.
+    buildConfigField("String", "IMPROVE_URL", "\"${providers.gradleProperty("improveUrl").getOrElse("")}\"")
     versionCode = version?.split(".")?.fold(0) { code, part -> code * 100 + part.toInt() } ?: 1
   }
   // Releases are signed when KETAB_KEY names a file with `storeFile` and `password` (see CONTRIBUTING.md); never put it here.
@@ -34,8 +36,11 @@ android {
     sourceCompatibility = JavaVersion.VERSION_17
     targetCompatibility = JavaVersion.VERSION_17
   }
-  buildFeatures { compose = true }
-  androidResources { noCompress += listOf("onnx") }
+  buildFeatures { compose = true; buildConfig = true }
+  androidResources {
+    noCompress += listOf("onnx")
+    ignoreAssetsPatterns += listOf("!g2p_encoder.onnx", "!g2p_decoder.onnx", "!words.tsv")  // only the iPhone app still reads with these
+  }
   packaging { jniLibs.useLegacyPackaging = true }
 }
 

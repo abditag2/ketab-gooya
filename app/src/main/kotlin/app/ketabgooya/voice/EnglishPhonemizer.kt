@@ -58,7 +58,7 @@ class EnglishPhonemizer(private val lexicon: Map<String, String>) {
         }
     }
 
-    /** Each clause of an English text in the Persian phonemes that [Pronouncer] writes. */
+    /** Each clause of an English text in the Persian phonemes that [Reader] writes. */
     fun clauses(rawText: String): List<String> {
         val spaced = normalizeEnglish(rawText)
             .replace(Regex("([a-z])([A-Z])"), "$1 $2")  // CaptainPhoenix

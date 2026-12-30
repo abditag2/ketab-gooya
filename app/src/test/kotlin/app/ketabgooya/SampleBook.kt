@@ -5,7 +5,7 @@ import app.ketabgooya.book.SpeechText
 import app.ketabgooya.book.TextFiles
 import app.ketabgooya.voice.EnglishPhonemizer
 import app.ketabgooya.voice.FrontEnd
-import app.ketabgooya.voice.Pronouncer
+import app.ketabgooya.voice.Reader
 import app.ketabgooya.voice.Voice
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -19,7 +19,7 @@ class SampleBook {
     val out = File(System.getenv("SAMPLE_BOOK_OUT").also { assumeTrue(it != null) }!!).apply { mkdirs() }
     val dir = File("src/main/assets/models")
     val titles = StringBuilder()
-    Voice(dir, FrontEnd(Pronouncer(dir, 4), emptyMap()) { EnglishPhonemizer(emptyMap()) }, 4).use { v ->
+    Voice(dir, FrontEnd(Reader(dir, 4), { emptyMap() }) { EnglishPhonemizer(emptyMap()) }, 4).use { v ->
       Chapters.of(TextFiles.txt(File("src/main/assets/sample/source.txt").readBytes())).forEachIndexed { c, chapter ->
         val name = "%03d".format(c + 1)
         val spoken = StringBuilder()
@@ -35,7 +35,7 @@ class SampleBook {
           silence(300)
           for (u in chapter.paragraphs.flatMap(SpeechText::utterances)) {
             spoken.append(samples * 1000 / Voice.SAMPLE_RATE).append('\t').append(u.text).append(if (u.pauseMs == SpeechText.PAUSE_PARAGRAPH) "\t¶\n" else "\n")
-            write(v.speak(u.text))
+            write(v.speak(u.text, u.before, u.after))
             silence(u.pauseMs)
           }
         }

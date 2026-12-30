@@ -1,0 +1,67 @@
+package app.ketabgooya
+
+import app.ketabgooya.book.RareWords
+import app.ketabgooya.voice.EnglishPhonemizer
+import app.ketabgooya.voice.FrontEnd
+import app.ketabgooya.voice.Reader
+import app.ketabgooya.voice.Readings
+import app.ketabgooya.voice.Saying
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Test
+import java.io.File
+
+/** The vowel reader. Skipped without its model. The same signs as in Python: `reader_export.py` in ketab-voice. */
+class ReaderTest {
+  private val dir = File("src/main/assets/models")
+
+  private fun said(vararg texts: String): List<String> {
+    assumeTrue(File(dir, "reader.onnx").exists())
+    return Reader(dir, 2).use { r -> texts.map { t -> r.clauses(t).joinToString(" | ") { c -> c.joinToString(" ") { it.said } } } }
+  }
+
+  @Test fun signsBecomeSounds() {
+    assertEquals("xAne-ye", Reader.said("خانه".toList(), listOf(9, 0, 8, 7)))
+    assertEquals("kenAr-e", Reader.said("کنار".toList(), listOf(11, 8, 1, 11)))
+    assertEquals("pA-ye", Reader.said("پای".toList(), listOf(8, 1, 11)))
+    assertEquals("xAne-ye", Reader.said("خانهی".toList(), listOf(9, 0, 11, 0, 11)))
+    assertEquals("bannA", Reader.said("بنا".toList(), listOf(10, 16, 1)))
+    assertEquals("hatman", Reader.said("حتما".toList(), listOf(10, 8, 8, 2)))
+    assertEquals("?o", Reader.said("و".toList(), listOf(13)))
+  }
+
+  @Test fun theSentenceTellsHowToRead() {
+    assertEquals(listOf("pedarbozorgaS sAl-e piS mord", "?An mard kolAh dASt"), said("پدربزرگش سال پیش مرد.", "آن مرد کلاه داشت."))
+    assertEquals(listOf("gol-e sorx rA be man dAd | va raft", "kafShAyaS por ?az gel bud"), said("گل سرخ را به من داد، و رفت.", "کفش‌هایش پر از گل بود."))
+    assertEquals(listOf("bannA divAr rA xarAb kard"), said("بنا دیوار را خراب کرد."))
+  }
+
+  /** An answer to "how is this said?" is what the voice gets, in every sentence and with the ezafe of that sentence. */
+  @Test fun anAnswerReachesTheVoice() {
+    assumeTrue(File(dir, "reader.onnx").exists())
+    var answers = emptyMap<String, Saying>()
+    FrontEnd(Reader(dir, 2), { answers }) { EnglishPhonemizer(emptyMap()) }.use { f ->
+      fun said(text: String) = f.clauses(text).joinToString(" ")
+      val texts = listOf("کولبه رفت.", "کولبه‌ی چوبی", "برادر کولبه خندید.", "کولبه‌ها آمدند.")
+      texts.map(::said)
+      val signs = Readings.written("کولبه", "کَوْلُبه")!!
+      answers = mapOf("کولبه" to signs)
+      for (t in texts) assertTrue("$t: ${said(t)}", "kavlob" in said(t))
+      answers = mapOf("کولبه" to Readings.written("کولبه", "خانِه")!!)  // written as it is heard, in other letters
+      for (t in texts) assertTrue("$t: ${said(t)}", "xAne" in said(t))
+      assertTrue(said("کولبه‌ی چوبی"), "xAneye" in said("کولبه‌ی چوبی").replace("-", ""))
+    }
+  }
+
+  @Test fun rareWordsAreReadAtTheirPlaces() {
+    assumeTrue(File(dir, "reader.onnx").exists())
+    val known = File("src/main/assets/known_words.txt").readLines().toHashSet()
+    val found = RareWords.find(listOf("ژوزه کنار پنجره نشسته بود.", "آن روز ژوزه به بازار رفت و نان خرید."), known, 9).single()
+    Reader(dir, 1).use { r ->
+      val w = RareWord.of(found, r)!!
+      println("${w.word}: ${w.readings.joinToString { Readings.shown(w.word, it.signs) + " %.2f".format(it.share) }}")
+      assertEquals(1.0, w.readings.sumOf { it.share }, 0.15)
+    }
+  }
+}
