@@ -1,4 +1,4 @@
-"use strict";
+"use strict";  // loaded as a module: our open() must not take the place of window.open, which Google's button needs
 // The page of Ketab Gooya: sends a book to the server, shows how far it is, and plays it. Keeps the reader's list of books,
 // the place in each and the code in this browser only.
 
