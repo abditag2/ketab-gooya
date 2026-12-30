@@ -58,7 +58,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
         assert ask("/books", "wrong", book)[0] == 403
         assert ask("/books", None, book)[0] == 403
-        assert ask("/code", "wrong")[0] == 403 and ask("/code", code)[0] == 200
+        assert ask("/may", "wrong")[0] == 403 and ask("/may", code)[0] == 200
         assert ask("/books")[0] == 404, "books must not be listed"
         ids = [json.loads(ask("/books", code, b, headers={"X-Title": "secret-title"})[1])["id"] for b in (epub(Path(tmp, "b.epub")), b"%PDF-1.4 broken", b" \n ", book)]
         said = [wait(i) for i in ids]
