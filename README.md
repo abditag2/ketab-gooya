@@ -74,6 +74,7 @@ You need JDK 17 and the Android SDK 36.
 | `ios/` | a first version for iPhones, in Swift: [docs/IOS.md](docs/IOS.md) |
 | `cleaner/` | data, training and scoring of the clean-up network |
 | `improve/` | for later: takes in the words that readers allow the app to send, and makes lessons of them |
+| `web/` | a website for family and friends that makes books on a computer of yours: [web/README.md](web/README.md) |
 | `tests/` | the sample book and the phone test tool (unit tests are in `app/src/test`) |
 | `docs/`, `scripts/`, `screenshots/`, `licenses/` | |
 
