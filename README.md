@@ -63,7 +63,7 @@ flowchart LR
 
 You need JDK 17 and the Android SDK 36.
 
-    scripts/fetch_models.sh          # once; 182 MB, checked against scripts/models.txt
+    scripts/fetch_models.sh          # once; 182 MB, checked against scripts/models.txt; for the reader_* files see docs/MODELS.md
     scripts/test.sh                  # quick tests
     ./gradlew :app:assembleDebug     # app/build/outputs/apk/debug/
 

@@ -7,8 +7,8 @@
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
   <!-- Only for the sample books (Samples.kt), and for the words that somebody lets the app send (Improve.kt) -->
   <uses-permission android:name="android.permission.INTERNET" />
-  <!-- To send those words only where the network costs nothing -->
-  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+  <!-- Libraries ask for this one. Improve.kt needs it too, once it has an address: to send only where the network costs nothing. -->
+  <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" tools:node="remove" />
 
   <application
     android:name=".App"

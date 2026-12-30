@@ -1,7 +1,8 @@
 # The models
 
 Everything runs on the phone's processor with [ONNX Runtime](https://onnxruntime.ai) 1.32, except the clean-up network, which is plain Kotlin.
-`scripts/models.txt` pins each file to one revision and SHA-256. Together: 182 MB.
+`scripts/models.txt` pins each file to one revision and SHA-256. Together: 297 MB in the Android app. `reader.onnx`, `reader_tokens.txt` and `reader_words.txt` have no public
+place yet, so they are not in that list: ask the maintainer.
 
 | step | model | file | size | licence |
 |---|---|---|---:|---|

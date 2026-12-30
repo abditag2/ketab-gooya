@@ -16,7 +16,7 @@ Persian leaves most vowels out, and no dictionary knows the names in a novel. Th
 
 ## 2. Sending them (built, not in use)
 
-There is no server. `IMPROVE_URL` is empty, and while it is, the question for permission, the switch and the page "what is sent" do not appear, and nothing can go out.
+There is no server. (On the day there is one, `ACCESS_NETWORK_STATE` must come back in `AndroidManifest.xml`, and `scripts/release.sh` must allow it.) `IMPROVE_URL` is empty, and while it is, the question for permission, the switch and the page "what is sent" do not appear, and nothing can go out.
 
 | | |
 |---|---|
