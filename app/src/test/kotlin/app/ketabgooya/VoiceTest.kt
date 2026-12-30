@@ -37,7 +37,7 @@ class VoiceTest {
       assertEquals(listOf("Sab ke Sod", "raft"), f.clauses("شب که شد، رفت."))
       assertEquals(listOf("?a?sAbxordkon ?ast", "na"), f.clauses("اعصاب‌خردکن است، نه؟"))
       assertEquals(listOf("yeknafar kAfi nabud"), f.clauses("یکنفر کافی نبود"))
-      assertEquals(listOf("hamAn qiAfe", "va dar?ein hAl ?AzAd"), f.clauses("همان قیافه، و درعین حال آزاد!"))
+      assertEquals(listOf("hamAn qiAfe", "va dar?eyn-e hAl ?AzAd"), f.clauses("همان قیافه، و درعین حال آزاد!"))
       assertEquals(listOf("be"), f.clauses("ب"))
       assertEquals(listOf("xob", "ba?d"), f.clauses("خب، بعد؟"))
     }

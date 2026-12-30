@@ -19,6 +19,7 @@ class ReaderTest {
     assertEquals("xAne-ye", Reader.said("خانه".toList(), listOf(9, 0, 8, 7)))
     assertEquals("kenAr-e", Reader.said("کنار".toList(), listOf(11, 8, 1, 11)))
     assertEquals("pA-ye", Reader.said("پای".toList(), listOf(8, 1, 11)))
+    assertEquals("xAne-ye", Reader.said("خانهی".toList(), listOf(9, 0, 11, 0, 11)))
     assertEquals("bannA", Reader.said("بنا".toList(), listOf(10, 16, 1)))
     assertEquals("hatman", Reader.said("حتما".toList(), listOf(10, 8, 8, 2)))
     assertEquals("?o", Reader.said("و".toList(), listOf(13)))

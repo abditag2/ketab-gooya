@@ -12,6 +12,7 @@ Everything runs on the phone's processor with [ONNX Runtime](https://onnxruntime
 | **drop headers, numbers, notes** | **ours, 18,369 parameters** | `cleaner.bin` | 73 KB | Apache-2.0 |
 | letters to sounds | Homo-GE2PE (T5 on bytes) | `g2p_encoder/decoder.onnx` | 33.8 MB | MIT |
 | common words as they are usually said | a table of 16,980 words, counted in HomoRich | `words.tsv` | 0.4 MB | CC0 |
+| rare words, looked up while reading | 142,000 words with their vowels (`WordLists.kt`; made by ketab-voice, `lists_export.py`) | `reader_words.txt` | 3.7 MB, 0.8 packed | **Kaamel-Dict GPL**, Wiktionary and Wikipedia names CC BY-SA, own lists |
 | the voice | pocket-tts-farsi-v2, 110 M parameters | `pocket_*`, `voice_f.bin` | 114 MB | **CC BY-NC 4.0** |
 
 ## 1. Reading the page (`ocr-core/`)

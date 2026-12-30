@@ -15,6 +15,7 @@ class Reader(dir: File, threads: Int) : AutoCloseable {
 
   private val model = Onnx.session(File(dir, "reader.onnx"), threads)
   private val pieces = WordPieces(File(dir, "reader_tokens.txt"))
+  private val lists = WordLists(File(dir, "reader_words.txt"))
 
   /** The clauses of [text], which has gone through [StandardText]. [before] and [after] are what stands around it in the paragraph. */
   fun clauses(text: String, before: String = "", after: String = ""): List<List<Word>> {
@@ -32,7 +33,7 @@ class Reader(dir: File, threads: Int) : AutoCloseable {
     return out.filter { it.isNotEmpty() }
   }
 
-  /** The sign of every character. */
+  /** The sign of every character; rare words are looked up in the [lists]. */
   fun signs(text: String): IntArray {
     val bytes = ArrayList<Long>()
     val letter = ArrayList<Long>()
@@ -46,7 +47,18 @@ class Reader(dir: File, threads: Int) : AutoCloseable {
     val feed = mapOf("bytes" to bytes.toLongArray(), "letter" to letter.toLongArray(), "pieces" to ids, "piece" to piece).mapValues { (_, v) -> Onnx.longs(v, 1, v.size.toLong()) }
     try {
       val odds = model.run(feed).use { it.tensor("odds").toFloats() }
-      return IntArray(text.length) { i -> (0 until SIGNS).maxBy { odds[i * SIGNS + it] } }
+      val signs = IntArray(text.length) { i -> (0 until SIGNS).maxBy { odds[i * SIGNS + it] } }
+      var from = 0
+      while (from < text.length) {
+        val to = text.indexOf(' ', from).let { if (it < 0) text.length else it }
+        val at = (from until to).filter { WordLists.isLetter(text[it]) }
+        val word = String(CharArray(at.size) { WordLists.fold(text[at[it]]) })
+        lists.better(word, IntArray(at.size) { signs[at[it]] }) { letter, sign -> odds[at[letter] * SIGNS + sign] }.forEachIndexed { k, sign -> signs[at[k]] = sign }
+        if (HAM in text.substring(from, to) && at.size > 2 && text.substring(0, to).trimEnd('.', '،', '؛', ':', '!', '؟', '»', '…').endsWith(HAM) && signs[at[at.size - 2]] % 8 == 3)
+          signs[at[at.size - 2]]--  // نوشته‌م is neveStam
+        from = to + 1
+      }
+      return signs
     } finally {
       feed.values.forEach { it.close() }
     }
@@ -58,6 +70,7 @@ class Reader(dir: File, threads: Int) : AutoCloseable {
     private const val SIGNS = 24
     private const val ENDS = " .،؛:!؟…«»()-"
     private val VOWELS = listOf("", "A", "a", "e", "i", "o", "u", "ye")
+    private const val HAM = "ه\u200cم"
     private const val YE = 7  // an ezafe whose ye is not written: خانه (xAne-ye)
     private val SOUNDS = ("ا?,آ?,أ?,إ?,ء?,ئ?,ؤ?,ع?,بb,پp,تt,طt,ثs,سs,صs,جj,چC,حh,هh,خx,دd,ذz,زz,ضz,ظz,رr,ژZ,شS,غq,قq,فf,کk,گg,لl,مm,نn,وv,یy").split(',').associate { it[0] to it[1] }
     private val OWN = mapOf('ه' to "e", 'ا' to "A", 'آ' to "A", 'و' to "o", 'ی' to "i")  // the vowel that a silent letter had before its ezafe
@@ -77,7 +90,7 @@ class Reader(dir: File, threads: Int) : AutoCloseable {
         out.append(
           when {
             vowel == YE -> if (times == 0) OWN[c].orEmpty() + "-ye" else "$s-e"
-            last && times > 0 && v == "e" -> if (c == 'ی' && letters[i - 1] in "اآو") "-ye" else "$s-e"
+            last && times > 0 && v == "e" -> if (c == 'ی' && (letters[i - 1] in "اآو" || letters[i - 1] == 'ه' && signs[i - 1] / 8 == 0)) "-ye" else "$s-e"
             last && c == 'ا' && v == "a" -> s + "an"  // حتماً, also without its sign
             else -> s + v
           }

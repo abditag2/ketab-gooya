@@ -20,6 +20,9 @@ The models are not in this repository, but in the app files (APK) made from it. 
   Ketab OCR reader and book models        Apache-2.0    https://huggingface.co/iw4p/ketab-ocr
     (line finder and English reader: PaddleOCR PP-OCRv5, PaddlePaddle Authors, Apache-2.0)
   Homo-GE2PE Persian                      MIT           https://huggingface.co/MahtaFetrat/Homo-GE2PE-Persian
+  Kaamel-Dict (in reader_words.txt)       GPL
+    reader_words.txt also holds words of Wiktionary and names of the Persian Wikipedia, CC BY-SA.
+    Not cleared yet for one app file together with the NON-COMMERCIAL voice below: settle this before a release.
   pocket-tts-farsi-v2                     CC BY-NC 4.0  https://huggingface.co/mehdi-hf/pocket-tts-farsi-v2
     (voice_f.bin was made with it and has the same licence)
     ONNX files by mrfakename. NON-COMMERCIAL: an app file that holds this voice may not be sold.
