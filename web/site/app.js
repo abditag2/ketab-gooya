@@ -52,23 +52,23 @@ async function ask(path, options) {
 
 // ---- signing in with Google, when the server asks for it
 
-let google = "";  // the site's number at Google; empty: the family code is enough
+let site = null;  // the site's number at Google; empty: the family code is enough; null: the server has not said yet
 let token = "";  // what Google gave, while the family code is asked
 let loaded = false;
 
 function door() {
-  const inside = !google || !!memory.get("key", "");
-  $("signin").hidden = !!id || inside;
+  const inside = site === "" || (site !== null && !!memory.get("key", ""));
+  $("signin").hidden = !!id || inside || site === null;
   $("send").hidden = !!id || !inside;
-  $("codebox").hidden = !!google;
-  $("me").hidden = !google;
+  $("codebox").hidden = !!site;
+  $("me").hidden = !site;
   $("email").textContent = memory.get("email", "");
   if ($("signin").hidden || loaded) return;
   loaded = true;
   const script = document.createElement("script");  // only somebody who signs in meets Google
   script.src = "https://accounts.google.com/gsi/client";
   script.onload = () => {
-    window.google.accounts.id.initialize({ client_id: google, callback: (r) => { token = r.credential; enter(""); } });
+    window.google.accounts.id.initialize({ client_id: site, callback: (r) => { token = r.credential; enter(""); } });
     window.google.accounts.id.renderButton($("google"), { theme: "outline", size: "large", shape: "pill", locale: "fa" });
   };
   script.onerror = () => { loaded = false; $("refused").textContent = PROBLEMS.google; };
@@ -124,7 +124,7 @@ $("send").addEventListener("submit", async (event) => {
   $("go").disabled = true;
   say("در حال فرستادن… این صفحه را نبندید.");
   try {
-    const who = google ? { "X-Key": memory.get("key", "") } : { "X-Code": encodeURIComponent(code) };
+    const who = site ? { "X-Key": memory.get("key", "") } : { "X-Code": encodeURIComponent(code) };
     await ask("/may", { headers: who });
     const { id: made } = await ask("/books", { method: "POST", body: what, headers: { ...who, "X-Title": encodeURIComponent(title), "Content-Type": "application/octet-stream" } });
     memory.set("code", code);
@@ -362,7 +362,7 @@ $("code").value = memory.get("code", "");
 show();
 ask("/health").then((h) => {
   limit = h.maxMb;
-  google = h.google || "";
+  site = h.google || "";
   door();
   $("keep").textContent = fa(h.keepDays);
 }).catch(() => { $("off").hidden = false; });
