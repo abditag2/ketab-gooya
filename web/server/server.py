@@ -53,7 +53,8 @@ MARKED = DATA / "marked.jsonl"
 people = People(DATA)
 ID = re.compile(r"[A-Za-z0-9_-]{22}")
 FILES = {"index.html": "text/html; charset=utf-8", "app.js": "text/javascript; charset=utf-8", "config.js": "text/javascript; charset=utf-8", "style.css": "text/css; charset=utf-8",
-         "robots.txt": "text/plain", "icon.svg": "image/svg+xml", "vazirmatn.ttf": "font/ttf", "vazirmatn-bold.ttf": "font/ttf"}
+         "robots.txt": "text/plain", "icon.svg": "image/svg+xml", "vazirmatn.woff2": "font/woff2", "vazirmatn-bold.woff2": "font/woff2",
+         "landing.js": "text/javascript; charset=utf-8", "voice.mp3": "audio/mpeg"}
 
 lock = threading.RLock()  # for the states and the running maker
 guesses = threading.Lock()  # one wrong code a second, for all together

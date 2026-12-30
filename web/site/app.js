@@ -1,4 +1,4 @@
-"use strict";
+"use strict";  // loaded as a module: our open() must not take the place of window.open, which Google's button needs
 // The page of Ketab Gooya: sends a book to the server, shows how far it is, and plays it. Keeps the reader's list of books,
 // the place in each and the code in this browser only.
 
@@ -57,6 +57,7 @@ let token = "";  // what Google gave, while the family code is asked
 let loaded = false;
 
 function door() {
+  window.landing(!id && !memory.get("key", "") && !memory.get("code", ""));  // who has been here goes straight to the books
   const inside = site === "" || (site !== null && !!memory.get("key", ""));
   $("signin").hidden = !!id || inside || site === null;
   $("send").hidden = !!id || !inside;
@@ -364,5 +365,5 @@ ask("/health").then((h) => {
   limit = h.maxMb;
   site = h.google || "";
   door();
-  $("keep").textContent = fa(h.keepDays);
+  for (const e of document.querySelectorAll(".keep")) e.textContent = fa(h.keepDays);
 }).catch(() => { $("off").hidden = false; });

@@ -4,20 +4,63 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<meta name="referrer" content="no-referrer">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; frame-src https://accounts.google.com/gsi/; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; connect-src 'self' https:; media-src 'self' https:; form-action 'none'; base-uri 'none'">
 <title>کتاب گویا</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>
+<header id="top" hidden>
   <img src="icon.svg" alt="" width="56" height="56">
   <div>
     <h1>کتاب گویا</h1>
     <p>کتاب فارسی‌تان را بدهید، کتاب صوتی بگیرید.</p>
   </div>
 </header>
+
+<div id="landing" hidden>
+  <section class="hero">
+    <div class="wide">
+      <p class="brand"><img src="icon.svg" alt="" width="40" height="40">کتاب گویا</p>
+      <h1>کتابتان را بشنوید.</h1>
+      <div class="lead">
+        <p>کتاب فارسی‌تان را بفرستید. کمی بعد، فصل به فصل، با صدایی طبیعی برایتان خوانده می‌شود.</p>
+        <button id="begin" type="button">کتابم را می‌فرستم</button>
+      </div>
+      <div id="page">
+        <canvas id="strings" aria-hidden="true"></canvas>
+        <p id="line" aria-label="باران از سر شب می‌بارید و کوچه‌های بندر خالی بود."></p>
+      </div>
+      <div class="listen">
+        <button id="play" type="button"><span id="playword">بشنوید</span></button>
+        <p>کتاب‌ها «ــَـ ــِـ ــُـ» را نمی‌نویسند. کتاب گویا از روی جمله پیدایشان می‌کند و بعد می‌خواند.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="how wide">
+    <h2>از کاغذ تا صدا</h2>
+    <ol>
+      <li>
+        <canvas data-step="0" aria-hidden="true"></canvas>
+        <h3>بفرستید</h3>
+        <p>PDF، EPUB یا متن ساده. کتاب اسکن‌شده هم خوانده می‌شود. بار اول با حساب گوگل وارد شوید و رمزی را که از صاحب این صفحه گرفته‌اید بنویسید.</p>
+      </li>
+      <li>
+        <canvas data-step="1" aria-hidden="true"></canvas>
+        <h3>به کارتان برسید</h3>
+        <p>فصل‌ها یکی‌یکی آماده می‌شوند. یک کتاب بلند حدود سه ساعت کار دارد. صفحه را ببندید و هر وقت خواستید با همین دستگاه برگردید.</p>
+      </li>
+      <li>
+        <canvas data-step="2" aria-hidden="true"></canvas>
+        <h3>گوش کنید</h3>
+        <p>همین‌جا بشنوید یا همه‌ی کتاب را MP3 بگیرید. اگر کلمه‌ای غلط خوانده شد، رویش بزنید و درستش را بگویید.</p>
+      </li>
+    </ol>
+    <p class="after">فایل کتاب همین که صدا ساخته شد پاک می‌شود، و صدا و متنش <span class="keep">چند</span> روز بعد.</p>
+  </section>
+</div>
 
 <main>
   <p id="off" class="note" role="status" hidden>کامپیوتری که کتاب‌ها را می‌سازد الان خاموش است. کمی بعد دوباره سر بزنید.</p>
@@ -71,8 +114,8 @@
   </section>
 
   <section id="signin" hidden>
-    <h2>ورود</h2>
-    <p>برای فرستادن کتاب با حساب گوگل‌تان وارد شوید.</p>
+    <h2>شروع کنید</h2>
+    <p>با حساب گوگل‌تان وارد شوید تا بتوانید کتاب بفرستید.</p>
     <form id="first" class="note" hidden>
       <label>بار اول است که می‌آیید. رمز خانوادگی را هم یک بار بنویسید.
         <input id="firstcode" type="text" dir="ltr" autocomplete="off" autocapitalize="none" spellcheck="false" required>
@@ -97,7 +140,7 @@
     </label>
     <div class="note">
       <strong>پیش از فرستادن بدانید:</strong>
-      کتاب از دستگاه شما به کامپیوتر صاحب این صفحه می‌رود و همان‌جا خوانده می‌شود. فایل کتاب همین که صدا ساخته شد پاک می‌شود، و صدا و متنی که کنارش نشان داده می‌شود <span id="keep">چند</span> روز بعد. فقط اگر خودتان کلمه‌ای را غلط علامت بزنید، همان جمله می‌ماند. کسی فهرست کتاب‌ها را نمی‌بیند. نامه و نوشته‌ی خصوصی نفرستید، و فقط کتابی را بفرستید که حق استفاده از آن را دارید.
+      کتاب از دستگاه شما به کامپیوتر صاحب این صفحه می‌رود و همان‌جا خوانده می‌شود. فایل کتاب همین که صدا ساخته شد پاک می‌شود، و صدا و متنی که کنارش نشان داده می‌شود <span class="keep">چند</span> روز بعد. فقط اگر خودتان کلمه‌ای را غلط علامت بزنید، همان جمله می‌ماند. کسی فهرست کتاب‌ها را نمی‌بیند. نامه و نوشته‌ی خصوصی نفرستید، و فقط کتابی را بفرستید که حق استفاده از آن را دارید.
     </div>
     <button id="go" type="submit" class="button">بفرست</button>
     <p id="problem" role="alert"></p>
@@ -123,6 +166,7 @@
   <a href="https://github.com/abditag2/ketab-gooya" rel="noreferrer">سازندگان دیگر</a>
 </footer>
 <script src="config.js"></script>
-<script src="app.js"></script>
+<script src="landing.js"></script>
+<script type="module" src="app.js"></script>
 </body>
 </html>
