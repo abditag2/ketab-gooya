@@ -4,6 +4,7 @@ import app.ketabgooya.book.SpeechText
 import app.ketabgooya.voice.EnglishPhonemizer
 import app.ketabgooya.voice.FrontEnd
 import app.ketabgooya.voice.Reader
+import app.ketabgooya.voice.Saying
 import app.ketabgooya.voice.Voice
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -31,7 +32,7 @@ class VoiceTest {
   }
 
   @Test fun shortClausesDoNotStutter() {
-    FrontEnd(Reader(dir, 2), emptyMap()) { english }.use { f ->
+    FrontEnd(Reader(dir, 2), { emptyMap() }) { english }.use { f ->
       assertEquals(listOf("na"), f.clauses("نه."))
       assertEquals(listOf("mAdar goft", "na", "nemi?Ayam"), f.clauses("مادر گفت: «نه، نمی‌آیم.»").map { it.replace("nemiAyam", "nemi?Ayam") })
       assertEquals(listOf("Sab ke Sod", "raft"), f.clauses("شب که شد، رفت."))
@@ -44,14 +45,14 @@ class VoiceTest {
   }
 
   @Test fun correctionsWin() {
-    FrontEnd(Reader(dir, 2), mapOf("ژاله" to "پروانه", "Hedayat" to "هدایت")) { english }.use { f ->
+    FrontEnd(Reader(dir, 2), { mapOf("ژاله" to Saying("پروانه"), "Hedayat" to Saying("هدایت")) }) { english }.use { f ->
       assertTrue("parvAne" in f.clauses("ژاله آمد.").single())
       assertTrue("hedAyat" in f.clauses("کتاب Hedayat را خواند.").single())
     }
   }
 
   @Test fun foreignWordsAreSaidInTheSameBreath() {
-    FrontEnd(Reader(dir, 2), emptyMap()) { english }.use { f ->
+    FrontEnd(Reader(dir, 2), { emptyMap() }) { english }.use { f ->
       val said = f.clauses("نویسنده آن را Blind Owl نامید، و رفت.")
       assertEquals(said.toString(), 2, said.size)
       assertTrue(said[0], "blAynd" in said[0] && "nAmid" in said[0])
@@ -64,7 +65,7 @@ class VoiceTest {
       "novel" to "شب سرد زمستان بود و صدای باد در کوچه‌های باریک می‌پیچید. مادر چراغ را روشن کرد و کنار پنجره نشست. آیا کسی هنوز منتظر او بود؟",
       "foreign" to "این کتاب در سال ۱۳۱۵ چاپ شد؛ نویسنده‌اش آن را Blind Owl نامید. تام با The New York Times در London حرف زد.",
     )
-    Voice(dir, FrontEnd(Reader(dir, 3), emptyMap()) { english }, 3).use { v ->
+    Voice(dir, FrontEnd(Reader(dir, 3), { emptyMap() }) { english }, 3).use { v ->
       for ((name, text) in texts) {
         val start = System.nanoTime()
         val x = SpeechText.utterances(text).map { v.speak(it.text, it.before, it.after) }

@@ -9,6 +9,9 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.Uri
 import android.util.Log
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.core.app.NotificationCompat
 import androidx.work.BackoffPolicy
 import androidx.work.CoroutineWorker
@@ -38,7 +41,7 @@ import kotlin.math.exp
 
 /** The bundled models as files, which is how ONNX Runtime loads them without filling the Java heap. */
 object Models {
-  private const val VERSION = 3  // goes up when the files change
+  const val VERSION = 3  // goes up when the files change
 
   @Synchronized
   fun dir(context: Context): File {
@@ -57,10 +60,11 @@ object Models {
   /** Phones slow down when every core is busy; the fast cores are usually at most four. */
   val threads get() = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4)
 
-  fun voice(context: Context): Voice {
+  /** [book]: the one whose words are said as its reader answered. */
+  fun voice(context: Context, book: String): Voice {
     val dir = dir(context)
     val breaths = File(dir, "breaths.tsv").takeIf { it.exists() }?.useLines { Breaths(it) }
-    return Voice(dir, FrontEnd(Reader(dir, threads), context.library.corrections.value, breaths) { EnglishPhonemizer.loadFromAssets(context) }, threads)
+    return Voice(dir, FrontEnd(Reader(dir, threads), { context.words.sayings(book) }, breaths) { EnglishPhonemizer.loadFromAssets(context) }, threads)
   }
 }
 
@@ -77,6 +81,7 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
     } finally {
       active = false
     }
+    Improve.plan(applicationContext)
     wake(applicationContext)  // what is left waits for the charger, or came just now
     Result.success()
   }
@@ -150,7 +155,7 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
           val known = library.book(book.id)?.chapters?.getOrNull(next)
           if (known?.ready != true || !library.audio(book.id, next).exists()) {
             update(book) { b -> b.copy(chapters = b.chapters.take(next) + AudioChapter(chapter.title, 0.0, false)) }
-            val v = voice ?: Models.voice(applicationContext).also { voice = it }
+            val v = voice ?: Models.voice(applicationContext, book.id).also { voice = it; speaker = it }
             val seconds = speak(book, draft, next, chapter, v) { progress(spoken + it * chapter.letters) }
             if (seconds == null) {
               if (!running(book)) return checkStopped()
@@ -178,12 +183,14 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
           }
           if (!more) return checkStopped()
         }
+        Words.scan(applicationContext, book.id, draft)
         check(draft.chapters.isNotEmpty() || !draft.complete) { "در این کتاب متنی پیدا نشد." }
       }
       if (!running(book)) return checkStopped()
       update(book) { it.copy(stage = Stage.DONE, progress = 1f) }
     } finally {
       models?.close()
+      speaker = null
       voice?.close()
     }
   }
@@ -256,6 +263,10 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
     private const val CHANNEL = "maker"
     private const val READING = 0.2f  // reading's share of the work
     private const val TAKE = 40.0  // seconds of speech; no more than that is lost when the work is stopped
+
+    /** The voice that is making a book now. It can say a word in between ([Voice.word]); a second one would take too much memory. */
+    var speaker by mutableStateOf<Voice?>(null)
+      private set
 
     @Volatile private var active = false  // a Maker is at work now, rather than waiting for its turn after a stop
 

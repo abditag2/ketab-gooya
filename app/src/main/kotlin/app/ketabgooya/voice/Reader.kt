@@ -3,6 +3,7 @@ package app.ketabgooya.voice
 import app.ketabgooya.voice.Onnx.tensor
 import app.ketabgooya.voice.Onnx.toFloats
 import java.io.File
+import kotlin.math.exp
 
 /**
  * Written Persian to phonemes with the short vowels, ezafes and doubled letters that the script leaves out. The model
@@ -16,10 +17,19 @@ class Reader(dir: File, threads: Int) : AutoCloseable {
   private val model = Onnx.session(File(dir, "reader.onnx"), threads)
   private val pieces = WordPieces(File(dir, "reader_tokens.txt"))
 
-  /** The clauses of [text], which has gone through [StandardText]. [before] and [after] are what stands around it in the paragraph. */
-  fun clauses(text: String, before: String = "", after: String = ""): List<List<Word>> {
+  /**
+   * The clauses of [text], which has gone through [StandardText]. [before] and [after] are what stands around it in the paragraph. The words in [known]
+   * are said with those signs ([Readings.settle]).
+   */
+  fun clauses(text: String, before: String = "", after: String = "", known: Map<String, List<Int>> = emptyMap()): List<List<Word>> {
     val start = if (before.isEmpty()) "" else "$before "
-    val signs = signs(start + text + if (after.isEmpty()) "" else " $after")
+    val whole = start + text + if (after.isEmpty()) "" else " $after"
+    val odds = odds(whole)
+    val signs = signs(whole, odds)
+    if (known.isNotEmpty()) for (at in parts(whole)) {
+      val reading = known[name(whole, at)] ?: continue
+      Readings.settle(reading, Readings.joined(whole, at.last())) { k, s -> odds[at[k] * SIGNS + s] }.forEachIndexed { k, s -> signs[at[k]] = s }
+    }
     val out = mutableListOf(mutableListOf<Word>())
     var from = 0
     for (i in 0..text.length) {
@@ -32,8 +42,32 @@ class Reader(dir: File, threads: Int) : AutoCloseable {
     return out.filter { it.isNotEmpty() }
   }
 
-  /** The sign of every character. */
-  fun signs(text: String): IntArray {
+  private fun signs(text: String, odds: FloatArray) = IntArray(text.length) { i -> (0 until SIGNS).maxBy { odds[i * SIGNS + it] } }
+
+  /** The odds of the letters of [word] where it first stands in [text], as shares of one and without the ezafe; null if it is not there. */
+  fun odds(text: String, word: String): List<DoubleArray>? {
+    val at = parts(text).find { name(text, it) == word } ?: return null
+    val odds = odds(text)
+    val shares = at.map { i ->
+      val top = (0 until SIGNS).maxOf { odds[i * SIGNS + it] }
+      val p = DoubleArray(SIGNS) { exp((odds[i * SIGNS + it] - top).toDouble()) }
+      val sum = p.sum()
+      DoubleArray(SIGNS) { p[it] / sum }
+    }
+    return Readings.bare(word, shares, Readings.joined(text, at.last()))
+  }
+
+  /** The places of the letters of every word. What a half space joins counts as words of their own, so that a name is found before its endings too. */
+  private fun parts(text: String): List<List<Int>> {
+    val out = mutableListOf(mutableListOf<Int>())
+    text.forEachIndexed { i, c -> if (c in SOUNDS) out.last() += i else if ((c in ENDS || c == '\u200c') && out.last().isNotEmpty()) out += mutableListOf<Int>() }
+    return out.filter { it.isNotEmpty() }
+  }
+
+  private fun name(text: String, at: List<Int>) = Readings.letters(text.substring(at.first(), at.last() + 1))
+
+  /** For every character the odds of its signs, as logarithms. */
+  private fun odds(text: String): FloatArray {
     val bytes = ArrayList<Long>()
     val letter = ArrayList<Long>()
     text.forEachIndexed { i, c ->
@@ -45,8 +79,7 @@ class Reader(dir: File, threads: Int) : AutoCloseable {
     val (ids, piece) = pieces.of(text)
     val feed = mapOf("bytes" to bytes.toLongArray(), "letter" to letter.toLongArray(), "pieces" to ids, "piece" to piece).mapValues { (_, v) -> Onnx.longs(v, 1, v.size.toLong()) }
     try {
-      val odds = model.run(feed).use { it.tensor("odds").toFloats() }
-      return IntArray(text.length) { i -> (0 until SIGNS).maxBy { odds[i * SIGNS + it] } }
+      return model.run(feed).use { it.tensor("odds").toFloats() }
     } finally {
       feed.values.forEach { it.close() }
     }
@@ -55,11 +88,11 @@ class Reader(dir: File, threads: Int) : AutoCloseable {
   override fun close() = model.close()
 
   companion object {
-    private const val SIGNS = 24
+    const val SIGNS = 24
     private const val ENDS = " .،؛:!؟…«»()-"
-    private val VOWELS = listOf("", "A", "a", "e", "i", "o", "u", "ye")
+    val VOWELS = listOf("", "A", "a", "e", "i", "o", "u", "ye")
     private const val YE = 7  // an ezafe whose ye is not written: خانه (xAne-ye)
-    private val SOUNDS = ("ا?,آ?,أ?,إ?,ء?,ئ?,ؤ?,ع?,بb,پp,تt,طt,ثs,سs,صs,جj,چC,حh,هh,خx,دd,ذz,زz,ضz,ظz,رr,ژZ,شS,غq,قq,فf,کk,گg,لl,مm,نn,وv,یy").split(',').associate { it[0] to it[1] }
+    val SOUNDS = ("ا?,آ?,أ?,إ?,ء?,ئ?,ؤ?,ع?,بb,پp,تt,طt,ثs,سs,صs,جj,چC,حh,هh,خx,دd,ذz,زz,ضz,ظz,رr,ژZ,شS,غq,قq,فf,کk,گg,لl,مm,نn,وv,یy").split(',').associate { it[0] to it[1] }
     private val OWN = mapOf('ه' to "e", 'ا' to "A", 'آ' to "A", 'و' to "o", 'ی' to "i")  // the vowel that a silent letter had before its ezafe
     private val NAMES = "ا ?alef,ب be,پ pe,ت te,ث se,ج jim,چ Ce,ح he,خ xe,د dAl,ذ zAl,ر re,ز ze,ژ Ze,س sin,ش Sin,ص sAd,ض zAd,ط tA,ظ zA,ع ?eyn,غ qeyn,ف fe,ق qAf,ک kAf,گ gAf,ل lAm,م mim,ن nun,ه he,ی ye"
       .split(',').associate { it[0] to it.substring(2) }

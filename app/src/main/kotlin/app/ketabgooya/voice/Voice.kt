@@ -26,6 +26,8 @@ class Voice(dir: File, private val front: FrontEnd, threads: Int) : AutoCloseabl
   private val tokenizer = PhonemeTokenizer.load(File(dir, "pocket_tokens.json"))
   private val random = Random(7)
   private val speaker: OrtSession.Result  // the model's memory after hearing the voice sample
+  private val alone = Any()
+  private var closed = false
 
   init {
     // The voice copies everything in its sample: silence at the ends, and now and then its words. See docs/MODELS.md before changing it.
@@ -61,6 +63,9 @@ class Voice(dir: File, private val front: FrontEnd, threads: Int) : AutoCloseabl
     }
     return best
   }
+
+  /** One word alone, in the reader's sounds, for somebody who asks how it is said. Also from another thread, while a book is being made. */
+  fun word(said: String): FloatArray = synchronized(alone) { if (closed) FloatArray(0) else say(Phrases.cut(said, tokenizer).first()) }
 
   private fun sound(latents: List<FloatArray>): FloatArray {
     val flat = FloatArray(latents.size * LATENT) { latents[it / LATENT][it % LATENT] }
@@ -112,7 +117,8 @@ class Voice(dir: File, private val front: FrontEnd, threads: Int) : AutoCloseabl
     }
   }
 
-  override fun close() {
+  override fun close() = synchronized(alone) {
+    closed = true
     speaker.close()
     flow.close()
     mimi.close()

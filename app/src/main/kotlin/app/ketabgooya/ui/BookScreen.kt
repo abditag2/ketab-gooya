@@ -59,6 +59,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,6 +81,7 @@ import app.ketabgooya.Power
 import app.ketabgooya.Stage
 import app.ketabgooya.TextFirst
 import app.ketabgooya.book.SpeechText.persianDigits
+import app.ketabgooya.words
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -97,6 +99,9 @@ fun BookScreen(library: Library, player: Player, id: String, snackbar: SnackbarH
   var menu by remember { mutableStateOf(false) }
   var sheet by remember { mutableStateOf<Sheet?>(null) }
   val close = { sheet = null }
+  val words by context.words.of(id).collectAsState()
+  var asking by rememberSaveable { mutableStateOf(false) }
+  if (asking) return AskScreen(book) { asking = false }
 
   Scaffold(
     topBar = {
@@ -117,6 +122,7 @@ fun BookScreen(library: Library, player: Player, id: String, snackbar: SnackbarH
                 else if (snackbar.showSnackbar("در پوشه‌ی Download گوشی ذخیره شد.", "باز کردن", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) context.startActivity(Maker.epubIntent(uri))
               }
             }
+            if (words.asked.isNotEmpty()) item("تلفظ کلمه‌های کمیاب") { asking = true }
             item("ساختن دوباره") { sheet = Sheet.REMAKE }
             item("تغییر نام") { sheet = Sheet.RENAME }
             if (book.working) item("توقف ساخت") { Maker.stop(context, id) }
@@ -153,6 +159,7 @@ fun BookScreen(library: Library, player: Player, id: String, snackbar: SnackbarH
         if (holds && book.ready.isEmpty()) Unit
         else if (book.ready.isEmpty()) Making(book, onStart = { Maker.start(context, id) })
         else Controls(book, player, onSheet = { sheet = it })
+        AskCard(book) { asking = true }
       }
     }
   }
@@ -219,7 +226,7 @@ private fun Making(book: Book, onStart: () -> Unit) {
       textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Text(
-      "این کار زمان می‌برد و طبیعی است: همه چیز روی گوشی خودتان انجام می‌شود و هیچ چیز از گوشی بیرون نمی‌رود. لطفاً صبور باشید و برنامه را نبندید.",
+      "این کار زمان می‌برد و طبیعی است: همه چیز روی گوشی خودتان انجام می‌شود و بی‌اجازه‌ی شما هیچ چیز از گوشی بیرون نمی‌رود. لطفاً صبور باشید و برنامه را نبندید.",
       textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
   } else {

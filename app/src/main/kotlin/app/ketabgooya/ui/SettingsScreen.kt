@@ -25,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -36,7 +37,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import app.ketabgooya.Consent
+import app.ketabgooya.Improve
 import app.ketabgooya.Power
+import app.ketabgooya.outbox
+import app.ketabgooya.words
 
 private val CREDITS = listOf(
   "صدا: pocket-tts-farsi-v2، CC BY-NC 4.0 (غیرتجاری)" to "https://huggingface.co/mehdi-hf/pocket-tts-farsi-v2",
@@ -52,21 +57,20 @@ fun SettingsScreen(onCorrections: () -> Unit, onBack: () -> Unit) {
   val context = LocalContext.current
   var story by rememberSaveable { mutableStateOf(false) }
   if (story) return StoryScreen { story = false }
+  var sent by rememberSaveable { mutableStateOf(false) }
+  if (sent) return ImproveScreen { sent = false }
   Scaffold(
     topBar = {
       TopAppBar({ Text("تنظیمات", fontWeight = FontWeight.Bold) }, navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "بازگشت") } })
     },
   ) { padding ->
     Column(Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp)) {
-      Row(
-        Modifier.fillMaxWidth().toggleable(Power.onlyPlugged, role = Role.Switch) { Power.change(context.applicationContext, it) }.padding(vertical = 8.dp),
-        Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
-      ) {
-        Column(Modifier.weight(1f)) {
-          Text("ساختن کتاب فقط هنگام شارژ", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-          Text("کتاب‌ها منتظر می‌مانند تا گوشی را به شارژ بزنید، تا باتری خالی نشود.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Switch(Power.onlyPlugged, null)
+      Choice("ساختن کتاب فقط هنگام شارژ", "کتاب‌ها منتظر می‌مانند تا گوشی را به شارژ بزنید، تا باتری خالی نشود.", Power.onlyPlugged) { Power.change(context.applicationContext, it) }
+      Choice("پرسیدن تلفظ کلمه‌های کمیاب", "وقتی کتابی ساخته می‌شود، در صفحه‌اش می‌پرسم بعضی اسم‌ها را چطور بخوانم.", context.words.ask, context.words::changeAsk)
+      if (Improve.possible) {
+        val content by context.outbox.content.collectAsState()
+        Choice("کمک به بهتر شدن برنامه", "کلمه‌های کمیاب و جواب‌هایتان، هرکدام با یک جمله از کتاب، فرستاده می‌شود؛ بی‌نام کتاب و بی‌نام شما.", content.consent == Consent.YES) { Improve.decide(context, it) }
+        TextButton({ sent = true }) { Text("ببینید چه چیزی فرستاده می‌شود") }
       }
       Spacer(Modifier.height(16.dp))
       Text("تلفظ", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -85,5 +89,16 @@ fun SettingsScreen(onCorrections: () -> Unit, onBack: () -> Unit) {
         Text(text, Modifier.fillMaxWidth(), style = MaterialTheme.typography.bodySmall)
       }
     }
+  }
+}
+
+@Composable
+private fun Choice(title: String, text: String, on: Boolean, onChange: (Boolean) -> Unit) {
+  Row(Modifier.fillMaxWidth().toggleable(on, role = Role.Switch, onValueChange = onChange).padding(vertical = 8.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+    Column(Modifier.weight(1f)) {
+      Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+      Text(text, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    Switch(on, null)
   }
 }
