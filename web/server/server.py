@@ -28,6 +28,8 @@ from pathlib import Path
 
 import av
 
+from people import People
+
 HERE = Path(__file__).resolve().parent
 SITE = HERE.parent / "site"
 ASSETS = HERE.parent.parent / "app/src/main/assets"
@@ -48,6 +50,7 @@ KINDS = ("extra", "missing", "wrong", "sound")  # an ezafe too many, one that is
 CODES = DATA / "codes.txt"  # a line for each code; read every time, so a line taken out is a person shut out
 BOOKS = DATA / "books"
 MARKED = DATA / "marked.jsonl"
+people = People(DATA)
 ID = re.compile(r"[A-Za-z0-9_-]{22}")
 FILES = {"index.html": "text/html; charset=utf-8", "app.js": "text/javascript; charset=utf-8", "config.js": "text/javascript; charset=utf-8", "style.css": "text/css; charset=utf-8",
          "robots.txt": "text/plain", "icon.svg": "image/svg+xml", "vazirmatn.ttf": "font/ttf", "vazirmatn-bold.ttf": "font/ttf"}
@@ -270,12 +273,12 @@ class Handler(BaseHTTPRequestHandler):
         self.handle_one(self.remove)
 
     def do_OPTIONS(self):
-        self.head(204, {"Content-Length": "0", "Access-Control-Allow-Methods": "GET, POST, DELETE", "Access-Control-Allow-Headers": "X-Code, X-Title, Content-Type", "Access-Control-Max-Age": "86400"})
+        self.head(204, {"Content-Length": "0", "Access-Control-Allow-Methods": "GET, POST, DELETE", "Access-Control-Allow-Headers": "X-Code, X-Key, X-Title, Content-Type", "Access-Control-Max-Age": "86400"})
 
     def head(self, status, headers):
         self.send_response(status)
-        # Any page may ask: there are no cookies, only the code and the ids, and a strange page has neither.
-        for k, v in {"Access-Control-Allow-Origin": "*", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store", **headers}.items():
+        # Any page may ask: there are no cookies, only the code or key and the ids, and a strange page has none.
+        for k, v in {"Access-Control-Allow-Origin": "*", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "strict-origin-when-cross-origin", "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store", **headers}.items():
             self.send_header(k, v)
         self.end_headers()
 
@@ -299,9 +302,9 @@ class Handler(BaseHTTPRequestHandler):
     def get(self):
         match self.path_parts():
             case ["api", "health"]:
-                self.json({"ok": True, "waiting": len(waiting()), "keepDays": KEEP_DAYS, "maxMb": MAX_MB})
-            case ["api", "code"]:  # asked before a big file is sent: a browser does not hear a refusal while it sends
-                self.check_code()
+                self.json({"ok": True, "waiting": len(waiting()), "keepDays": KEEP_DAYS, "maxMb": MAX_MB, "google": people.client_id()})
+            case ["api", "may"]:  # asked before a big file is sent: a browser does not hear a refusal while it sends
+                self.check()
                 self.json({"ok": True})
             case ["api", "books", id]:
                 s = self.book(id)
@@ -361,8 +364,39 @@ class Handler(BaseHTTPRequestHandler):
             start -= size
             end -= size
 
-    def check_code(self):
-        sent = urllib.parse.unquote(self.headers.get("X-Code", "")).strip().encode()
+    def check(self):
+        """May this person send a book?"""
+        if not people.client_id():
+            self.check_code(urllib.parse.unquote(self.headers.get("X-Code", "")))
+        elif not people.who(self.headers.get("X-Key", "")):
+            raise Refusal(401, "signin")
+
+    def sign_in(self):
+        size = int(self.headers.get("Content-Length") or 0)
+        if not 0 < size <= 8000 or not people.client_id():
+            raise Refusal(400, "failed")
+        try:
+            sent = json.loads(self.rfile.read(size))
+            token, code = sent["token"], sent["code"]
+            if not (isinstance(token, str) and isinstance(code, str)):
+                raise ValueError
+        except (ValueError, KeyError, TypeError, RecursionError):
+            raise Refusal(400, "failed")
+        try:
+            email = people.address(token)
+        except OSError:  # Google cannot be reached
+            raise Refusal(503, "google")
+        if not email:
+            raise Refusal(401, "signin")
+        if not people.known(email):
+            if not code:
+                raise Refusal(403, "new")
+            self.check_code(code)
+            people.add(email)
+        self.json({"key": people.begin(email), "email": email}, 201)
+
+    def check_code(self, sent):
+        sent = sent.strip().lower().encode()
         codes = [c.strip().encode() for c in CODES.read_text().splitlines() if c.strip()]
         if not any([hmac.compare_digest(sent, c) for c in codes]):
             with guesses:
@@ -403,11 +437,13 @@ class Handler(BaseHTTPRequestHandler):
         match self.path_parts():
             case ["api", "books", id, "marks"]:
                 return self.mark(id)
+            case ["api", "signin"]:
+                return self.sign_in()
             case ["api", "books"]:
                 pass
             case _:
                 raise Refusal(404, "nothing here")
-        self.check_code()
+        self.check()
         size = int(self.headers.get("Content-Length") or 0)
         if not 0 < size <= MAX_MB << 20:
             raise Refusal(413, "size")
@@ -433,6 +469,9 @@ class Handler(BaseHTTPRequestHandler):
             case ["api", "books", id]:
                 self.book(id)
                 delete(id)
+                self.json({"ok": True})
+            case ["api", "signin"]:
+                people.end(self.headers.get("X-Key", ""))
                 self.json({"ok": True})
             case _:
                 raise Refusal(404, "nothing here")

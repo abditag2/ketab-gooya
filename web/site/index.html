@@ -70,6 +70,20 @@
     <p class="small">نشانی همین صفحه، نشانی کتاب شماست. هر کس آن را داشته باشد می‌تواند کتاب را بشنود یا پاک کند.</p>
   </section>
 
+  <section id="signin" hidden>
+    <h2>ورود</h2>
+    <p>برای فرستادن کتاب با حساب گوگل‌تان وارد شوید.</p>
+    <form id="first" class="note" hidden>
+      <label>بار اول است که می‌آیید. رمز خانوادگی را هم یک بار بنویسید.
+        <input id="firstcode" type="text" dir="ltr" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+      </label>
+      <button type="submit">ادامه</button>
+    </form>
+    <div id="google"></div>
+    <p id="refused" role="alert"></p>
+    <p class="small">از گوگل فقط نشانی ایمیل شما نگه داشته می‌شود تا دفعه‌ی بعد شما را بشناسیم. ایمیل کنار کتاب‌ها و کلمه‌هایی که علامت می‌زنید نوشته نمی‌شود.</p>
+  </section>
+
   <form id="send">
     <h2>کتاب تازه</h2>
     <label>فایل کتاب: PDF (اسکن هم می‌شود)، EPUB یا متن
@@ -78,8 +92,8 @@
     <label>یا متن را این‌جا بگذارید
       <textarea id="text" rows="5" dir="auto"></textarea>
     </label>
-    <label>رمز خانوادگی
-      <input id="code" type="text" dir="ltr" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+    <label id="codebox">رمز خانوادگی
+      <input id="code" type="text" dir="ltr" autocomplete="off" autocapitalize="none" spellcheck="false">
     </label>
     <div class="note">
       <strong>پیش از فرستادن بدانید:</strong>
@@ -87,6 +101,7 @@
     </div>
     <button id="go" type="submit" class="button">بفرست</button>
     <p id="problem" role="alert"></p>
+    <p id="me" class="small" hidden><span id="email" dir="ltr"></span> <button id="signout" type="button" class="quiet">خروج</button></p>
   </form>
 
   <section id="mine" hidden>

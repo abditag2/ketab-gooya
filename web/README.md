@@ -1,12 +1,12 @@
 # The website: a book in, an audiobook out, for family and friends
 
-A friend opens a page, gives a book (PDF, also scanned, EPUB or text) and the family code, and listens in the browser as soon as the first
+A friend opens a page, gives a book (PDF, also scanned, EPUB or text), and listens in the browser as soon as the first
 chapter is ready, or takes the whole book as MP3. The work is done by **the app's own code and models**, on a computer you choose.
 
 | folder | |
 |---|---|
 | `site/` | the page: plain HTML and JavaScript, nothing to build. Vercel can give it out, and so does the server itself |
-| `server/` | the web server in Python: codes, queue, progress, sound, deleting. `pages.py` draws PDF pages |
+| `server/` | the web server in Python: queue, progress, sound, deleting. `people.py`: who may send books. `pages.py` draws PDF pages |
 | `maker/` | compiles `app/…/book`, `app/…/voice` and `ocr-core` for a computer, with small stand-ins for what they use of Android |
 | `run.sh` | starts it all; `./run.sh test.py` tries it all with the sample book, in about 3 minutes |
 
@@ -37,8 +37,16 @@ The books go straight from the reader to your computer, not through Vercel.
 
 ## Who can get in
 
-- Sending a book needs a code. The server lets everybody together try one wrong code a second, so guessing is hopeless. But a code can be passed on, and then
+- Sending a book needs the family code. The server lets everybody together try one wrong code a second, so guessing is hopeless. But a code can be passed on, and then
   whoever has it can use the computer's time.
+- **Better: signing in with Google.** Then the code alone lets nobody in. A friend signs in, gives the family code the first time only, and stands in `web/data/people.txt` from then on, a line for each
+  e-mail address. You can write lines yourself, and a line taken out shuts that person out at once. To switch it on, make a number for the site at Google (free, no card):
+  1. On <https://console.cloud.google.com/auth/clients> make or choose a project, fill in the app's name and your address when asked (*Audience*: External), and press *Create client*, type *Web application*.
+  2. Under *Authorized JavaScript origins* put the address of the site, such as `https://ketab.something.ts.net`, without a slash at the end.
+  3. Put the *Client ID* (it ends in `.apps.googleusercontent.com`; the secret is not needed) into `web/data/google_client_id.txt`. No restart.
+
+  The page then loads Google's button for those who are not signed in. Kept are the e-mail address and, for 90 days, a hash of each browser's key; not which books or marked words are whose.
+  `./run.sh test_signin.py` tries all this without Google.
 - A book has an address with 22 random letters. Who has it can listen and delete, without the code. Nothing lists the books.
 - The page itself is open to anyone who knows its address, and asks search engines to stay away (`noindex`).
 - Vercel's own password page costs $20 a month on a paid plan. Its free "Vercel Authentication" lets in only people with a Vercel account and access to the project.

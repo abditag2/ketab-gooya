@@ -14,6 +14,8 @@ const memory = {
 
 const PROBLEMS = {
   code: "رمز درست نیست.",
+  signin: "ورود انجام نشد. دوباره با گوگل وارد شوید.",
+  google: "الان به گوگل نمی‌رسیم. کمی بعد دوباره امتحان کنید.",
   size: "این کتاب خیلی بزرگ است.",
   full: "الان کتاب‌های زیادی در نوبت است. کمی بعد دوباره بفرستید.",
   password: "این PDF رمز دارد. اول رمزش را بردارید.",
@@ -48,6 +50,64 @@ async function ask(path, options) {
   return facts;
 }
 
+// ---- signing in with Google, when the server asks for it
+
+let google = "";  // the site's number at Google; empty: the family code is enough
+let token = "";  // what Google gave, while the family code is asked
+let loaded = false;
+
+function door() {
+  const inside = !google || !!memory.get("key", "");
+  $("signin").hidden = !!id || inside;
+  $("send").hidden = !!id || !inside;
+  $("codebox").hidden = !!google;
+  $("me").hidden = !google;
+  $("email").textContent = memory.get("email", "");
+  if ($("signin").hidden || loaded) return;
+  loaded = true;
+  const script = document.createElement("script");  // only somebody who signs in meets Google
+  script.src = "https://accounts.google.com/gsi/client";
+  script.onload = () => {
+    window.google.accounts.id.initialize({ client_id: google, callback: (r) => { token = r.credential; enter(""); } });
+    window.google.accounts.id.renderButton($("google"), { theme: "outline", size: "large", shape: "pill", locale: "fa" });
+  };
+  script.onerror = () => { loaded = false; $("refused").textContent = PROBLEMS.google; };
+  document.head.append(script);
+}
+
+async function enter(code) {
+  $("refused").textContent = "";
+  try {
+    const facts = await ask("/signin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, code }) });
+    memory.set("key", facts.key);
+    memory.set("email", facts.email);
+    token = "";
+    $("first").hidden = true;
+    $("google").hidden = false;
+  } catch (e) {
+    const known = e.message === "new" || e.message === "code";
+    $("first").hidden = !known;
+    $("google").hidden = known;
+    if (e.message !== "new") $("refused").textContent = PROBLEMS[e.message] || PROBLEMS.off;
+  }
+  door();
+}
+
+function leave() {
+  localStorage.removeItem("key");
+  localStorage.removeItem("email");
+  door();
+}
+
+$("first").addEventListener("submit", (event) => {
+  event.preventDefault();
+  enter($("firstcode").value.trim());
+});
+$("signout").addEventListener("click", () => {
+  ask("/signin", { method: "DELETE", headers: { "X-Key": memory.get("key", "") } }).catch(() => {});
+  leave();
+});
+
 // ---- sending
 
 $("send").addEventListener("submit", async (event) => {
@@ -64,8 +124,9 @@ $("send").addEventListener("submit", async (event) => {
   $("go").disabled = true;
   say("در حال فرستادن… این صفحه را نبندید.");
   try {
-    await ask("/code", { headers: { "X-Code": encodeURIComponent(code) } });
-    const { id: made } = await ask("/books", { method: "POST", body: what, headers: { "X-Code": encodeURIComponent(code), "X-Title": encodeURIComponent(title), "Content-Type": "application/octet-stream" } });
+    const who = google ? { "X-Key": memory.get("key", "") } : { "X-Code": encodeURIComponent(code) };
+    await ask("/may", { headers: who });
+    const { id: made } = await ask("/books", { method: "POST", body: what, headers: { ...who, "X-Title": encodeURIComponent(title), "Content-Type": "application/octet-stream" } });
     memory.set("code", code);
     memory.set("books", [{ id: made, title }, ...memory.get("books", [])]);
     $("send").reset();
@@ -74,6 +135,7 @@ $("send").addEventListener("submit", async (event) => {
     location.hash = made;
   } catch (e) {
     say(PROBLEMS[e.message] || PROBLEMS.off);
+    if (e.message === "signin") leave();
   } finally {
     $("go").disabled = false;
   }
@@ -89,7 +151,7 @@ function show() {
   chapter = -1;
   id = /^#[\w-]{22}$/.test(location.hash) ? location.hash.slice(1) : "";
   $("book").hidden = !id;
-  $("send").hidden = !!id;
+  door();
   $("player").hidden = true;
   $("chapters").replaceChildren();
   for (const part of ["title", "state", "until"]) $(part).textContent = "";
@@ -300,5 +362,7 @@ $("code").value = memory.get("code", "");
 show();
 ask("/health").then((h) => {
   limit = h.maxMb;
+  google = h.google || "";
+  door();
   $("keep").textContent = fa(h.keepDays);
 }).catch(() => { $("off").hidden = false; });
