@@ -45,9 +45,20 @@ The books go straight from the reader to your computer, not through Vercel.
 
 ## What happens to a book
 
-It leaves the reader's device: the page says so before it is sent. The book and its text are deleted when the sound is made or has failed, the sound after 7 days (`KEEP_DAYS`)
-or when the reader presses delete. The title stays as long as the sound. The log holds four letters of the random address, the kind of file and the minutes.
+It leaves the reader's device: the page says so before it is sent. The file is deleted when the sound is made or has failed. The sound, and the text that the page shows beside it,
+go after 7 days (`KEEP_DAYS`) or when the reader presses delete. The title stays as long as the sound. The log holds four letters of the random address, the kind of file and the minutes.
 The person whose computer it is could look at the files while they are there. Readers should only send books they have the right to use.
+
+## Words that were read wrongly
+
+Under the player is the text of the chapter; the sentence that is being said is lit. A listener who hears a mistake touches the word and says what was wrong: the vowels, an ezafe too many,
+one missing, or a bad sound, and if they like how it should be. **Only then** is something kept for longer: one line in `data/marked.jsonl` with the word, its sentence, how the voice was told to say it,
+and the answer. No title, no address of the book, no name, no time. The form says so above its button. At most 300 words a book.
+
+    {"word": "بنا", "at": 3, "sentence": "…", "said": "…", "kind": "wrong", "right": "بَنّا"}
+
+Nothing reads that file by itself yet. A person can be wrong too, so an answer has to be checked before it becomes a lesson or goes into a list ([docs/IMPROVE.md](../docs/IMPROVE.md) has the way for the app).
+The sentences belong to the books' authors: keep the file private.
 
 ## How long it takes
 

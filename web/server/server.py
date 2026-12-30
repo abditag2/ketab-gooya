@@ -5,7 +5,9 @@
 Only the standard library, with PyAV for MP3 and pypdfium2 for the pages of a PDF (pages.py).
 
 What it promises to readers, and where that is kept:
-- a book and its text are deleted when its audio is made or has failed (finish), the audio after KEEP_DAYS (sweep);
+- a book is deleted when its audio is made or has failed (finish); the audio, and the text that is shown beside it, after KEEP_DAYS (sweep);
+- a sentence is kept longer only if a listener marks a word in it and presses the button that says so (mark): the word, the sentence and what the
+  listener wrote, without the book's title or id and without the time;
 - nothing is listed: a book is found only by its random id, which only its sender gets (new_book);
 - nothing about a book is written to a log: say() gets ids cut short, and numbers.
 """
@@ -40,9 +42,12 @@ MAX_WAITING = 10
 MIN_FREE_GB = 5
 QUIET = 15 * 60  # seconds without a word from the maker: it hangs
 LONGEST = 24 * 3600  # seconds for one book
+MARKS = 300  # words that can be marked in one book
+KINDS = ("extra", "missing", "wrong", "sound")  # an ezafe too many, one that is missing, wrong vowels, sounds bad
 
 CODES = DATA / "codes.txt"  # a line for each code; read every time, so a line taken out is a person shut out
 BOOKS = DATA / "books"
+MARKED = DATA / "marked.jsonl"
 ID = re.compile(r"[A-Za-z0-9_-]{22}")
 FILES = {"index.html": "text/html; charset=utf-8", "app.js": "text/javascript; charset=utf-8", "config.js": "text/javascript; charset=utf-8", "style.css": "text/css; charset=utf-8",
          "robots.txt": "text/plain", "icon.svg": "image/svg+xml", "vazirmatn.ttf": "font/ttf", "vazirmatn-bold.ttf": "font/ttf"}
@@ -312,6 +317,9 @@ class Handler(BaseHTTPRequestHandler):
                 if s["state"] != "done":
                     raise Refusal(409, "not ready")
                 self.audio([folder(id) / "audio" / ("%04d.mp3" % i) for i in range(len(s["chapters"]))], s["title"])
+            case ["api", "books", id, name] if re.fullmatch(r"\d{4}\.json", name):
+                self.book(id)
+                self.json([{k: s[k] for k in ("at", "paragraph", "text")} for s in self.sentences(id, name)])
             case ["api", "books", id, name] if re.fullmatch(r"\d{4}\.mp3", name):
                 self.audio([folder(id) / "audio" / name], self.book(id)["title"])
             case [name] if (name or "index.html") in FILES:
@@ -361,9 +369,44 @@ class Handler(BaseHTTPRequestHandler):
                 time.sleep(1)
             raise Refusal(403, "code")
 
+    def sentences(self, id, name):
+        try:
+            return json.loads((folder(id) / "audio" / name).read_text())
+        except (OSError, ValueError):
+            raise Refusal(404, "gone")
+
+    def mark(self, id):
+        """A word that a listener found wrong. The page sends only its place; the sentence is taken from the book here, so nothing else can get in."""
+        self.book(id)
+        size = int(self.headers.get("Content-Length") or 0)
+        if not 0 < size <= 2000:
+            raise Refusal(413, "size")
+        try:
+            m = json.loads(self.rfile.read(size))
+            chapter, line, word, kind, right = (m[k] for k in ("chapter", "line", "word", "kind", "right"))
+            if not (all(type(x) is int and 0 <= x < 100_000 for x in (chapter, line, word)) and kind in KINDS and isinstance(right, str)):
+                raise ValueError
+            s = self.sentences(id, "%04d.json" % chapter)[line]
+            fact = {"word": s["text"].split()[word], "at": word, "sentence": s["text"], "said": s["said"], "kind": kind, "right": " ".join(right.split())[:60]}
+        except (ValueError, KeyError, IndexError, TypeError, RecursionError):
+            raise Refusal(400, "failed")
+        with lock:
+            n = (load(id) or {}).get("marks", 0)
+            if n >= MARKS:
+                raise Refusal(429, "full")
+            change(id, marks=n + 1)
+            with open(MARKED, "a") as f:
+                f.write(json.dumps(fact, ensure_ascii=False) + "\n")
+        self.json({"ok": True}, 201)
+
     def post(self):
-        if self.path_parts() != ["api", "books"]:
-            raise Refusal(404, "nothing here")
+        match self.path_parts():
+            case ["api", "books", id, "marks"]:
+                return self.mark(id)
+            case ["api", "books"]:
+                pass
+            case _:
+                raise Refusal(404, "nothing here")
         self.check_code()
         size = int(self.headers.get("Content-Length") or 0)
         if not 0 < size <= MAX_MB << 20:

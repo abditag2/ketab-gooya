@@ -164,6 +164,84 @@ function draw() {
   } else if (audio.ended && chapter + 1 < s.chapters.length) next();  // it had to wait for this chapter
 }
 
+// ---- the text beside the sound, and words that were read wrongly
+
+let lines = [];  // of this chapter: when it begins, and its element
+let picked = null;
+
+async function text(i) {
+  lines = [];
+  $("words").replaceChildren();
+  closeMark();
+  const asked = id;
+  let sentences;
+  try { sentences = await ask(`/books/${id}/${String(i).padStart(4, "0")}.json`); } catch { sentences = []; }  // a book from before there was a text
+  if (asked !== id || i !== chapter) return;
+  $("reading").hidden = !sentences.length;
+  let paragraph = null;
+  let last = -1;
+  sentences.forEach((s, line) => {
+    if (s.paragraph !== last) {
+      paragraph = document.createElement("p");
+      $("words").append(paragraph);
+      last = s.paragraph;
+    }
+    const sentence = document.createElement("span");
+    s.text.split(/\s+/).filter(Boolean).forEach((w, word) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = w;
+      b.addEventListener("click", () => openMark({ chapter: i, line, word, at: s.at }, b));
+      sentence.append(b, " ");
+    });
+    paragraph.append(sentence);
+    lines.push({ at: s.at, sentence });
+  });
+  follow();
+}
+
+function follow() {
+  const now = lines.findLastIndex((l) => l.at <= audio.currentTime + 0.05);
+  lines.forEach((l, k) => l.sentence.classList.toggle("now", k === now));
+}
+
+function openMark(place, button) {
+  closeMark();
+  picked = { place, button };
+  button.classList.add("picked");
+  $("marked").textContent = button.textContent.replace(/^[«(]+|[.،؛:!؟…»)]+$/g, "");
+  button.closest("p").after($("mark"));
+  $("mark").hidden = false;
+  $("mark").scrollIntoView({ block: "nearest" });
+}
+
+function closeMark() {
+  if (picked) picked.button.classList.remove("picked");
+  picked = null;
+  $("mark").reset();
+  $("mark").hidden = true;
+  $("thanks").textContent = "";
+  $("until").before($("mark"));  // out of the text, which is about to change
+}
+
+$("mark").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const { place, button } = picked;
+  $("markit").disabled = true;
+  try {
+    await ask(`/books/${id}/marks`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
+      chapter: place.chapter, line: place.line, word: place.word, kind: new FormData($("mark")).get("kind"), right: $("right").value }) });
+    button.classList.add("sent");
+    closeMark();
+  } catch {
+    $("thanks").textContent = "نرسید. کمی بعد دوباره بفرستید.";
+  } finally {
+    $("markit").disabled = false;
+  }
+});
+$("unmark").addEventListener("click", closeMark);
+$("hear").addEventListener("click", () => { audio.currentTime = picked.place.at; audio.play(); });
+
 // ---- playing
 
 function open(i, at) {
@@ -174,6 +252,7 @@ function open(i, at) {
     audio.playbackRate = Number($("speed").value);
   }, { once: true });
   $("now").textContent = book.chapters[i].title;
+  text(i);
   [...$("chapters").children].forEach((row, k) => row.firstChild.setAttribute("aria-current", k === i));
   if ("mediaSession" in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: book.chapters[i].title, album: book.title });
 }
@@ -187,6 +266,7 @@ function next() {
 
 audio.addEventListener("ended", next);
 audio.addEventListener("timeupdate", () => { if (id && chapter >= 0 && audio.currentTime > 0) memory.set("place-" + id, { chapter, at: Math.floor(audio.currentTime) }); });
+audio.addEventListener("timeupdate", follow);
 $("speed").addEventListener("change", () => { audio.playbackRate = Number($("speed").value); });
 
 $("back").addEventListener("click", () => { location.hash = ""; });

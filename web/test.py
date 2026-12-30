@@ -79,6 +79,17 @@ with tempfile.TemporaryDirectory() as tmp:
         assert abs(seconds - sum(c["seconds"] for c in said[3]["chapters"])) < 1 and 250 < seconds < 400 and loud > 0.03, (seconds, loud)
         assert ask(f"/books/{ids[3]}/0000.mp3", headers={"Range": "bytes=100-199"}) == (206, mp3.read_bytes()[100:200])
 
+        # the text beside the sound, and a word that a listener marks
+        lines = json.loads(ask(f"/books/{ids[3]}/0001.json")[1])
+        assert len(lines) > 3 and lines[0]["at"] < 1 and all(a["at"] < b["at"] for a, b in zip(lines, lines[1:])) and "said" not in lines[0], lines[:2]
+        mark = {"chapter": 1, "line": 2, "word": 1, "kind": "wrong", "right": " بَنّا  "}
+        send = lambda m, id=ids[3]: ask(f"/books/{id}/marks", data=json.dumps(m).encode())[0]
+        assert send(mark) == 201 and send(mark, "x" * 22) == 404
+        assert [send({**mark, **bad}) for bad in ({"line": 9999}, {"word": -1}, {"kind": "x"}, {"right": 5}, {"chapter": "../1"})] == [400] * 5
+        (kept,) = map(json.loads, (data / "marked.jsonl").read_text().splitlines())
+        assert kept["sentence"] == lines[2]["text"] and kept["word"] == lines[2]["text"].split()[1] and kept["right"] == "بَنّا" and kept["said"], kept
+        assert set(kept) == {"word", "at", "sentence", "said", "kind", "right"}, "nothing that tells which book, who or when"
+
         assert ask("/books/" + ids[3], method="DELETE")[0] == 200
         assert ask("/books/" + ids[3])[0] == 404 and not (data / "books" / ids[3]).exists()
         log.seek(0)

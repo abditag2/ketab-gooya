@@ -38,8 +38,30 @@
         </select>
       </label>
       <ol id="chapters"></ol>
+      <details id="reading">
+        <summary>متن کتاب، و کلمه‌هایی که غلط خوانده شد</summary>
+        <p class="small">روی هر کلمه‌ای که غلط شنیدید بزنید. با این کار برنامه بهتر یاد می‌گیرد.</p>
+        <div id="words"></div>
+      </details>
       <p><a id="save" class="button">گرفتن همه‌ی کتاب (MP3)</a></p>
     </div>
+    <form id="mark" class="note" hidden>
+      <h3>«<span id="marked"></span>» چه مشکلی داشت؟</h3>
+      <label><input type="radio" name="kind" value="wrong" required> تلفظش غلط بود</label>
+      <label><input type="radio" name="kind" value="extra"> «ـِ» اضافه داشت (مثل کتابِ به جای کتاب)</label>
+      <label><input type="radio" name="kind" value="missing"> «ـِ» کم داشت (مثل کتاب به جای کتابِ)</label>
+      <label><input type="radio" name="kind" value="sound"> صدایش بد یا نامفهوم بود</label>
+      <label>درستش چیست؟ (اگر خواستید)
+        <input id="right" type="text" dir="auto" maxlength="60" autocomplete="off" placeholder="مثلا: بَنّا">
+      </label>
+      <p class="small">این کلمه و همین یک جمله، بدون نام کتاب و بدون نام شما، نزد صاحب این صفحه می‌ماند و برای بهتر شدن خواندن به کار می‌رود. برای بررسی، به یک هوش مصنوعی (Claude) هم نشان داده می‌شود.</p>
+      <p class="row">
+        <button id="markit" type="submit">بفرست</button>
+        <button id="hear" type="button" class="quiet">دوباره بشنو</button>
+        <button id="unmark" type="button" class="quiet">بستن</button>
+      </p>
+      <p id="thanks" role="status"></p>
+    </form>
     <p id="until" class="small"></p>
     <p class="row">
       <button id="back" type="button" class="quiet">کتاب دیگر</button>
@@ -61,7 +83,7 @@
     </label>
     <div class="note">
       <strong>پیش از فرستادن بدانید:</strong>
-      کتاب از دستگاه شما به کامپیوتر صاحب این صفحه می‌رود و همان‌جا خوانده می‌شود. کتاب و متنش همین که صدا ساخته شد پاک می‌شود و صدا <span id="keep">چند</span> روز بعد. نوشته‌ی کتاب جایی ثبت نمی‌شود و کسی فهرست کتاب‌ها را نمی‌بیند. نامه و نوشته‌ی خصوصی نفرستید، و فقط کتابی را بفرستید که حق استفاده از آن را دارید.
+      کتاب از دستگاه شما به کامپیوتر صاحب این صفحه می‌رود و همان‌جا خوانده می‌شود. فایل کتاب همین که صدا ساخته شد پاک می‌شود، و صدا و متنی که کنارش نشان داده می‌شود <span id="keep">چند</span> روز بعد. فقط اگر خودتان کلمه‌ای را غلط علامت بزنید، همان جمله می‌ماند. کسی فهرست کتاب‌ها را نمی‌بیند. نامه و نوشته‌ی خصوصی نفرستید، و فقط کتابی را بفرستید که حق استفاده از آن را دارید.
     </div>
     <button id="go" type="submit" class="button">بفرست</button>
     <p id="problem" role="alert"></p>

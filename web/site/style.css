@@ -33,3 +33,13 @@ progress { accent-color: var(--main); height: .8rem }
 ol, ul { list-style: none; margin: 0 0 1rem; padding: 0 }
 li button { display: flex; justify-content: space-between; gap: 1rem; width: 100%; text-align: start; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: .5rem .25rem; background: none; color: inherit; font-weight: 400; overflow-wrap: anywhere }
 li button[aria-current=true] { color: var(--main); font-weight: 700 }
+summary { cursor: pointer; min-height: 48px; padding: .6rem 0; font-weight: 700; color: var(--main) }
+h3 { margin: 0 0 .5rem; font-size: 1.05rem }
+#words > p { margin: 0 0 1rem; line-height: 2.3 }
+#words span button { display: inline; min-height: 0; padding: .3rem .1rem; font-weight: 400; color: inherit; background: none; border: 0; border-radius: 6px }
+#words .now { background: var(--warm); color: var(--on-warm); border-radius: 6px }
+#words .picked { outline: 2px solid var(--main) }
+#words .sent { text-decoration: underline wavy; text-underline-offset: .4em }
+#mark label { margin-bottom: .4rem }
+#mark [type=radio] { display: inline-block; width: 1.2rem; height: 1.2rem; margin: 0 0 0 .5rem; vertical-align: middle }
+#thanks:empty { display: none }

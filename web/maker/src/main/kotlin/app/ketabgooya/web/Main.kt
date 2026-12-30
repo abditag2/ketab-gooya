@@ -16,6 +16,7 @@ import io.github.saeidh.ketab.core.KetabOcr
 import io.github.saeidh.ketab.core.book.BookModels
 import io.github.saeidh.ketab.core.book.CoupletModel
 import io.github.saeidh.ketab.core.book.EnglishReader
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.RandomAccessFile
@@ -25,7 +26,7 @@ import kotlin.system.exitProcess
 
 /**
  * Makes one book, as the app's Maker does: `maker KIND BOOK FOLDER ASSETS THREADS`, KIND being pdf, epub or txt.
- * Every chapter becomes FOLDER/audio/0000.wav; one that is there already as .mp3 is not made again. What has been read is
+ * Every chapter becomes FOLDER/audio/0000.wav, and 0000.json with its sentences: when each begins, its words, and how the voice was told to say them. One that is there already as .mp3 is not made again. What has been read is
  * kept in FOLDER/text. Tells the server how far it is in lines of JSON; nothing of the book goes anywhere else.
  */
 fun main(args: Array<String>) {
@@ -62,10 +63,11 @@ private fun make(kind: String, source: File, folder: File, assets: File, threads
   val draft = Draft(File(text, "chapters.json"))
   val pdf = if (kind == "pdf") PdfBook(source, text) else null
   var reader: BookModels? = null
-  val voice by lazy {
+  val front by lazy {
     val breaths = File(models, "breaths.tsv").useLines { Breaths(it) }
-    Voice(models, FrontEnd(Reader(models, threads), { emptyMap() }, breaths) { EnglishPhonemizer.loadFromAssets(Context(Assets(assets))) }, threads)
+    FrontEnd(Reader(models, threads), { emptyMap() }, breaths) { EnglishPhonemizer.loadFromAssets(Context(Assets(assets))) }
   }
+  val voice by lazy { Voice(models, front, threads) }
   var read = if (draft.complete) 1.0 else 0.0  // share of the pages
   var known = read  // share of the book whose text is in the draft
   var spoken = 0.0  // letters
@@ -79,17 +81,21 @@ private fun make(kind: String, source: File, folder: File, assets: File, threads
       if (!File(audio, "$name.mp3").exists()) {
         val before = spoken
         val wav = File(audio, "$name.wav")
+        val sentences = JSONArray()
         val seconds = Wav(File(audio, "$name.part")).use { out ->
           out.silence(300)
-          val lines = chapter.paragraphs.flatMap(SpeechText::utterances)
-          lines.forEachIndexed { i, u ->
-            out.write(voice.speak(u.text))
+          val lines = chapter.paragraphs.flatMapIndexed { p, text -> SpeechText.utterances(text).map { p to it } }
+          lines.forEachIndexed { i, (paragraph, u) ->
+            val said = front.clauses(u.text, u.before, u.after).joinToString(" | ")
+            sentences.put(JSONObject().put("at", Math.round(out.seconds * 100) / 100.0).put("paragraph", paragraph).put("text", u.text).put("said", said))
+            out.write(voice.speak(u.text, u.before, u.after))
             out.silence(u.pauseMs)
             spoken = before + chapter.letters * (i + 1.0) / lines.size
             progress()
           }
           out.seconds
         }
+        File(audio, "$name.json").writeText(sentences.toString())
         check(File(audio, "$name.part").renameTo(wav))
         spoken = before
         tell("chapter" to next, "title" to chapter.title, "seconds" to seconds)
