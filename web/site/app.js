@@ -57,6 +57,7 @@ let token = "";  // what Google gave, while the family code is asked
 let loaded = false;
 
 function door() {
+  window.landing(!id && !memory.get("key", "") && !memory.get("code", ""));  // who has been here goes straight to the books
   const inside = site === "" || (site !== null && !!memory.get("key", ""));
   $("signin").hidden = !!id || inside || site === null;
   $("send").hidden = !!id || !inside;
@@ -364,5 +365,5 @@ ask("/health").then((h) => {
   limit = h.maxMb;
   site = h.google || "";
   door();
-  $("keep").textContent = fa(h.keepDays);
+  for (const e of document.querySelectorAll(".keep")) e.textContent = fa(h.keepDays);
 }).catch(() => { $("off").hidden = false; });
