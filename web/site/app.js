@@ -69,7 +69,7 @@ function door() {
   script.src = "https://accounts.google.com/gsi/client";
   script.onload = () => {
     window.google.accounts.id.initialize({ client_id: site, callback: (r) => { token = r.credential; enter(""); } });
-    window.google.accounts.id.renderButton($("google"), { theme: "outline", size: "large", shape: "pill", locale: "fa" });
+    window.google.accounts.id.renderButton($("button"), { theme: "outline", size: "large", shape: "pill", locale: "fa" });
   };
   script.onerror = () => { loaded = false; $("refused").textContent = PROBLEMS.google; };
   document.head.append(script);
@@ -83,11 +83,11 @@ async function enter(code) {
     memory.set("email", facts.email);
     token = "";
     $("first").hidden = true;
-    $("google").hidden = false;
+    $("button").hidden = false;
   } catch (e) {
     const known = e.message === "new" || e.message === "code";
     $("first").hidden = !known;
-    $("google").hidden = known;
+    $("button").hidden = known;
     if (e.message !== "new") $("refused").textContent = PROBLEMS[e.message] || PROBLEMS.off;
   }
   door();
