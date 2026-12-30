@@ -7,8 +7,8 @@ https://github.com/iw4p/ketab-ocr) from ketab-ocr-apps (Copyright 2026 Saeed Hos
 MIT, https://github.com/saeid-h/ketab-ocr-apps). See licenses/ketab-ocr-apps-NOTICE.txt. Parts that the app does not
 use were removed; PrintedLines.kt, Page.rules and small changes in Analyze.kt and BookJob.kt were added.
 
-Four files in app/src/main/kotlin/app/ketabgooya/voice/ (EnglishPhonemizer, PersianTextNormalizer,
-PersianPhonemeMapper, LanguageSpanSplitter) and app/src/main/assets/lexicon_en.tsv are derived from tiny-ava
+Three files in app/src/main/kotlin/app/ketabgooya/voice/ (EnglishPhonemizer, PersianTextNormalizer,
+LanguageSpanSplitter) and app/src/main/assets/lexicon_en.tsv are derived from tiny-ava
 (Mehdi Allahyari, Apache-2.0, https://github.com/mallahyari/tiny-ava). The Kotlin files were modified.
 
 ios/Core/Sources/KetabCore/Voice/ holds the same four files in Swift, made from the Kotlin ones.

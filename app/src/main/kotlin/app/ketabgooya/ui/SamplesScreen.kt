@@ -105,7 +105,7 @@ fun SamplesScreen(library: Library, snackbar: SnackbarHostState, onAdded: (Book)
     } else LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(16.dp, 8.dp, 16.dp, 24.dp)) {
       item {
         Text(
-          "روی هر کتاب بزنید تا از اینترنت گرفته شود و ساختن صدایش شروع شود. اینترنت فقط برای همین لازم است.",
+          "روی هر کتاب بزنید تا از اینترنت گرفته شود و ساختن صدایش شروع شود.",
           Modifier.padding(bottom = 8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
       }

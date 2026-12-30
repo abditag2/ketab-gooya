@@ -14,6 +14,7 @@ Everything runs on the phone's processor with [ONNX Runtime](https://onnxruntime
 | letters to sounds (iPhone only) | Homo-GE2PE (T5 on bytes) | `g2p_encoder/decoder.onnx` | 33.8 MB | MIT |
 | common words as they are usually said (iPhone only) | a table of 16,980 words, counted in HomoRich | `words.tsv` | 0.4 MB | CC0 |
 | rare words, looked up while reading | 175,000 words with their vowels (`WordLists.kt`; made by ketab-voice, `lists_export.py`) | `reader_words.txt` | 4.3 MB, 1 packed | **Kaamel-Dict GPL**, Wiktionary and Wikipedia names CC BY-SA, own lists |
+| words not to ask about | the 23,533 words that stand five times or more in the reader's lessons (`scripts/make_known_words.py`) | `known_words.txt` | 0.3 MB | words only |
 | the voice | pocket-tts-farsi-v2, 110 M parameters | `pocket_*`, `voice_f.bin` | 114 MB | **CC BY-NC 4.0** |
 
 ## 1. Reading the page (`ocr-core/`)

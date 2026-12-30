@@ -19,7 +19,7 @@ class SampleBook {
     val out = File(System.getenv("SAMPLE_BOOK_OUT").also { assumeTrue(it != null) }!!).apply { mkdirs() }
     val dir = File("src/main/assets/models")
     val titles = StringBuilder()
-    Voice(dir, FrontEnd(Reader(dir, 4), emptyMap()) { EnglishPhonemizer(emptyMap()) }, 4).use { v ->
+    Voice(dir, FrontEnd(Reader(dir, 4), { emptyMap() }) { EnglishPhonemizer(emptyMap()) }, 4).use { v ->
       Chapters.of(TextFiles.txt(File("src/main/assets/sample/source.txt").readBytes())).forEachIndexed { c, chapter ->
         val name = "%03d".format(c + 1)
         val spoken = StringBuilder()

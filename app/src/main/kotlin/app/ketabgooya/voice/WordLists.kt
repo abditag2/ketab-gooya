@@ -27,10 +27,10 @@ class WordLists(file: File) {
 
   private val total = ln((find("#")?.first ?: 1).toDouble())
 
-  /** [text] with a space or half space where words have lost it (پنجاهونهم): only in a word that nobody knows, and only between words that the reader knows well. */
-  fun apart(text: String): String = text.split(' ').joinToString(" ") { written ->
+  /** [text] with a space or half space where words have lost it (پنجاهونهم): only in a word that nobody knows, and only between words that the reader knows well. Those in [whole] stay. */
+  fun apart(text: String, whole: Set<String> = emptySet()): String = text.split(' ').joinToString(" ") { written ->
     val word = String(written.filter(::isLetter).map(::fold).toCharArray())
-    val parts = if (word.length > 5 && HALF !in written && (find(word)?.first ?: 0) == 0 && options(word, IntArray(word.length) { 8 }).isEmpty()) parts(word) else emptyList()
+    val parts = if (word.length > 5 && word !in whole && HALF !in written && (find(word)?.first ?: 0) == 0 && options(word, IntArray(word.length) { 8 }).isEmpty()) parts(word) else emptyList()
     val cuts = HashMap<Int, String>()
     var at = 0
     for ((a, b) in parts.zipWithNext()) {
@@ -75,7 +75,7 @@ class WordLists(file: File) {
   }
 
   /** Every form of [word] that the lists allow: the word itself, or a word they know with an ending or a beginning. */
-  private fun options(word: String, signs: IntArray): List<IntArray> {
+  fun options(word: String, signs: IntArray): List<IntArray> {
     val whole = fitted(word, signs, last = true)
     if (whole.isNotEmpty()) return whole
     val out = ArrayList<IntArray>()

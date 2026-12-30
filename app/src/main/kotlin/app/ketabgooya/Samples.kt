@@ -10,7 +10,7 @@ data class Sample(val id: String, val title: String, val file: String)
 
 /**
  * The sample books: whatever PDF, EPUB and TXT files are in a public Google Drive folder, read without an account.
- * This is the only code in the app that goes online, and only when the reader opens the sample books. It sends nothing about the reader or their books.
+ * With Improve.kt, which is off, this is the only code in the app that goes online, and only when the reader opens the sample books. It sends nothing about the reader or their books.
  */
 object Samples {
   private const val FOLDER = "14qjCr4aXt2-qN3AIsE5lmtGQnmuPVrkU"
