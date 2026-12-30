@@ -1,0 +1,463 @@
+"""The web server of Ketab Gooya: takes a book, makes it into sound with the app's own code (../maker), and gives it back.
+
+    python server.py            settings are environment variables, see below; ../run.sh sets them
+
+Only the standard library, with PyAV for MP3 and pypdfium2 for the pages of a PDF (pages.py).
+
+What it promises to readers, and where that is kept:
+- a book is deleted when its audio is made or has failed (finish); the audio, and the text that is shown beside it, after KEEP_DAYS (sweep);
+- a sentence is kept longer only if a listener marks a word in it and presses the button that says so (mark): the word, the sentence and what the
+  listener wrote, without the book's title or id and without the time;
+- nothing is listed: a book is found only by its random id, which only its sender gets (new_book);
+- nothing about a book is written to a log: say() gets ids cut short, and numbers.
+"""
+import hmac
+import json
+import os
+import re
+import secrets
+import shutil
+import signal
+import subprocess
+import sys
+import threading
+import time
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import av
+
+HERE = Path(__file__).resolve().parent
+SITE = HERE.parent / "site"
+ASSETS = HERE.parent.parent / "app/src/main/assets"
+MAKER = HERE.parent / "maker/build/install/maker/bin/maker"
+DATA = Path(os.environ.get("DATA", HERE.parent / "data"))
+PORT = int(os.environ.get("PORT", 8765))
+HOST = os.environ.get("HOST", "127.0.0.1")  # only this computer: the tunnel runs on it
+THREADS = os.environ.get("THREADS", "2")
+KEEP_DAYS = float(os.environ.get("KEEP_DAYS", 7))
+MAX_MB = int(os.environ.get("MAX_MB", 60))
+MAX_WAITING = 10
+MIN_FREE_GB = 5
+QUIET = 15 * 60  # seconds without a word from the maker: it hangs
+LONGEST = 24 * 3600  # seconds for one book
+MARKS = 300  # words that can be marked in one book
+KINDS = ("extra", "missing", "wrong", "sound")  # an ezafe too many, one that is missing, wrong vowels, sounds bad
+
+CODES = DATA / "codes.txt"  # a line for each code; read every time, so a line taken out is a person shut out
+BOOKS = DATA / "books"
+MARKED = DATA / "marked.jsonl"
+ID = re.compile(r"[A-Za-z0-9_-]{22}")
+FILES = {"index.html": "text/html; charset=utf-8", "app.js": "text/javascript; charset=utf-8", "config.js": "text/javascript; charset=utf-8", "style.css": "text/css; charset=utf-8",
+         "robots.txt": "text/plain", "icon.svg": "image/svg+xml", "vazirmatn.ttf": "font/ttf", "vazirmatn-bold.ttf": "font/ttf"}
+
+lock = threading.RLock()  # for the states and the running maker
+guesses = threading.Lock()  # one wrong code a second, for all together
+wake = threading.Event()
+running = None  # (id, process)
+
+
+def say(*words):
+    print(time.strftime("%Y-%m-%d %H:%M"), *words, flush=True)
+
+
+# ---- a book is a folder with state.json, the file sent (until it is made), text/ (until then) and audio/
+
+def folder(id):
+    return BOOKS / id
+
+
+def load(id):
+    try:
+        return json.loads((folder(id) / "state.json").read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def change(id, **facts):
+    """Saves new facts of a book; None if it was deleted meanwhile."""
+    with lock:
+        state = load(id)
+        if state is None:
+            return None
+        state.update(facts)
+        save(id, state)
+        return state
+
+
+def save(id, state):
+    part = folder(id) / "state.part"
+    part.write_text(json.dumps(state, ensure_ascii=False))
+    part.replace(folder(id) / "state.json")
+
+
+def everything():
+    books = [(p.name, load(p.name)) for p in BOOKS.iterdir() if ID.fullmatch(p.name)]
+    return sorted(((i, s) for i, s in books if s), key=lambda b: b[1]["sent"])
+
+
+def waiting():
+    return [i for i, s in everything() if s["state"] in ("waiting", "making")]
+
+
+def new_book(source, title):
+    with open(source, "rb") as f:
+        head = f.read(1024)
+    kind = "pdf" if b"%PDF-" in head else "epub" if head[:4] == b"PK\x03\x04" else "txt"
+    id = secrets.token_urlsafe(16)
+    folder(id).mkdir()
+    source.replace(folder(id) / "book")
+    save(id, {"state": "waiting", "title": title, "kind": kind, "sent": time.time(), "progress": 0, "worked": 0, "chapters": []})
+    wake.set()
+    return id
+
+
+def delete(id):
+    with lock:
+        if running and running[0] == id:
+            running[1].kill()
+        shutil.rmtree(folder(id), ignore_errors=True)
+
+
+def finish(id, **facts):
+    """The book and its text go now; the audio stays until sweep()."""
+    d = folder(id)
+    (d / "book").unlink(missing_ok=True)
+    shutil.rmtree(d / "text", ignore_errors=True)
+    for f in [*d.glob("audio/*.wav"), *d.glob("audio/*.part")]:
+        f.unlink()
+    change(id, finished=time.time(), **facts)
+
+
+def sweep():
+    for id, s in everything():
+        if s.get("finished", time.time()) < time.time() - KEEP_DAYS * 86400:
+            delete(id)
+
+
+# ---- making
+
+def mp3(wav, out):
+    """48 kbit/s, mono: about 21 MB an hour. No header in front, so that the chapters can be put one after another."""
+    part = out.with_suffix(".mp3part")
+    with av.open(str(wav)) as i, av.open(str(part), "w", format="mp3", options={"write_xing": "0", "id3v2_version": "0"}) as o:
+        stream = o.add_stream("libmp3lame", rate=24000, layout="mono", bit_rate=48000)
+        for frame in i.decode(audio=0):
+            o.mux(stream.encode(frame))
+        o.mux(stream.encode(None))
+    part.replace(out)
+
+
+def make(id):
+    global running
+    d = folder(id)
+    with lock:
+        state = change(id, state="making")
+        if state is None:
+            return
+        process = subprocess.Popen(
+            [str(MAKER), state["kind"], str(d / "book"), str(d), str(ASSETS), THREADS],
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf-8", preexec_fn=lambda: os.nice(10),
+            env={**os.environ, "PYTHON": sys.executable, "PAGES": str(HERE / "pages.py"), "ORT_DISABLE_TELEMETRY": "1", "JAVA_OPTS": "-Xmx1500m -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8"},
+        )
+        running = (id, process)
+    say(id[:4], "started,", state["kind"])
+    start = time.time()
+    heard = [start]
+    ended = threading.Event()
+
+    def watch():
+        while not ended.wait(30):
+            if time.time() - heard[0] > QUIET or time.time() - start > LONGEST:
+                process.kill()
+
+    threading.Thread(target=watch, daemon=True).start()
+    done, error, saved = False, "", 0
+    try:
+        for line in process.stdout:
+            heard[0] = time.time()
+            try:
+                fact = json.loads(line)
+            except ValueError:
+                continue
+            worked = round(state["worked"] + time.time() - start)
+            if "chapter" in fact:
+                name = "%04d" % fact["chapter"]
+                wav = d / "audio" / (name + ".wav")
+                mp3(wav, wav.with_suffix(".mp3"))
+                wav.unlink()
+                with lock:
+                    now = load(id)
+                    if now is None:
+                        break
+                    change(id, chapters=now["chapters"][: fact["chapter"]] + [{"title": fact["title"], "seconds": round(fact["seconds"], 1)}], worked=worked)
+            elif "progress" in fact and time.time() - saved > 2:
+                saved = time.time()
+                change(id, progress=round(fact["progress"], 4), worked=worked)
+            elif "error" in fact:
+                error = fact["error"]
+                say(id[:4], "the maker stopped:", fact["error"], fact["type"])
+            done = done or "done" in fact
+    except OSError:  # deleted while it was being made
+        pass
+    finally:
+        process.kill()
+        process.wait()
+        ended.set()
+        with lock:
+            running = None
+    if load(id) is None:
+        return say(id[:4], "was deleted")
+    if not done and not error:
+        say(id[:4], "the maker ended without a word, with code", process.returncode, "- is Java there, and is maker/ built?")
+    minutes = round((time.time() - start) / 60, 1)
+    finish(id, **({"state": "done", "progress": 1} if done else {"state": "failed", "error": error or "failed"}))
+    say(id[:4], "is made" if done else "failed", "after", minutes, "minutes")
+
+
+def work():
+    for id, s in everything():  # what a stop of the server left: made on from its last chapter
+        if s["state"] == "making":
+            change(id, state="waiting")
+    while True:
+        wake.clear()
+        try:
+            sweep()
+            next = waiting()
+            if next:
+                make(next[0])
+                continue
+        except Exception as e:
+            say("trouble:", type(e).__name__)
+            time.sleep(10)
+        wake.wait(600)
+
+
+# ---- the web
+
+class Refusal(Exception):
+    def __init__(self, status, word):
+        self.status, self.word = status, word
+
+
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    server_version, sys_version = "ketab", ""
+    timeout = 60
+
+    def log_message(self, *_):
+        pass  # addresses hold the ids
+
+    def handle_one(self, action):
+        try:
+            action()
+        except Refusal as r:
+            self.close_connection = True  # what was sent may not have been read
+            self.json({"error": r.word}, r.status)
+        except (ConnectionError, TimeoutError):
+            self.close_connection = True
+
+    def do_GET(self):
+        self.handle_one(self.get)
+
+    do_HEAD = do_GET
+
+    def do_POST(self):
+        self.handle_one(self.post)
+
+    def do_DELETE(self):
+        self.handle_one(self.remove)
+
+    def do_OPTIONS(self):
+        self.head(204, {"Content-Length": "0", "Access-Control-Allow-Methods": "GET, POST, DELETE", "Access-Control-Allow-Headers": "X-Code, X-Title, Content-Type", "Access-Control-Max-Age": "86400"})
+
+    def head(self, status, headers):
+        self.send_response(status)
+        # Any page may ask: there are no cookies, only the code and the ids, and a strange page has neither.
+        for k, v in {"Access-Control-Allow-Origin": "*", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "no-referrer", "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store", **headers}.items():
+            self.send_header(k, v)
+        self.end_headers()
+
+    def body(self, data, kind, status=200):
+        self.head(status, {"Content-Type": kind, "Content-Length": str(len(data))})
+        if self.command != "HEAD":
+            self.wfile.write(data)
+
+    def json(self, facts, status=200):
+        self.body(json.dumps(facts, ensure_ascii=False).encode(), "application/json; charset=utf-8", status)
+
+    def path_parts(self):
+        return urllib.parse.urlsplit(self.path).path.strip("/").split("/")
+
+    def book(self, id):
+        state = load(id) if ID.fullmatch(id) else None
+        if state is None:
+            raise Refusal(404, "gone")
+        return state
+
+    def get(self):
+        match self.path_parts():
+            case ["api", "health"]:
+                self.json({"ok": True, "waiting": len(waiting()), "keepDays": KEEP_DAYS, "maxMb": MAX_MB})
+            case ["api", "code"]:  # asked before a big file is sent: a browser does not hear a refusal while it sends
+                self.check_code()
+                self.json({"ok": True})
+            case ["api", "books", id]:
+                s = self.book(id)
+                line = waiting()
+                p = s["progress"]
+                self.json({k: s[k] for k in ("state", "title", "progress", "chapters", "error") if k in s} | {
+                    "ahead": line.index(id) if id in line else 0,
+                    "left": round(s["worked"] * (1 - p) / p) if p > 0.03 and s["state"] == "making" else None,
+                    "until": s["finished"] + KEEP_DAYS * 86400 if "finished" in s else None,
+                })
+            case ["api", "books", id, "book.mp3"]:
+                s = self.book(id)
+                if s["state"] != "done":
+                    raise Refusal(409, "not ready")
+                self.audio([folder(id) / "audio" / ("%04d.mp3" % i) for i in range(len(s["chapters"]))], s["title"])
+            case ["api", "books", id, name] if re.fullmatch(r"\d{4}\.json", name):
+                self.book(id)
+                self.json([{k: s[k] for k in ("at", "paragraph", "text")} for s in self.sentences(id, name)])
+            case ["api", "books", id, name] if re.fullmatch(r"\d{4}\.mp3", name):
+                self.audio([folder(id) / "audio" / name], self.book(id)["title"])
+            case [name] if (name or "index.html") in FILES:
+                name = name or "index.html"
+                self.body((SITE / name).read_bytes(), FILES[name])
+            case _:
+                raise Refusal(404, "nothing here")
+
+    def audio(self, files, title):
+        """The files as one, or the part of it that the player asks for."""
+        try:
+            sizes = [f.stat().st_size for f in files]
+        except OSError:
+            raise Refusal(404, "gone")
+        total = sum(sizes)
+        start, end, status = 0, total - 1, 200
+        headers = {"Content-Type": "audio/mpeg", "Accept-Ranges": "bytes"}
+        m = re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers.get("Range", ""))
+        if m and any(m.groups()):
+            a, b = m.groups()
+            start, end = (int(a), min(int(b or end), end)) if a else (max(0, total - int(b)), end)
+            if start > end:
+                return self.head(416, {"Content-Range": f"bytes */{total}", "Content-Length": "0"})
+            status = 206
+            headers["Content-Range"] = f"bytes {start}-{end}/{total}"
+        if self.path.endswith("?save"):
+            headers["Content-Disposition"] = "attachment; filename=\"book.mp3\"; filename*=UTF-8''" + urllib.parse.quote(title + ".mp3", safe="")
+        self.head(status, headers | {"Content-Length": str(end - start + 1)})
+        if self.command == "HEAD":
+            return
+        for f, size in zip(files, sizes):
+            if start < size and end >= 0:
+                with open(f, "rb") as i:
+                    i.seek(max(start, 0))
+                    left = min(end, size - 1) - max(start, 0) + 1
+                    while left > 0 and (data := i.read(min(left, 1 << 16))):
+                        self.wfile.write(data)
+                        left -= len(data)
+            start -= size
+            end -= size
+
+    def check_code(self):
+        sent = urllib.parse.unquote(self.headers.get("X-Code", "")).strip().encode()
+        codes = [c.strip().encode() for c in CODES.read_text().splitlines() if c.strip()]
+        if not any([hmac.compare_digest(sent, c) for c in codes]):
+            with guesses:
+                time.sleep(1)
+            raise Refusal(403, "code")
+
+    def sentences(self, id, name):
+        try:
+            return json.loads((folder(id) / "audio" / name).read_text())
+        except (OSError, ValueError):
+            raise Refusal(404, "gone")
+
+    def mark(self, id):
+        """A word that a listener found wrong. The page sends only its place; the sentence is taken from the book here, so nothing else can get in."""
+        self.book(id)
+        size = int(self.headers.get("Content-Length") or 0)
+        if not 0 < size <= 2000:
+            raise Refusal(413, "size")
+        try:
+            m = json.loads(self.rfile.read(size))
+            chapter, line, word, kind, right = (m[k] for k in ("chapter", "line", "word", "kind", "right"))
+            if not (all(type(x) is int and 0 <= x < 100_000 for x in (chapter, line, word)) and kind in KINDS and isinstance(right, str)):
+                raise ValueError
+            s = self.sentences(id, "%04d.json" % chapter)[line]
+            fact = {"word": s["text"].split()[word], "at": word, "sentence": s["text"], "said": s["said"], "kind": kind, "right": " ".join(right.split())[:60]}
+        except (ValueError, KeyError, IndexError, TypeError, RecursionError):
+            raise Refusal(400, "failed")
+        with lock:
+            n = (load(id) or {}).get("marks", 0)
+            if n >= MARKS:
+                raise Refusal(429, "full")
+            change(id, marks=n + 1)
+            with open(MARKED, "a") as f:
+                f.write(json.dumps(fact, ensure_ascii=False) + "\n")
+        self.json({"ok": True}, 201)
+
+    def post(self):
+        match self.path_parts():
+            case ["api", "books", id, "marks"]:
+                return self.mark(id)
+            case ["api", "books"]:
+                pass
+            case _:
+                raise Refusal(404, "nothing here")
+        self.check_code()
+        size = int(self.headers.get("Content-Length") or 0)
+        if not 0 < size <= MAX_MB << 20:
+            raise Refusal(413, "size")
+        if len(waiting()) >= MAX_WAITING or shutil.disk_usage(DATA).free < MIN_FREE_GB << 30:
+            raise Refusal(503, "full")
+        title = " ".join(urllib.parse.unquote(self.headers.get("X-Title", "")).split())[:120] or "کتاب"
+        part = DATA / ("upload-" + secrets.token_hex(8))
+        try:
+            with open(part, "wb") as f:
+                while size > 0:
+                    data = self.rfile.read(min(size, 1 << 16))
+                    if not data:
+                        raise ConnectionError
+                    f.write(data)
+                    size -= len(data)
+            id = new_book(part, title)
+        finally:
+            part.unlink(missing_ok=True)
+        self.json({"id": id}, 201)
+
+    def remove(self):
+        match self.path_parts():
+            case ["api", "books", id]:
+                self.book(id)
+                delete(id)
+                self.json({"ok": True})
+            case _:
+                raise Refusal(404, "nothing here")
+
+
+def main():
+    BOOKS.mkdir(parents=True, exist_ok=True)
+    DATA.chmod(0o700)  # the books are for nobody else on this computer either
+    for f in DATA.glob("upload-*"):
+        f.unlink()
+    if not CODES.exists() or not CODES.read_text().strip():
+        letters = "abcdefghjkmnpqrstuvwxyz23456789"
+        CODES.write_text("-".join("".join(secrets.choice(letters) for _ in range(4)) for _ in range(2)) + "\n")
+    threading.Thread(target=work, daemon=True).start()
+    server = ThreadingHTTPServer((HOST, PORT), Handler)
+    say(f"ready on http://{HOST}:{PORT}  Family codes are in {CODES}")
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        say("stopped; a book that is being made goes on at the next start")
+    finally:
+        if running:
+            running[1].kill()
+
+
+if __name__ == "__main__":
+    main()

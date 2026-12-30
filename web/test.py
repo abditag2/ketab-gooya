@@ -1,0 +1,101 @@
+"""Tries the whole server with the sample book: ./run.sh test.py (about 3 minutes)."""
+import array
+import json
+import math
+import os
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+import zipfile
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+
+import av
+
+BASE = "http://127.0.0.1:8766/api"
+
+
+def ask(path, code=None, data=None, method=None, headers={}):
+    r = urllib.request.Request(BASE + path, data, {**headers, **({"X-Code": code} if code else {})}, method=method)
+    try:
+        with urllib.request.urlopen(r) as a:
+            return a.status, a.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.read()
+
+
+def wait(id):
+    while (s := json.loads(ask("/books/" + id)[1]))["state"] in ("waiting", "making"):
+        time.sleep(2)
+    return s
+
+
+def epub(path):
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("META-INF/container.xml", '<container><rootfiles><rootfile full-path="b.opf"/></rootfiles></container>')
+        z.writestr("b.opf", '<package><manifest><item id="a" href="a.xhtml"/></manifest><spine><itemref idref="a"/></spine></package>')
+        z.writestr("a.xhtml", "<html><body><h1>فصل اول</h1><p>باران از سر شب می‌بارید و کوچه‌های بندر خالی بود.</p></body></html>")
+    return Path(path).read_bytes()
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    data = Path(tmp, "data")
+    log = open(Path(tmp, "log"), "w+")
+    server = subprocess.Popen([sys.executable, HERE / "server/server.py"], env={**os.environ, "DATA": str(data), "PORT": "8766"}, stdout=log, stderr=log)
+    try:
+        while True:
+            try:
+                ask("/health")
+                break
+            except OSError:
+                time.sleep(0.3)
+        code = (data / "codes.txt").read_text().strip()
+        book = (HERE.parent / "tests/books/sample.pdf").read_bytes()
+
+        assert ask("/books", "wrong", book)[0] == 403
+        assert ask("/books", None, book)[0] == 403
+        assert ask("/code", "wrong")[0] == 403 and ask("/code", code)[0] == 200
+        assert ask("/books")[0] == 404, "books must not be listed"
+        ids = [json.loads(ask("/books", code, b, headers={"X-Title": "secret-title"})[1])["id"] for b in (epub(Path(tmp, "b.epub")), b"%PDF-1.4 broken", b" \n ", book)]
+        said = [wait(i) for i in ids]
+        assert [s["state"] for s in said] == ["done", "failed", "failed", "done"], said
+        assert [s.get("error") for s in said] == [None, "broken", "empty", None], said
+        assert [c["title"] for c in said[3]["chapters"]] == ["فصل اول", "فصل دوم", "فصل سوم", "فصل چهارم"]
+        assert not any(p.name in ("book", "text") for i in ids for p in (data / "books" / i).iterdir()), "the book must be gone"
+
+        mp3 = Path(tmp, "all.mp3")
+        mp3.write_bytes(ask(f"/books/{ids[3]}/book.mp3")[1])
+        sound = array.array("h")
+        with av.open(str(mp3)) as f:
+            numbers = av.AudioResampler(format="s16", layout="mono", rate=24000)
+            for x in f.decode(audio=0):
+                for y in numbers.resample(x):
+                    sound.frombytes(bytes(y.planes[0])[: y.samples * 2])
+        seconds, loud = len(sound) / 24000, math.sqrt(sum(x * x for x in sound) / len(sound)) / 32768
+        assert abs(seconds - sum(c["seconds"] for c in said[3]["chapters"])) < 1 and 250 < seconds < 400 and loud > 0.03, (seconds, loud)
+        assert ask(f"/books/{ids[3]}/0000.mp3", headers={"Range": "bytes=100-199"}) == (206, mp3.read_bytes()[100:200])
+
+        # the text beside the sound, and a word that a listener marks
+        lines = json.loads(ask(f"/books/{ids[3]}/0001.json")[1])
+        assert len(lines) > 3 and lines[0]["at"] < 1 and all(a["at"] < b["at"] for a, b in zip(lines, lines[1:])) and "said" not in lines[0], lines[:2]
+        mark = {"chapter": 1, "line": 2, "word": 1, "kind": "wrong", "right": " بَنّا  "}
+        send = lambda m, id=ids[3]: ask(f"/books/{id}/marks", data=json.dumps(m).encode())[0]
+        assert send(mark) == 201 and send(mark, "x" * 22) == 404
+        assert [send({**mark, **bad}) for bad in ({"line": 9999}, {"word": -1}, {"kind": "x"}, {"right": 5}, {"chapter": "../1"})] == [400] * 5
+        (kept,) = map(json.loads, (data / "marked.jsonl").read_text().splitlines())
+        assert kept["sentence"] == lines[2]["text"] and kept["word"] == lines[2]["text"].split()[1] and kept["right"] == "بَنّا" and kept["said"], kept
+        assert set(kept) == {"word", "at", "sentence", "said", "kind", "right"}, "nothing that tells which book, who or when"
+
+        assert ask("/books/" + ids[3], method="DELETE")[0] == 200
+        assert ask("/books/" + ids[3])[0] == 404 and not (data / "books" / ids[3]).exists()
+        log.seek(0)
+        words = log.read()
+        assert "secret-title" not in words and ids[0] not in words and "فصل" not in words, "the log tells too much"
+        print(f"all right: {seconds:.0f} seconds of speech")
+    finally:
+        server.terminate()
+        server.wait()
