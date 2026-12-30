@@ -32,10 +32,10 @@ class Voice(dir: File, private val front: FrontEnd, threads: Int) : AutoCloseabl
     speaker = step(Onnx.readFloats(File(dir, "voice_f.bin")), null, FloatArray(LATENT))
   }
 
-  /** Says one utterance as 24 kHz mono samples. */
-  fun speak(text: String): FloatArray {
+  /** Says one utterance as 24 kHz mono samples. [before] and [after]: what stands around it in its paragraph. */
+  fun speak(text: String, before: String = "", after: String = ""): FloatArray {
     val parts = mutableListOf<FloatArray>()
-    for (clause in Phrases.join(front.clauses(text), tokenizer)) {
+    for (clause in Phrases.join(front.clauses(text, before, after), tokenizer)) {
       Phrases.breaths(clause, tokenizer).forEach { piece ->
         Phrases.cut(piece, tokenizer).forEachIndexed { i, phrase ->
           if (parts.isNotEmpty()) parts += FloatArray(if (i == 0) CLAUSE_GAP else PHRASE_GAP)

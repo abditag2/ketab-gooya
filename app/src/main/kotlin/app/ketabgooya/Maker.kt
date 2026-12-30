@@ -25,7 +25,7 @@ import app.ketabgooya.book.TextFiles
 import app.ketabgooya.voice.Breaths
 import app.ketabgooya.voice.EnglishPhonemizer
 import app.ketabgooya.voice.FrontEnd
-import app.ketabgooya.voice.Pronouncer
+import app.ketabgooya.voice.Reader
 import app.ketabgooya.voice.Voice
 import io.github.saeidh.ketab.core.book.BookModels
 import kotlinx.coroutines.CancellationException
@@ -60,7 +60,7 @@ object Models {
   fun voice(context: Context): Voice {
     val dir = dir(context)
     val breaths = File(dir, "breaths.tsv").takeIf { it.exists() }?.useLines { Breaths(it) }
-    return Voice(dir, FrontEnd(Pronouncer(dir, threads), context.library.corrections.value, breaths) { EnglishPhonemizer.loadFromAssets(context) }, threads)
+    return Voice(dir, FrontEnd(Reader(dir, threads), context.library.corrections.value, breaths) { EnglishPhonemizer.loadFromAssets(context) }, threads)
   }
 }
 
@@ -223,7 +223,7 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
       for ((k, u) in lines.withIndex()) {
         if (!running(book) || textFirst(book, draft)) return null
         spoken.append((out.seconds * 1000).toInt()).append('\t').append(u.text.replace('\n', ' ')).append(if (u.pauseMs == SpeechText.PAUSE_PARAGRAPH) "\t¶\n" else "\n")
-        out.write(voice.speak(u.text))
+        out.write(voice.speak(u.text, u.before, u.after))
         out.silence(u.pauseMs)
         if (out.length >= TAKE) out.keep(spoken.toString())
         onPart((all.size - lines.size + k + 1.0) / all.size)
