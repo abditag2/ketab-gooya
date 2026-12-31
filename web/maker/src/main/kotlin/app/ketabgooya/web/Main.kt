@@ -68,10 +68,12 @@ private fun make(kind: String, source: File, folder: File, assets: File, threads
     FrontEnd(Reader(models, threads), { emptyMap() }, breaths) { EnglishPhonemizer.loadFromAssets(Context(Assets(assets))) }
   }
   val voice by lazy { Voice(models, front, threads) }
+  var pages = 0  // of a PDF; 0: not known yet
+  var page = 0  // read so far
   var read = if (draft.complete) 1.0 else 0.0  // share of the pages
   var known = read  // share of the book whose text is in the draft
   var spoken = 0.0  // letters
-  fun progress() = tell("progress" to (READING * read + (1 - READING) * spoken * known / maxOf(1, draft.letters)).coerceIn(0.0, 0.99))
+  fun progress() = tell("progress" to (READING * read + (1 - READING) * spoken * known / maxOf(1, draft.letters)).coerceIn(0.0, 0.99), "page" to page, "pages" to pages)
 
   var next = 0
   while (true) {
@@ -111,6 +113,8 @@ private fun make(kind: String, source: File, folder: File, assets: File, threads
     } else {
       pdf.read(draft, { reader ?: readers(models, text, threads).also { reader = it } }) { done, total ->
         read = done.toDouble() / total
+        page = done
+        pages = total
         progress()
         true
       }

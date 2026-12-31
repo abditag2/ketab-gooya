@@ -54,7 +54,7 @@ people = People(DATA)
 ID = re.compile(r"[A-Za-z0-9_-]{22}")
 FILES = {"index.html": "text/html; charset=utf-8", "app.js": "text/javascript; charset=utf-8", "config.js": "text/javascript; charset=utf-8", "style.css": "text/css; charset=utf-8",
          "robots.txt": "text/plain", "icon.svg": "image/svg+xml", "vazirmatn.woff2": "font/woff2", "vazirmatn-bold.woff2": "font/woff2",
-         "landing.js": "text/javascript; charset=utf-8", "voice.mp3": "audio/mpeg"}
+         "landing.js": "text/javascript; charset=utf-8", "window.js": "text/javascript; charset=utf-8", "voice.mp3": "audio/mpeg"}
 
 lock = threading.RLock()  # for the states and the running maker
 guesses = threading.Lock()  # one wrong code a second, for all together
@@ -198,7 +198,7 @@ def make(id):
                     change(id, chapters=now["chapters"][: fact["chapter"]] + [{"title": fact["title"], "seconds": round(fact["seconds"], 1)}], worked=worked)
             elif "progress" in fact and time.time() - saved > 2:
                 saved = time.time()
-                change(id, progress=round(fact["progress"], 4), worked=worked)
+                change(id, progress=round(fact["progress"], 4), worked=worked, page=fact.get("page", 0), pages=fact.get("pages", 0))
             elif "error" in fact:
                 error = fact["error"]
                 say(id[:4], "the maker stopped:", fact["error"], fact["type"])
@@ -311,7 +311,7 @@ class Handler(BaseHTTPRequestHandler):
                 s = self.book(id)
                 line = waiting()
                 p = s["progress"]
-                self.json({k: s[k] for k in ("state", "title", "progress", "chapters", "error") if k in s} | {
+                self.json({k: s[k] for k in ("state", "title", "progress", "chapters", "error", "page", "pages") if k in s} | {
                     "ahead": line.index(id) if id in line else 0,
                     "left": round(s["worked"] * (1 - p) / p) if p > 0.03 and s["state"] == "making" else None,
                     "until": s["finished"] + KEEP_DAYS * 86400 if "finished" in s else None,
