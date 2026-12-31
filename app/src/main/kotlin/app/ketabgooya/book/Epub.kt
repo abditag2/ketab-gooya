@@ -7,7 +7,7 @@ import java.util.zip.ZipOutputStream
 
 /** Writes the clean text of a book as an EPUB 3 file, with an EPUB 2 table of contents for old readers. */
 object Epub {
-  private val PIECE = Regex("^(.*) \\(([۰-۹]+)\\)$")
+  private val PIECE = Regex("^(.*)(?: \\(|، قسمت )([۰-۹]+)\\)?$")
 
   /** Chapters as printed: those cut in pieces for the sake of the audio are whole again. */
   fun whole(chapters: List<Chapter>): List<Chapter> {
@@ -35,6 +35,8 @@ object Epub {
     fun add(name: String, text: String) = add(name, text.trimIndent().toByteArray())
 
     val list = whole(chapters)
+    val persian = list.any(Chapter::persian)
+    val dir = if (persian) "rtl" else "ltr"
     val name = clean(title)
     fun file(i: Int) = "chapter-${i + 1}.xhtml"
     add("mimetype", "application/epub+zip".toByteArray(), plain = true)  // has to be first and not compressed
@@ -44,7 +46,7 @@ object Epub {
     if (cover != null) add("book/cover.png", cover)
     for ((i, c) in list.withIndex()) {
       val body = if (c.paragraphs.firstOrNull()?.take(80) == c.title) c.paragraphs.drop(1) else c.paragraphs
-      add("book/${file(i)}", page(c.title, "<h1>${clean(c.title)}</h1>\n" + body.joinToString("\n") { "<p>${clean(it)}</p>" }))
+      add("book/${file(i)}", page(c.title, "<h1>${clean(c.title)}</h1>\n" + body.joinToString("\n") { "<p>${clean(it)}</p>" }, c.persian))
     }
     add("book/nav.xhtml", page(title, "<nav epub:type=\"toc\"><h1>فهرست</h1><ol>" + list.withIndex().joinToString("") { (i, c) -> "<li><a href=\"${file(i)}\">${clean(c.title)}</a></li>" } + "</ol></nav>"))
     add("book/toc.ncx", """<?xml version="1.0" encoding="UTF-8"?>
@@ -52,18 +54,18 @@ object Epub {
       list.withIndex().joinToString("") { (i, c) -> "<navPoint id=\"n$i\" playOrder=\"${i + 1}\"><navLabel><text>${clean(c.title)}</text></navLabel><content src=\"${file(i)}\"/></navPoint>" } + "</navMap></ncx>")
     val now = java.time.Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS)
     add("book/book.opf", """<?xml version="1.0" encoding="UTF-8"?>
-      <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id" xml:lang="fa" dir="rtl"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
-      <dc:identifier id="id">urn:uuid:$id</dc:identifier><dc:title>$name</dc:title><dc:language>fa</dc:language><meta property="dcterms:modified">$now</meta>""" +
+      <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="id" xml:lang="${if (persian) "fa" else "en"}" dir="$dir"><metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
+      <dc:identifier id="id">urn:uuid:$id</dc:identifier><dc:title>$name</dc:title><dc:language>${if (persian) "fa" else "en"}</dc:language><meta property="dcterms:modified">$now</meta>""" +
       (if (cover != null) "<meta name=\"cover\" content=\"cover\"/>" else "") + "</metadata><manifest>" +
       (if (cover != null) "<item id=\"cover\" href=\"cover.png\" media-type=\"image/png\" properties=\"cover-image\"/>" else "") +
       "<item id=\"css\" href=\"style.css\" media-type=\"text/css\"/><item id=\"nav\" href=\"nav.xhtml\" media-type=\"application/xhtml+xml\" properties=\"nav\"/><item id=\"ncx\" href=\"toc.ncx\" media-type=\"application/x-dtbncx+xml\"/>" +
       list.indices.joinToString("") { "<item id=\"c$it\" href=\"${file(it)}\" media-type=\"application/xhtml+xml\"/>" } +
-      "</manifest><spine toc=\"ncx\" page-progression-direction=\"rtl\">" + list.indices.joinToString("") { "<itemref idref=\"c$it\"/>" } + "</spine></package>")
+      "</manifest><spine toc=\"ncx\" page-progression-direction=\"$dir\">" + list.indices.joinToString("") { "<itemref idref=\"c$it\"/>" } + "</spine></package>")
   }
 
-  private fun page(title: String, body: String) = """<?xml version="1.0" encoding="UTF-8"?>
+  private fun page(title: String, body: String, persian: Boolean = true) = """<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE html>
-<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" xml:lang="fa" lang="fa" dir="rtl"><head><title>${clean(title)}</title><link rel="stylesheet" type="text/css" href="style.css"/></head>
+<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" ${if (persian) "xml:lang=\"fa\" lang=\"fa\" dir=\"rtl\"" else "dir=\"ltr\""}><head><title>${clean(title)}</title><link rel="stylesheet" type="text/css" href="style.css"/></head>
 <body>$body</body></html>"""
 
   /** Text that is safe in XML: what a broken PDF gives may hold characters that XML forbids. */

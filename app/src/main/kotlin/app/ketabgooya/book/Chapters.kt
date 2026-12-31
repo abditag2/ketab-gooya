@@ -10,6 +10,9 @@ sealed interface Part {
 
 data class Chapter(val title: String, val paragraphs: List<String>) {
   val letters get() = paragraphs.sumOf { it.length }
+
+  /** Only Persian is read aloud. */
+  val persian by lazy { Language.isPersian(paragraphs.joinToString(" ")) != false }
 }
 
 /**
@@ -48,7 +51,24 @@ class Chapters {
       piece++
     }
     body += text  // the heading is read aloud too
+    out += turn()
     return out
+  }
+
+  /** Where the book changes from Persian to another language or back, and stays there, a chapter ends: some editions have the original behind the translation. */
+  private fun turn(): List<Chapter> {
+    val now = Language.isPersian(body.last()) ?: return emptyList()
+    val latin = !Language.isArabicScript(body.last())
+    val from = body.indexOfLast { Language.isPersian(it) == !now || latin && Language.isArabicScript(it) } + 1  // a book's last words may be too few to tell by
+    val before = body.take(from).joinToString(" ")
+    if (body.drop(from).sumOf { it.length } < TURN || before.length < MIN_CHARS || Language.isPersian(before) != !now) return emptyList()
+    val rest = body.drop(from)
+    while (body.size > from) body.removeAt(body.size - 1)
+    return close().also {
+      title = if (now) "" else FOREIGN
+      piece = 0
+      body += rest
+    }
   }
 
   fun finish(): List<Chapter> = close()
@@ -58,7 +78,7 @@ class Chapters {
     count++
     val name = when {
       title.isEmpty() -> "بخش ${SpeechText.persianDigits(count)}"
-      piece > 0 -> "${title.take(80)} (${SpeechText.persianDigits(piece)})"
+      piece > 0 -> "${title.take(80)}، قسمت ${SpeechText.persianDigits(piece)}"
       else -> title.take(80)
     }
     val c = Chapter(name, body.toList())
@@ -70,6 +90,9 @@ class Chapters {
     const val MIN_CHARS = 600        // shorter "chapters" (a title page, a stray heading) join the next one
     const val FIRST_CHARS = 6000     // about seven minutes
     const val MAX_CHARS = 24_000     // about half an hour of speech
+
+    const val TURN = 1000            // this much in another language is no quotation
+    const val FOREIGN = "متن غیرفارسی"
 
     private val SOURCES = Regex(
       "[\\d۰-۹.\\-–ـ\\s]*((فهرست )?(منابع|م[اآ]خذ)( و (م[اآ]خذ|منابع))?|کتاب[\\s\u200c]?نامه|کتاب[\\s\u200c]?شناسی|(sources|references|bibliography|works cited)( (in )?\\w+)?)[\\s:.]*",

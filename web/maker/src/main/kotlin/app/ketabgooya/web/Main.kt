@@ -4,6 +4,7 @@ import ai.onnxruntime.OrtEnvironment
 import android.content.Assets
 import android.content.Context
 import app.ketabgooya.book.Draft
+import app.ketabgooya.book.Epub
 import app.ketabgooya.book.PdfBook
 import app.ketabgooya.book.SpeechText
 import app.ketabgooya.book.TextFiles
@@ -22,6 +23,7 @@ import java.io.File
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.UUID
 import kotlin.system.exitProcess
 
 /**
@@ -75,10 +77,11 @@ private fun make(kind: String, source: File, folder: File, assets: File, threads
   var spoken = 0.0  // letters
   fun progress() = tell("progress" to (READING * read + (1 - READING) * spoken * known / maxOf(1, draft.letters)).coerceIn(0.0, 0.99), "page" to page, "pages" to pages)
 
+  if (draft.complete && !File(folder, "book.epub").exists()) giveText(kind, source, folder, draft)
   var next = 0
   while (true) {
-    while (next < draft.chapters.size) {
-      val chapter = draft.chapters[next]
+    while (next < draft.spoken.size) {
+      val chapter = draft.spoken[next]
       val name = "%04d".format(next)
       if (!File(audio, "$name.mp3").exists()) {
         val before = spoken
@@ -121,8 +124,18 @@ private fun make(kind: String, source: File, folder: File, assets: File, threads
       known = if (draft.complete) 1.0 else read
     }
     if (draft.complete && draft.chapters.isEmpty()) throw NothingToRead()
+    if (draft.complete) giveText(kind, source, folder, draft)
   }
-  tell("done" to true, "chapters" to draft.chapters.size, "letters" to draft.letters)
+  tell("done" to true, "chapters" to draft.spoken.size, "letters" to draft.letters)
+}
+
+/** FOLDER/book.epub, for reading apps. Its title is in TITLE. */
+private fun giveText(kind: String, source: File, folder: File, draft: Draft) {
+  val part = File(folder, "book.epub.part")
+  if (kind == "epub") source.copyTo(part, overwrite = true)
+  else part.outputStream().use { Epub.write(it, UUID.randomUUID().toString(), System.getenv("TITLE") ?: "کتاب", draft.chapters, null) }
+  check(part.renameTo(File(folder, "book.epub")))
+  tell("text" to true, "foreign" to (draft.spoken.size < draft.chapters.size))
 }
 
 /**
