@@ -1,7 +1,9 @@
 package app.ketabgooya.voice
 
+import kotlin.math.PI
 import kotlin.math.min
 import kotlin.math.sqrt
+import kotlin.math.tan
 
 /** The voice waits about a second before each phrase and sometimes inside one; a reader does not. */
 object Silence {
@@ -40,6 +42,27 @@ object Silence {
     for (i in 0 until fade) {
       out[i] *= i / fade.toFloat()
       out[out.lastIndex - i] *= i / fade.toFloat()
+    }
+    return out
+  }
+
+  /** Takes away what is lower than any voice: with time left after a short text, a model may fill it with a rumble (a Butterworth filter of the 4th order, 75 Hz). */
+  fun rumble(x: FloatArray): FloatArray {
+    val out = x.copyOf()
+    val k = tan(PI * 75 / Voice.SAMPLE_RATE)
+    for (q in doubleArrayOf(0.5412, 1.3066)) {
+      val n = 1 / (1 + k / q + k * k)
+      val a1 = 2 * (k * k - 1) * n
+      val a2 = (1 - k / q + k * k) * n
+      var z1 = 0.0
+      var z2 = 0.0
+      for (i in out.indices) {
+        val v = out[i].toDouble()
+        val y = n * v + z1
+        z1 = -2 * n * v - a1 * y + z2
+        z2 = n * v - a2 * y
+        out[i] = y.toFloat()
+      }
     }
     return out
   }

@@ -38,7 +38,7 @@ android {
   }
   buildFeatures { compose = true; buildConfig = true }
   androidResources {
-    noCompress += listOf("onnx")
+    noCompress += listOf("onnx", "data")
     ignoreAssetsPatterns += listOf("!g2p_encoder.onnx", "!g2p_decoder.onnx", "!words.tsv")  // only the iPhone app still reads with these
   }
   packaging { jniLibs.useLegacyPackaging = true }

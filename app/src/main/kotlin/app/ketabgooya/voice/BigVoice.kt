@@ -14,44 +14,75 @@ import kotlin.math.ln
  * The voice that says exactly what is written: OmniVoice (CC BY-NC 4.0, non-commercial), taught on one Persian narrator (Mana-TTS, CC0) to obey the
  * vowels and ezafes that [Marks] writes into the text. It begins with silence of the right length and fills it in a few rounds, the surest sounds first.
  */
-class BigVoice(dir: File, private val front: FrontEnd, threads: Int) : AutoCloseable {
+class BigVoice(dir: File, private val front: FrontEnd, threads: Int) : Narrator {
   private val net = Onnx.session(File(dir, "big_voice.onnx"), threads)
   private val sound = Onnx.session(File(dir, "big_sound.onnx"), threads)
   private val pieces = BytePieces(File(dir, "big_tokens.txt"))
+  private val lead = File(dir, "big_lead.txt").readLines().let { l -> Lead(l[0], l.drop(1).map { it.split(",").map(String::toInt).toIntArray() }) }
   private val random = Random(7)
+  private val alone = Any()
+  private var closed = false
 
-  /** Says one utterance as 24 kHz mono samples. [before] and [after]: what stands around it in its paragraph. */
-  fun speak(text: String, before: String = "", after: String = ""): FloatArray {
-    val marked = front.marked(text, before, after)
+  override fun speak(text: String, before: String, after: String) = say(front.marked(text, before, after))
+
+  override fun word(written: String, signs: List<Int>) = synchronized(alone) { if (closed) FloatArray(0) else say(Marks.write(written, signs)) }
+
+  private fun say(marked: String): FloatArray {
     if (marked.none { it.isLetterOrDigit() }) return FloatArray(0)
-    val tokens = tokens(marked)
-    return LongArray(LAYERS * tokens[0].size) { tokens[it / tokens[0].size][it % tokens[0].size].toLong() }.let { flat ->
-      Onnx.longs(flat, 1, LAYERS.toLong(), tokens[0].size.toLong()).use { x -> sound.run(mapOf("sound" to x)).use { Silence.trim(Voice.level((it.get(0) as OnnxTensor).toFloats()), PAUSE) } }
+    if (frames(marked) >= SHORT) return sound(tokens(marked))
+    // A word or two alone may come out as a rumble or as silence. It is said again until there is a voice, at last going on from a sentence of the narrator, which
+    // helps most and takes longest.
+    var best = FloatArray(0)
+    var most = -1
+    for (i in 1..TRIES) {
+      val x = sound(tokens(marked, lead.takeIf { i > ALONE }))
+      val heights = Pitch.of(x)
+      val hers = heights.count { it in HERS }
+      if (hers > most) {
+        best = x
+        most = hers
+      }
+      if (hers >= 3 + marked.count { it.isLetter() } && heights.sorted()[heights.size / 2] in HERS) break
+    }
+    return best
+  }
+
+  private fun sound(tokens: Array<IntArray>): FloatArray {
+    val n = tokens[0].size
+    return Onnx.longs(LongArray(LAYERS * n) { tokens[it / n][it % n].toLong() }, 1, LAYERS.toLong(), n.toLong()).use { x ->
+      sound.run(mapOf("sound" to x)).use { Silence.trim(Voice.level(Silence.rumble((it.get(0) as OnnxTensor).toFloats())), PAUSE) }
     }
   }
 
-  private fun tokens(text: String): Array<IntArray> {
+  /** A sentence as the narrator said it: its text and its sounds, layer by layer. */
+  private class Lead(val text: String, val sound: List<IntArray>)
+
+  /** The sounds of [text], after those of [lead] if there is one. */
+  private fun tokens(text: String, lead: Lead? = null): Array<IntArray> {
     val n = frames(text)
-    val ids = pieces.of(HEAD) + pieces.of("<|text_start|>$text<|text_end|>")
+    val first = lead?.sound?.get(0)?.size ?: 0
+    val ids = pieces.of(if (lead == null) HEAD else "<|denoise|>$HEAD") + pieces.of("<|text_start|>${lead?.let { it.text + " " }.orEmpty()}$text<|text_end|>")
     val x = Array(LAYERS) { IntArray(n) { EMPTY } }
     var left = LAYERS * n
     Onnx.longs(LongArray(ids.size) { ids[it].toLong() }, 1, ids.size.toLong()).use { words ->
       for (round in 0 until ROUNDS) {
-        val flat = LongArray(LAYERS * n) { x[it / n][it % n].toLong() }
-        val (pick, sure) = Onnx.longs(flat, 1, LAYERS.toLong(), n.toLong()).use { s ->
+        val all = first + n
+        val flat = LongArray(LAYERS * all) { val k = it % all; (if (k < first) lead!!.sound[it / all][k] else x[it / all][k - first]).toLong() }
+        val (pick, sure) = Onnx.longs(flat, 1, LAYERS.toLong(), all.toLong()).use { s ->
           net.run(mapOf("text" to words, "sound" to s)).use { r -> r.tensor("pick").longBuffer.let { b -> LongArray(b.remaining()).also { b.get(it) } } to r.tensor("sure").toFloats() }
         }
         val many = if (round == ROUNDS - 1) left else minOf(left, ceil(LAYERS * n * (share(round + 1) - share(round))).toInt())
         // The first of the eight layers first, and some chance: without it the voice is flat.
-        val order = DoubleArray(LAYERS * n) { i -> sure[i] / 5.0 - i / n - ln(-ln(random.nextDouble() + 1e-10) + 1e-10) }
-        flat.indices.filter { flat[it] == EMPTY.toLong() }.sortedByDescending { order[it] }.take(many).forEach { x[it / n][it % n] = pick[it].toInt() }
+        val order = DoubleArray(LAYERS * n) { i -> sure[i / n * all + first + i % n] / 5.0 - i / n - ln(-ln(random.nextDouble() + 1e-10) + 1e-10) }
+        order.indices.filter { x[it / n][it % n] == EMPTY }.sortedByDescending { order[it] }.take(many).forEach { x[it / n][it % n] = pick[it / n * all + first + it % n].toInt() }
         left -= many
       }
     }
     return x
   }
 
-  override fun close() {
+  override fun close() = synchronized(alone) {
+    closed = true
     net.close()
     sound.close()
     front.close()
@@ -62,6 +93,10 @@ class BigVoice(dir: File, private val front: FrontEnd, threads: Int) : AutoClose
     private const val EMPTY = 1024
     private const val ROUNDS = 8
     private const val PACE = 0.55  // [weight] in a frame of 40 ms, as the narrator read
+    private const val SHORT = 50  // frames, 2 seconds: the narrator's lessons had few texts as short
+    private const val TRIES = 5
+    private const val ALONE = 2  // of them
+    private val HERS = 130.0..250.0  // Hz
     private const val PAUSE = 60  // hundredths of a second: at a comma it may be silent this long
     private const val HEAD = "<|lang_start|>fa<|lang_end|><|instruct_start|>None<|instruct_end|>"
 

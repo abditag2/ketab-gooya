@@ -8,10 +8,10 @@ import app.ketabgooya.book.Epub
 import app.ketabgooya.book.PdfBook
 import app.ketabgooya.book.SpeechText
 import app.ketabgooya.book.TextFiles
-import app.ketabgooya.voice.BigVoice
 import app.ketabgooya.voice.Breaths
 import app.ketabgooya.voice.EnglishPhonemizer
 import app.ketabgooya.voice.FrontEnd
+import app.ketabgooya.voice.Narrator
 import app.ketabgooya.voice.Reader
 import app.ketabgooya.voice.Voice
 import io.github.saeidh.ketab.core.KetabOcr
@@ -70,10 +70,7 @@ private fun make(kind: String, source: File, folder: File, assets: File, threads
     val breaths = File(models, "breaths.tsv").useLines { Breaths(it) }
     FrontEnd(Reader(models, threads), { emptyMap() }, breaths) { EnglishPhonemizer.loadFromAssets(Context(Assets(assets))) }
   }
-  val speak: (String, String, String) -> FloatArray by lazy {
-    if (File(models, "big_voice.onnx").exists()) BigVoice(models, front, threads).let { v -> { text, before, after -> v.speak(text, before, after) } }
-    else Voice(models, front, threads).let { v -> { text, before, after -> v.speak(text, before, after) } }
-  }
+  val voice by lazy { Narrator.open(models, front, threads) }
   var pages = 0  // of a PDF; 0: not known yet
   var page = 0  // read so far
   var read = if (draft.complete) 1.0 else 0.0  // share of the pages
@@ -97,7 +94,7 @@ private fun make(kind: String, source: File, folder: File, assets: File, threads
           lines.forEachIndexed { i, (paragraph, u) ->
             val said = front.clauses(u.text, u.before, u.after).joinToString(" | ")
             sentences.put(JSONObject().put("at", Math.round(out.seconds * 100) / 100.0).put("paragraph", paragraph).put("text", u.text).put("said", said))
-            out.write(speak(u.text, u.before, u.after))
+            out.write(voice.speak(u.text, u.before, u.after))
             out.silence(u.pauseMs)
             spoken = before + chapter.letters * (i + 1.0) / lines.size
             progress()
