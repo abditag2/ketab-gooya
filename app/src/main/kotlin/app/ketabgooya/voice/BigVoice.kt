@@ -35,7 +35,7 @@ class BigVoice(dir: File, private val front: FrontEnd, threads: Int) : Narrator 
     var best = FloatArray(0)
     var most = -1
     for (i in 1..TRIES) {
-      val x = sound(tokens(marked, lead.takeIf { i > ALONE }))
+      val x = sound(tokens(marked, after = i > ALONE))
       val heights = Pitch.of(x)
       val hers = heights.count { it in HERS }
       if (hers > most) {
@@ -49,25 +49,29 @@ class BigVoice(dir: File, private val front: FrontEnd, threads: Int) : Narrator 
 
   private fun sound(tokens: Array<IntArray>): FloatArray {
     val n = tokens[0].size
+    val speech = ROOM * FRAME - KEPT
     return Onnx.longs(LongArray(LAYERS * n) { tokens[it / n][it % n].toLong() }, 1, LAYERS.toLong(), n.toLong()).use { x ->
-      sound.run(mapOf("sound" to x)).use { Silence.trim(Voice.level(Silence.rumble((it.get(0) as OnnxTensor).toFloats())), PAUSE) }
+      sound.run(mapOf("sound" to x)).use { Silence.trim(Voice.level(Silence.rumble((it.get(0) as OnnxTensor).toFloats().let { y -> y.copyOfRange(speech, y.size) })), PAUSE) }
     }
   }
 
   /** A sentence as the narrator said it: its text and its sounds, layer by layer. */
   private class Lead(val text: String, val sound: List<IntArray>)
 
-  /** The sounds of [text], after those of [lead] if there is one. */
-  private fun tokens(text: String, lead: Lead? = null): Array<IntArray> {
+  /**
+   * The sounds of [text], with the quiet room before them in which the narrator began [lead]; without it the voice comes in in the middle of the first
+   * letter. [after]: they go on from the whole of [lead].
+   */
+  private fun tokens(text: String, after: Boolean = false): Array<IntArray> {
     val n = frames(text)
-    val first = lead?.sound?.get(0)?.size ?: 0
-    val ids = pieces.of(if (lead == null) HEAD else "<|denoise|>$HEAD") + pieces.of("<|text_start|>${lead?.let { it.text + " " }.orEmpty()}$text<|text_end|>")
+    val first = if (after) lead.sound[0].size else ROOM
+    val ids = pieces.of(if (after) "<|denoise|>$HEAD" else HEAD) + pieces.of("<|text_start|>${if (after) lead.text + " " else ""}$text<|text_end|>")
     val x = Array(LAYERS) { IntArray(n) { EMPTY } }
     var left = LAYERS * n
     Onnx.longs(LongArray(ids.size) { ids[it].toLong() }, 1, ids.size.toLong()).use { words ->
       for (round in 0 until ROUNDS) {
         val all = first + n
-        val flat = LongArray(LAYERS * all) { val k = it % all; (if (k < first) lead!!.sound[it / all][k] else x[it / all][k - first]).toLong() }
+        val flat = LongArray(LAYERS * all) { val k = it % all; (if (k < first) lead.sound[it / all][k] else x[it / all][k - first]).toLong() }
         val (pick, sure) = Onnx.longs(flat, 1, LAYERS.toLong(), all.toLong()).use { s ->
           net.run(mapOf("text" to words, "sound" to s)).use { r -> r.tensor("pick").longBuffer.let { b -> LongArray(b.remaining()).also { b.get(it) } } to r.tensor("sure").toFloats() }
         }
@@ -78,7 +82,7 @@ class BigVoice(dir: File, private val front: FrontEnd, threads: Int) : Narrator 
         left -= many
       }
     }
-    return x
+    return Array(LAYERS) { lead.sound[it].copyOf(ROOM) + x[it] }
   }
 
   override fun close() = synchronized(alone) {
@@ -92,6 +96,9 @@ class BigVoice(dir: File, private val front: FrontEnd, threads: Int) : Narrator 
     private const val LAYERS = 8
     private const val EMPTY = 1024
     private const val ROUNDS = 8
+    private const val FRAME = 960  // samples
+    private const val ROOM = 4  // frames of the quiet room before the narrator speaks; with 8 a stray word may come first
+    private const val KEPT = 720  // samples of it that are heard
     private const val PACE = 0.55  // [weight] in a frame of 40 ms, as the narrator read
     private const val SHORT = 50  // frames, 2 seconds: the narrator's lessons had few texts as short
     private const val TRIES = 5
