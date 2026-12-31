@@ -25,6 +25,8 @@ class BigVoice(dir: File, private val front: FrontEnd, threads: Int) : Narrator 
 
   override fun speak(text: String, before: String, after: String) = say(front.marked(text, before, after))
 
+  override fun read(marked: String) = say(marked)
+
   override fun word(written: String, signs: List<Int>) = synchronized(alone) { if (closed) FloatArray(0) else say(Marks.write(written, signs)) }
 
   private fun say(marked: String): FloatArray {

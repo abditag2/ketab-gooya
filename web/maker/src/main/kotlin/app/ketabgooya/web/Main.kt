@@ -3,6 +3,7 @@ package app.ketabgooya.web
 import ai.onnxruntime.OrtEnvironment
 import android.content.Assets
 import android.content.Context
+import app.ketabgooya.book.Chapter
 import app.ketabgooya.book.Draft
 import app.ketabgooya.book.Epub
 import app.ketabgooya.book.PdfBook
@@ -30,7 +31,9 @@ import kotlin.system.exitProcess
 /**
  * Makes one book, as the app's Maker does: `maker KIND BOOK FOLDER ASSETS THREADS`, KIND being pdf, epub or txt.
  * Every chapter becomes FOLDER/audio/0000.wav, and 0000.json with its sentences: when each begins, its words, and how the voice was told to say them. One that is there already as .mp3 is not made again. What has been read is
- * kept in FOLDER/text. Tells the server how far it is in lines of JSON; nothing of the book goes anywhere else.
+ * kept in FOLDER/text. With READ=only it speaks nothing and writes FOLDER/text/0000-read.json, the chapter's sentences with the vowels that the reader gives
+ * them; where such a file is, its sentences are spoken as they stand there, so somebody may go over them in between. Tells the server how far it is in
+ * lines of JSON; nothing of the book goes anywhere else.
  */
 fun main(args: Array<String>) {
   val (kind, book, folder, assets) = args
@@ -56,6 +59,11 @@ private fun tell(vararg facts: Pair<String, Any>) {
   println(JSONObject(facts.toMap()).toString())
   if (System.out.checkError()) exitProcess(1)  // the server is gone; it makes the book on when it is back
 }
+
+private val READ_ONLY = System.getenv("READ") == "only"
+
+/** The chapter as it is spoken: the number of the paragraph and the sentence, or a part of a long one. */
+private fun lines(chapter: Chapter) = chapter.paragraphs.flatMapIndexed { p, text -> SpeechText.utterances(text).map { p to it } }
 
 private const val READING = 0.2  // reading's share of the work, as in the app
 
@@ -84,17 +92,21 @@ private fun make(kind: String, source: File, folder: File, assets: File, threads
     while (next < draft.spoken.size) {
       val chapter = draft.spoken[next]
       val name = "%04d".format(next)
-      if (!File(audio, "$name.mp3").exists()) {
+      if (READ_ONLY) {
+        val read = lines(chapter).map { (paragraph, u) -> JSONObject().put("paragraph", paragraph).put("text", u.text).put("marked", front.marked(u.text, u.before, u.after)) }
+        File(text, "$name-read.json").writeText(JSONArray(read).toString())
+      } else if (!File(audio, "$name.mp3").exists()) {
         val before = spoken
         val wav = File(audio, "$name.wav")
         val sentences = JSONArray()
         val seconds = Wav(File(audio, "$name.part")).use { out ->
           out.silence(300)
-          val lines = chapter.paragraphs.flatMapIndexed { p, text -> SpeechText.utterances(text).map { p to it } }
+          val lines = lines(chapter)
+          val given = File(text, "$name-read.json").takeIf { it.exists() }?.let { JSONArray(it.readText()) }?.takeIf { it.length() == lines.size }
           lines.forEachIndexed { i, (paragraph, u) ->
             val said = front.clauses(u.text, u.before, u.after).joinToString(" | ")
             sentences.put(JSONObject().put("at", Math.round(out.seconds * 100) / 100.0).put("paragraph", paragraph).put("text", u.text).put("said", said))
-            out.write(voice.speak(u.text, u.before, u.after))
+            out.write(given?.getJSONObject(i)?.takeIf { it.getString("text") == u.text }?.let { voice.read(it.getString("marked")) } ?: voice.speak(u.text, u.before, u.after))
             out.silence(u.pauseMs)
             spoken = before + chapter.letters * (i + 1.0) / lines.size
             progress()
