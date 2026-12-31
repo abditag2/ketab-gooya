@@ -62,7 +62,7 @@ fun GuideScreen(onClose: () -> Unit) {
 @Composable
 fun Steps() = Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
   Step(Icons.Outlined.FileOpen, "۱. کتاب را انتخاب کنید", "یک فایل PDF، EPUB یا متنی که در گوشی دارید، یا یکی از کتاب‌های نمونه.")
-  Step(Icons.Outlined.HourglassTop, "۲. کمی صبر کنید", "ساختن صدا زمان می‌برد. برنامه را نبندید؛ فصل اول زودتر از بقیه آماده می‌شود.")
+  Step(Icons.Outlined.HourglassTop, "۲. کمی صبر کنید", "ساختن صدا چند ساعت طول می‌کشد. شب گوشی را به شارژ بزنید و برنامه را نبندید؛ فصل اول زودتر از بقیه آماده می‌شود.")
   Step(Icons.Outlined.Headphones, "۳. گوش کنید", "هر وقت برگردید، از همان‌جا که بودید ادامه می‌دهد.")
 }
 

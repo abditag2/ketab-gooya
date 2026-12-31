@@ -2,6 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
   <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
   <uses-permission android:name="android.permission.WAKE_LOCK" />
   <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -47,8 +48,11 @@
 
     <service
       android:name="androidx.work.impl.foreground.SystemForegroundService"
-      android:foregroundServiceType="dataSync"
-      tools:node="merge" />
+      android:foregroundServiceType="dataSync|specialUse"
+      tools:node="merge">
+      <!-- Since Android 15 a service of any other fitting kind is ended after six hours; a book may take the whole night. -->
+      <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Reads a book aloud into sound files, on the phone alone; that takes hours" />
+    </service>
 
     <!-- The ONNX Runtime library brings telemetry that would report to Microsoft. This app does not do that: the part is taken out here, and switched off in App. -->
     <provider
