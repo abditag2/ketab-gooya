@@ -10,6 +10,7 @@ object Marks {
   private const val LONG_A = 1  // places in Reader.VOWELS
   private const val A = 2
   private const val O = 5
+  private const val U = 6
   private val VOWEL = mapOf(A to '\u064e', 3 to KASRA, O to '\u064f')
   private val OWN_E = setOf("که", "به", "چه", "نه", "سه")
   private const val PRINTED = "\u064c\u064d\u064e\u064f\u0650\u0651\u0652\u0654\u0670"
@@ -27,6 +28,7 @@ object Marks {
     val name = at.map { word[it] }.joinToString("")
     val letters = at.mapIndexed { k, i -> Letter(word[i], signs[k] / 8, signs[k] % 8) }
     val last = letters.lastIndex
+    if (name.startsWith("خوک") && letters[1].vowel == U) letters[0].vowel = O  // خُوک: nearly all other words in خو have an o or a khā, and the voice says "khok". Other words get worse with it.
     for (k in 1..last) handOver(letters, k, starts = word[at[k] - 1] == HALF_SPACE)
     val out = StringBuilder()
     for ((i, c) in word.withIndex()) {

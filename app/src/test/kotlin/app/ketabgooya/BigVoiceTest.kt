@@ -31,6 +31,8 @@ class BigVoiceTest {
     assertEquals("فوُقُ\u200cالعادِه", Marks.write("فوق\u200cالعاده", listOf(8, 5, 8, 5, 8, 8, 1, 11, 0)))
     assertEquals("دَست\u200cاَنداز", Marks.write("دست\u200cانداز", listOf(10, 8, 8, 10, 8, 8, 1, 8)))
     assertEquals("آشنایی", Marks.write("آشنایی", listOf(9, 8, 9, 0, 8, 4)))
+    assertEquals("خُوک\u200cها", Marks.write("خوک\u200cها", listOf(8, 6, 8, 8, 1)))
+    assertEquals("خوب", Marks.write("خوب", listOf(8, 6, 8)))
   }
 
   @Test fun aSentenceIsMarked() {
