@@ -5,7 +5,7 @@ chapter is ready, or takes the whole book: a ZIP file with an MP3 for every chap
 
 | folder | |
 |---|---|
-| `site/` | the page: plain HTML and JavaScript, nothing to build. `landing.js` is the first page for somebody new; `window.js` draws the covers, windows of old Iranian houses whose light shows how much of the book is ready; `voice.mp3` is our own sentence in the app's voice. Vercel can give it out, and so does the server itself |
+| `site/` | the page: plain HTML and JavaScript, nothing to build. `landing.js` is the first page for somebody new; `window.js` draws the covers, windows of old Iranian houses whose light shows how much of the book is ready; `voice.mp3` is our own sentence in the older voice. Vercel can give it out, and so does the server itself |
 | `server/` | the web server in Python: queue, progress, sound, deleting. `people.py`: who may send books. `pages.py` draws PDF pages. `samples.py`: the books of the shared Google Drive folder, the same as in the app |
 | `maker/` | compiles `app/…/book`, `app/…/voice` and `ocr-core` for a computer, with small stand-ins for what they use of Android |
 | `run.sh` | starts it all; `./run.sh test.py` tries it all with the sample book, in about 3 minutes |
@@ -71,6 +71,9 @@ Nothing reads that file by itself yet. A person can be wrong too, so an answer h
 The sentences belong to the books' authors: keep the file private.
 
 ## How long it takes
+
+With the new voice (`big_voice.onnx`, see [docs/MODELS.md](../docs/MODELS.md)) on the same laptop with 4 threads: **about 2 seconds for a second of speech**, with 1.6 GB of memory.
+A book of 6 hours takes a night (calculated from 5 minutes). Without that file the older voice reads, six times as fast:
 
 Measured on a 2014 laptop (i7-4870HQ) with 2 threads and other work running: an 11-page PDF with 5 minutes 7 seconds of speech took 99 seconds, about **0.32 seconds for a
 second of speech**, with 1 GB of memory. A book of 8 hours would take **about 2.6 hours** (calculated, not tried), and 170 MB as MP3. Books are made one after another.
