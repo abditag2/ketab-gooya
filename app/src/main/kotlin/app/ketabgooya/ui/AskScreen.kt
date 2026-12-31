@@ -198,7 +198,7 @@ private fun SayButton(shown: String, say: Saying) {
     scope.launch {
       busy = true
       try {
-        val sound = withContext(Dispatchers.Default) { voice.word(Reader.said(say.text.toList(), signs)) }
+        val sound = withContext(Dispatchers.Default) { voice.word(say.text, signs) }
         if (sound.isNotEmpty()) play(sound)
       } catch (e: ai.onnxruntime.OrtException) {
         android.util.Log.w("KetabGooya", "a word", e)

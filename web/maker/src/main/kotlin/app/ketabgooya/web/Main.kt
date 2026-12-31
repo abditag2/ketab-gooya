@@ -11,6 +11,7 @@ import app.ketabgooya.book.TextFiles
 import app.ketabgooya.voice.Breaths
 import app.ketabgooya.voice.EnglishPhonemizer
 import app.ketabgooya.voice.FrontEnd
+import app.ketabgooya.voice.Narrator
 import app.ketabgooya.voice.Reader
 import app.ketabgooya.voice.Voice
 import io.github.saeidh.ketab.core.KetabOcr
@@ -69,7 +70,7 @@ private fun make(kind: String, source: File, folder: File, assets: File, threads
     val breaths = File(models, "breaths.tsv").useLines { Breaths(it) }
     FrontEnd(Reader(models, threads), { emptyMap() }, breaths) { EnglishPhonemizer.loadFromAssets(Context(Assets(assets))) }
   }
-  val voice by lazy { Voice(models, front, threads) }
+  val voice by lazy { Narrator.open(models, front, threads) }
   var pages = 0  // of a PDF; 0: not known yet
   var page = 0  // read so far
   var read = if (draft.complete) 1.0 else 0.0  // share of the pages

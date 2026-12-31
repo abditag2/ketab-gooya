@@ -38,8 +38,9 @@ android {
   }
   buildFeatures { compose = true; buildConfig = true }
   androidResources {
-    noCompress += listOf("onnx")
+    noCompress += listOf("onnx", "data")
     ignoreAssetsPatterns += listOf("!g2p_encoder.onnx", "!g2p_decoder.onnx", "!words.tsv")  // only the iPhone app still reads with these
+    if (file("src/main/assets/models/big_voice.onnx").exists()) ignoreAssetsPatterns += listOf("!pocket_flow.onnx", "!pocket_decoder.onnx", "!pocket_text.bin")  // the older voice is not needed then
   }
   packaging { jniLibs.useLegacyPackaging = true }
 }

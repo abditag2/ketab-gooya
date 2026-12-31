@@ -26,6 +26,9 @@ The models are not in this repository, but in the app files (APK) made from it. 
   pocket-tts-farsi-v2                     CC BY-NC 4.0  https://huggingface.co/mehdi-hf/pocket-tts-farsi-v2
     (voice_f.bin was made with it and has the same licence)
     ONNX files by mrfakename. NON-COMMERCIAL: an app file that holds this voice may not be sold.
+  OmniVoice, taught on Mana-TTS (CC0)     CC BY-NC 4.0  https://huggingface.co/k2-fsa/OmniVoice
+    The new voice (big_voice.onnx, big_sound.onnx), NON-COMMERCIAL too. big_lead.txt is a sentence of Mana-TTS, CC0:
+    https://huggingface.co/datasets/MahtaFetrat/Mana-TTS
 
 The iPhone app file (IPA) made from ios/ also holds ONNX Runtime (Microsoft Corporation, MIT,
 https://github.com/microsoft/onnxruntime), taken from the NuGet package Microsoft.ML.OnnxRuntime.

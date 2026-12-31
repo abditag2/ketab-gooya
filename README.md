@@ -89,6 +89,7 @@ The code is under the [Apache License 2.0](LICENSE), like ketab-ocr. It stands o
 | [ketab-ocr](https://github.com/iw4p/ketab-ocr), and its Kotlin port [ketab-ocr-apps](https://github.com/saeid-h/ketab-ocr-apps) | Apache-2.0; MIT and Apache-2.0 |
 | Text preparation and English dictionary: [tiny-ava](https://github.com/mallahyari/tiny-ava) (Mehdi Allahyari) | Apache-2.0 |
 | The voice: [pocket-tts-farsi-v2](https://huggingface.co/mehdi-hf/pocket-tts-farsi-v2) | **CC BY-NC 4.0: the app may not be sold while it holds this voice** |
+| The new voice, on the website: [OmniVoice](https://huggingface.co/k2-fsa/OmniVoice), taught on [Mana-TTS](https://huggingface.co/datasets/MahtaFetrat/Mana-TTS) (CC0) | **CC BY-NC 4.0** |
 | [Homo-GE2PE](https://huggingface.co/MahtaFetrat/Homo-GE2PE-Persian) | MIT |
 | [Vazirmatn](https://github.com/rastikerdar/vazirmatn) | OFL 1.1 |
 

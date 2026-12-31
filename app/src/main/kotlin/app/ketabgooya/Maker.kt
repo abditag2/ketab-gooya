@@ -28,6 +28,7 @@ import app.ketabgooya.book.TextFiles
 import app.ketabgooya.voice.Breaths
 import app.ketabgooya.voice.EnglishPhonemizer
 import app.ketabgooya.voice.FrontEnd
+import app.ketabgooya.voice.Narrator
 import app.ketabgooya.voice.Reader
 import app.ketabgooya.voice.Voice
 import io.github.saeidh.ketab.core.book.BookModels
@@ -41,7 +42,7 @@ import kotlin.math.exp
 
 /** The bundled models as files, which is how ONNX Runtime loads them without filling the Java heap. */
 object Models {
-  const val VERSION = 4  // goes up when the files change
+  const val VERSION = 5  // goes up when the files change
 
   @Synchronized
   fun dir(context: Context): File {
@@ -61,10 +62,10 @@ object Models {
   val threads get() = (Runtime.getRuntime().availableProcessors() / 2).coerceIn(2, 4)
 
   /** [book]: the one whose words are said as its reader answered. */
-  fun voice(context: Context, book: String): Voice {
+  fun voice(context: Context, book: String): Narrator {
     val dir = dir(context)
     val breaths = File(dir, "breaths.tsv").takeIf { it.exists() }?.useLines { Breaths(it) }
-    return Voice(dir, FrontEnd(Reader(dir, threads), { context.words.sayings(book) }, breaths) { EnglishPhonemizer.loadFromAssets(context) }, threads)
+    return Narrator.open(dir, FrontEnd(Reader(dir, threads), { context.words.sayings(book) }, breaths) { EnglishPhonemizer.loadFromAssets(context) }, threads)
   }
 }
 
@@ -120,7 +121,7 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
     val draft = Draft(File(library.textDir(book.id), "chapters.json"))
     val pdf = if (book.kind == "pdf") PdfBook(source, library.textDir(book.id)) else null
     var models: BookModels? = null
-    var voice: Voice? = null
+    var voice: Narrator? = null
     var read = if (draft.complete) 1f else 0f  // share of the pages
     var shown = 0
 
@@ -221,7 +222,7 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
   }
 
   /** The chapter's length in seconds, or null when it was stopped. */
-  private suspend fun speak(book: Book, draft: Draft, index: Int, chapter: Chapter, voice: Voice, onPart: suspend (Double) -> Unit): Double? {
+  private suspend fun speak(book: Book, draft: Draft, index: Int, chapter: Chapter, voice: Narrator, onPart: suspend (Double) -> Unit): Double? {
     val file = library.audio(book.id, index).apply { parentFile!!.mkdirs() }
     val all = chapter.paragraphs.flatMap(SpeechText::utterances)
     Takes(file, Voice.SAMPLE_RATE).use { out ->
@@ -265,8 +266,8 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
     private const val READING = 0.2f  // reading's share of the work
     private const val TAKE = 40.0  // seconds of speech; no more than that is lost when the work is stopped
 
-    /** The voice that is making a book now. It can say a word in between ([Voice.word]); a second one would take too much memory. */
-    var speaker by mutableStateOf<Voice?>(null)
+    /** The voice that is making a book now. It can say a word in between ([Narrator.word]); a second one would take too much memory. */
+    var speaker by mutableStateOf<Narrator?>(null)
       private set
 
     @Volatile private var active = false  // a Maker is at work now, rather than waiting for its turn after a stop

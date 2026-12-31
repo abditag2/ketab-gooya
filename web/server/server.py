@@ -41,13 +41,13 @@ MAKER = HERE.parent / "maker/build/install/maker/bin/maker"
 DATA = Path(os.environ.get("DATA", HERE.parent / "data"))
 PORT = int(os.environ.get("PORT", 8765))
 HOST = os.environ.get("HOST", "127.0.0.1")  # only this computer: the tunnel runs on it
-THREADS = os.environ.get("THREADS", "2")
+THREADS = os.environ.get("THREADS", str(min(4, os.cpu_count() or 2)))
 KEEP_DAYS = float(os.environ.get("KEEP_DAYS", 7))
 MAX_MB = int(os.environ.get("MAX_MB", 60))
 MAX_WAITING = 10
 MIN_FREE_GB = 5
 QUIET = 15 * 60  # seconds without a word from the maker: it hangs
-LONGEST = 24 * 3600  # seconds for one book
+LONGEST = 72 * 3600  # seconds for one book
 MARKS = 300  # words that can be marked in one book
 KINDS = ("extra", "missing", "wrong", "sound")  # an ezafe too many, one that is missing, wrong vowels, sounds bad
 

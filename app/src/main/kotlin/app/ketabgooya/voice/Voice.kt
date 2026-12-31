@@ -17,7 +17,7 @@ import kotlin.math.sqrt
  * رویا, the voice of the app: pocket-tts-farsi-v2 (CC BY-NC 4.0, non-commercial), a language model over sound that makes
  * 80 ms at a time.
  */
-class Voice(dir: File, private val front: FrontEnd, threads: Int) : AutoCloseable {
+class Voice(dir: File, private val front: FrontEnd, threads: Int) : Narrator {
   private val flow = Onnx.session(File(dir, "pocket_flow.onnx"), threads)
   private val mimi = Onnx.session(File(dir, "pocket_decoder.onnx"), threads)
   private val embeddings = File(dir, "pocket_text.bin").readBytes().let { ByteBuffer.wrap(it).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer() }
@@ -34,8 +34,7 @@ class Voice(dir: File, private val front: FrontEnd, threads: Int) : AutoCloseabl
     speaker = step(Onnx.readFloats(File(dir, "voice_f.bin")), null, FloatArray(LATENT))
   }
 
-  /** Says one utterance as 24 kHz mono samples. [before] and [after]: what stands around it in its paragraph. */
-  fun speak(text: String, before: String = "", after: String = ""): FloatArray {
+  override fun speak(text: String, before: String, after: String): FloatArray {
     val parts = mutableListOf<FloatArray>()
     for (clause in Phrases.join(front.clauses(text, before, after), tokenizer)) {
       Phrases.breaths(clause, tokenizer).forEach { piece ->
@@ -64,8 +63,7 @@ class Voice(dir: File, private val front: FrontEnd, threads: Int) : AutoCloseabl
     return best
   }
 
-  /** One word alone, in the reader's sounds, for somebody who asks how it is said. Also from another thread, while a book is being made. */
-  fun word(said: String): FloatArray = synchronized(alone) { if (closed) FloatArray(0) else say(Phrases.cut(said, tokenizer).first()) }
+  override fun word(written: String, signs: List<Int>) = synchronized(alone) { if (closed) FloatArray(0) else say(Phrases.cut(Reader.said(written.toList(), signs), tokenizer).first()) }
 
   private fun sound(latents: List<FloatArray>): FloatArray {
     val flat = FloatArray(latents.size * LATENT) { latents[it / LATENT][it % LATENT] }
@@ -142,7 +140,7 @@ class Voice(dir: File, private val front: FrontEnd, threads: Int) : AutoCloseabl
     private val NOISE = sqrt(0.3)
 
     /** Brings quiet and loud utterances to one level, so a chapter does not jump in volume. */
-    private fun level(x: FloatArray): FloatArray {
+    fun level(x: FloatArray): FloatArray {
       var sum = 0.0
       var peak = 0f
       var n = 0

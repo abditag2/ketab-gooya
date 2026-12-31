@@ -22,9 +22,25 @@ class FrontEnd(private val reader: Reader, private val corrections: () -> Map<St
   private fun corrected(text: String) = rules.spellings.on(text)
   private fun standard(text: String) = rules.asHeard.on(StandardText.of(text))
 
+  private fun refresh() = corrections().let { if (it != rules.from) rules = Rules(it) }  // an answer given while the book is being made holds from the next sentence on
+
+  /** [text] for a voice that reads letters ([BigVoice]): with its vowels and ezafes written in. Foreign words stay as they are. */
+  fun marked(text: String, before: String = "", after: String = ""): String {
+    refresh()
+    val spans = LanguageSpanSplitter.split(corrected(text))
+    return spans.withIndex().joinToString(" ") { (i, span) ->
+      if (span.lang == LanguageSpanSplitter.Lang.EN) span.text else reader.marked(
+        standard(span.text),
+        standard(corrected(before) + " " + spans.take(i).joinToString(" ") { it.text }),
+        standard(spans.drop(i + 1).joinToString(" ") { it.text } + " " + corrected(after)),
+        rules.signs,
+      )
+    }.replace(SPACE_BEFORE_MARK, "$1").trim()
+  }
+
   /** [before] and [after]: what stands around [text] in its paragraph. */
   fun clauses(text: String, before: String = "", after: String = ""): List<String> {
-    corrections().let { if (it != rules.from) rules = Rules(it) }  // an answer given while the book is being made holds from the next sentence on
+    refresh()
     val out = mutableListOf<String>()
     var open = false  // the last clause goes on in the other language
     val spans = LanguageSpanSplitter.split(corrected(text))
@@ -50,6 +66,7 @@ class FrontEnd(private val reader: Reader, private val corrections: () -> Map<St
 
   companion object {
     const val BREATH = '/'
+    private val SPACE_BEFORE_MARK = Regex(" +([.،؛:!؟…»)])")
     private val LAST_EZAFE = Regex("-y?e$")  // before a mark there is none
     private const val MARKS = ".,;:!?،؛؟…—\"()«»"
   }

@@ -111,7 +111,20 @@ be tuned to them:
 of 1,329 words the model alone said 112 wrong (8.4 %), with the table 81 (6.1 %). On the sentences we had practised with, the gain had looked twice as large; the sealed number is the
 honest one. Most of what is still wrong is an ezafe that is missing or one too many. A separate ezafe model (a small ALBERT tagger) in place of the model's own decision did not help.
 
-## 5. The voice (`Voice.kt`)
+## 5. The new voice (`BigVoice.kt`), on the website
+
+[OmniVoice](https://huggingface.co/k2-fsa/OmniVoice) (about 600 M parameters, **CC BY-NC 4.0**), taught on the recordings of one Persian narrator ([Mana-TTS](https://huggingface.co/datasets/MahtaFetrat/Mana-TTS), CC0)
+to say exactly the vowels and ezafes that the reader found. `Narrator.open` takes it when its files are there, otherwise the older voice of the next chapter.
+
+1. `Marks.kt` writes what the reader found into the text: کتابِ, بَنّا, خانه‌یِ. There are no phonemes.
+2. The length of the sound follows from the letters. It begins as silence, 25 frames a second with 8 layers of sounds each, and is filled in 8 rounds, the surest sounds first (`big_voice.onnx`).
+3. `big_sound.onnx` turns the sounds into 24 kHz sound. What lies below any voice is taken away, silence is cut to 0.6 s at most.
+4. A line under 2 seconds may come out as a rumble or as nothing. `Pitch.kt` listens for a voice at the narrator's height; if there is none it is said again, at last going on from a sentence of hers (`big_lead.txt`).
+
+In 448 words of a novel and a story with 73 ezafes, heard by a speech recogniser that errs in about 2 words of 100: 13 words wrong with this voice, 34 with the older one (the mistakes of the reader are in both).
+The files (905 MB, or 450 MB in 4 bits; the sound half 87 MB) have no public place yet: ask the maintainer.
+
+## 6. The older voice (`Voice.kt`)
 
 رویا is [pocket-tts-farsi-v2](https://huggingface.co/mehdi-hf/pocket-tts-farsi-v2), a Persian training of [Kyutai's Pocket TTS](https://github.com/kyutai-labs/pocket-tts):
 a language model whose "words" are 80 ms pieces of sound, each a list of 32 numbers.
