@@ -80,9 +80,20 @@ with tempfile.TemporaryDirectory() as tmp:
         assert ask("/signin", {"token": new, "code": ""})[0] == 201, "a page from before, which still sends a password"
         assert (data / "people.txt").read_text().count("new@") == 1
 
-        (data / "people.txt").write_text("-friend@example.com\nnew@example.com\n")
-        assert ask("/may", X_Key=friend["key"])[0] == 401 and enter(token()) == (403, {"error": "shut"}), "a minus shuts out"
-        assert ask("/may", X_Key=second["key"])[0] == 200
+        people = data / "people.txt"
+        for shut in ("-friend@example.com\nnew@example.com\n",
+                     "friend@example.com\nnew@example.com\n-friend@example.com\n",
+                     "- friend@example.com\nfriend@example.com\nnew@example.com",
+                     "new@example.com\n \u2013\u200e Friend@Example.com\n"):
+            people.write_text("friend@example.com\n")
+            assert ask("/may", X_Key=friend["key"])[0] == 200
+            people.write_text(shut)
+            assert ask("/may", X_Key=friend["key"])[0] == 401 and enter(token()) == (403, {"error": "shut"}), f"a minus shuts out at once: {shut!r}"
+            assert ask("/may", X_Key=second["key"])[0] == 200
+        people.unlink()
+        assert enter(new)[0] == 201 and people.read_text() == "new@example.com\n", "the first of all"
+        people.write_text("-friend@example.com")
+        assert enter(new)[0] == 201 and people.read_text() == "-friend@example.com\nnew@example.com\n", "somebody new gets a line of their own"
         keys = [enter(new)[1]["key"] for _ in range(11)]
         assert [ask("/may", X_Key=k)[0] for k in keys] == [401] + [200] * 10, "nobody can push the others out"
         second = {"key": keys[-1]}

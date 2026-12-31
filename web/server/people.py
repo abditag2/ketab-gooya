@@ -58,7 +58,7 @@ class People:
 
     def lines(self):
         try:
-            return {x.strip().lower() for x in self.people.read_text().splitlines()}
+            return {meant(x) for x in self.people.read_text().splitlines()}
         except OSError:
             return set()
 
@@ -69,8 +69,9 @@ class People:
             if "-" + email in lines:
                 return False
             if email not in lines:
+                text = self.people.read_text() if lines else ""
                 with open(self.people, "a") as f:
-                    f.write(email + "\n")
+                    f.write(("" if not text or text.endswith("\n") else "\n") + email + "\n")  # an editor may leave the last line without its end
         return True
 
     def sessions(self):
@@ -103,7 +104,13 @@ class People:
     def who(self, key):
         with self.lock:
             s = self.sessions().get(hashed(key))
-        return s[0] if s and s[0] in self.lines() else None
+        lines = self.lines()
+        return s[0] if s and s[0] in lines and "-" + s[0] not in lines else None
+
+
+def meant(line):
+    """A line of people.txt without blanks and invisible marks, and with a plain minus for any dash: "- somebody@example.com" shuts out too."""
+    return re.sub("^[\u2010-\u2015\u2212]", "-", "".join(c for c in line.lower() if c.isprintable() and not c.isspace()))
 
 
 def hashed(key):
