@@ -47,14 +47,15 @@ The books go straight from the reader to your computer, not through Vercel.
 
   The page then loads Google's button for those who are not signed in. Kept are the e-mail address and, for 90 days, a hash of each browser's key; not which books or marked words are whose.
   `./run.sh test_signin.py` tries all this without Google.
-- A book has an address with 22 random letters. Who has it can listen and delete, without the code. Nothing lists the books.
+- A book has an address with 22 random letters. Who has it can listen, without the code. Nothing lists the books.
+- Only the browser that sent a book can rename or delete it: it holds a key (`X-Own`) that is never in the address and that the server tells nobody. The link "to another device" at the foot of the shelf carries the addresses and the keys of all the reader's books; it is for the reader alone. Books from before there were keys can be deleted by whoever has their address.
 - The page itself is open to anyone who knows its address, and asks search engines to stay away (`noindex`).
 - Vercel's own password page costs $20 a month on a paid plan. Its free "Vercel Authentication" lets in only people with a Vercel account and access to the project.
 
 ## What happens to a book
 
 It leaves the reader's device: the page says so before it is sent. The file is deleted when the sound is made or has failed. The sound, and the text that the page shows beside it,
-go after 7 days (`KEEP_DAYS`) or when the reader presses delete.
+stay until the sender deletes the book (or so many days as `KEEP_DAYS` says; an hour of sound takes 22 MB, and no book is taken when less than 5 GB is free). A deleted book closes for everybody at once, the sender can take it back for 24 hours, and then it is gone (or at once, if the sender says so).
 The same file is not made twice while its sound is here and the voice is the same: whoever sends it again has it at once, as a book of their own. Neither is told of the other.
 Only Persian is read aloud. Of a book in another language there is only the text. The title stays as long as the sound. The log holds four letters of the random address, the kind of file and the minutes.
 The person whose computer it is could look at the files while they are there. Readers should only send books they have the right to use.
