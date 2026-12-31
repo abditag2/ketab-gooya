@@ -8,9 +8,11 @@ What it promises to readers, and where that is kept:
 - a book is deleted when its audio is made or has failed (finish); the audio, and the text that is shown beside it, after KEEP_DAYS (sweep);
 - a sentence is kept longer only if a listener marks a word in it and presses the button that says so (mark): the word, the sentence and what the
   listener wrote, without the book's title or id and without the time;
-- nothing is listed: a book is found only by its random id, which only its sender gets (new_book);
+- nothing is listed: a book is found only by its random id, which only its sender gets (new_book). A file that was made before is not made again (twin):
+  its new sender gets a book of their own with the same sound, and is told nothing of the other;
 - nothing about a book is written to a log: say() gets ids cut short, and numbers.
 """
+import hashlib
 import hmac
 import json
 import os
@@ -23,11 +25,13 @@ import sys
 import threading
 import time
 import urllib.parse
+import zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import av
 
+import samples
 from people import People
 
 HERE = Path(__file__).resolve().parent
@@ -108,13 +112,64 @@ def waiting():
 def new_book(source, title):
     with open(source, "rb") as f:
         head = f.read(1024)
+        f.seek(0)
+        file = hashlib.file_digest(f, "sha256").hexdigest()
     kind = "pdf" if b"%PDF-" in head else "epub" if head[:4] == b"PK\x03\x04" else "txt"
     id = secrets.token_urlsafe(16)
     folder(id).mkdir()
     source.replace(folder(id) / "book")
-    save(id, {"state": "waiting", "title": title, "kind": kind, "sent": time.time(), "progress": 0, "worked": 0, "chapters": []})
+    save(id, {"state": "waiting", "title": title, "kind": kind, "file": file, "sent": time.time(), "progress": 0, "worked": 0, "chapters": []})
+    twin(id)
     wake.set()
     return id
+
+
+def maker_id():
+    """Changes with the program and its models, so that sound of an older voice is not given again."""
+    h = hashlib.sha256()
+    for f in sorted(MAKER.parent.parent.glob("lib/maker*.jar")):
+        h.update(f.read_bytes())
+    for f in sorted((ASSETS / "models").glob("*")):
+        h.update(f"{f.name} {f.stat().st_size}".encode())
+    return h.hexdigest()
+
+
+MADE_BY = maker_id()
+
+
+def twin(id):
+    """The same file was made before and is still here: this book gets that sound (one copy on the disk), and is done."""
+    with lock:
+        me = load(id)
+        for other, s in everything():
+            if me and me.get("file") and other != id and s["state"] == "done" and s.get("file") == me["file"] and s.get("by") == MADE_BY and s.get("text"):
+                try:
+                    (folder(id) / "audio").mkdir(exist_ok=True)
+                    for f in (folder(other) / "audio").iterdir():
+                        (folder(id) / "audio" / f.name).unlink(missing_ok=True)
+                        os.link(f, folder(id) / "audio" / f.name)
+                    rename(folder(other) / "book.epub", folder(id) / "book.epub", me["title"] if s["kind"] != "epub" else None)
+                except (OSError, zipfile.BadZipFile):
+                    return False
+                finish(id, state="done", progress=1, by=MADE_BY, **{k: s[k] for k in ("chapters", "text", "foreign", "page", "pages") if k in s})
+                say(id[:4], "was made before")
+                return True
+    return False
+
+
+def rename(source, to, title):
+    """Copies an EPUB file of ours with another title: the first may tell something about who gave it. None: the reader's own file, as it is."""
+    if title is None:
+        return shutil.copyfile(source, to)
+    title = "".join(c for c in title if c.isprintable()).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace('"', "&quot;").encode()
+    with zipfile.ZipFile(source) as i, zipfile.ZipFile(to, "w", zipfile.ZIP_DEFLATED) as o:
+        for f in i.infolist():
+            data = i.read(f)
+            for name, before, after in (("book.opf", b"<dc:title>", b"</dc:title>"), ("toc.ncx", b"<docTitle><text>", b"</text>"), ("nav.xhtml", b"<title>", b"</title>")):
+                if f.filename.endswith("/" + name):
+                    a = data.index(before) + len(before)
+                    data = data[:a] + title + data[data.index(after, a):]
+            o.writestr(f, data)
 
 
 def delete(id):
@@ -155,6 +210,8 @@ def mp3(wav, out):
 
 def make(id):
     global running
+    if twin(id):
+        return
     d = folder(id)
     with lock:
         state = change(id, state="making")
@@ -163,7 +220,7 @@ def make(id):
         process = subprocess.Popen(
             [str(MAKER), state["kind"], str(d / "book"), str(d), str(ASSETS), THREADS],
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf-8", preexec_fn=lambda: os.nice(10),
-            env={**os.environ, "PYTHON": sys.executable, "PAGES": str(HERE / "pages.py"), "ORT_DISABLE_TELEMETRY": "1", "JAVA_OPTS": "-Xmx1500m -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8"},
+            env={**os.environ, "PYTHON": sys.executable, "TITLE": state["title"], "PAGES": str(HERE / "pages.py"), "ORT_DISABLE_TELEMETRY": "1", "JAVA_OPTS": "-Xmx1500m -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8"},
         )
         running = (id, process)
     say(id[:4], "started,", state["kind"])
@@ -199,6 +256,8 @@ def make(id):
             elif "progress" in fact and time.time() - saved > 2:
                 saved = time.time()
                 change(id, progress=round(fact["progress"], 4), worked=worked, page=fact.get("page", 0), pages=fact.get("pages", 0))
+            elif "text" in fact:  # book.epub is there
+                change(id, text=True, foreign=fact["foreign"])
             elif "error" in fact:
                 error = fact["error"]
                 say(id[:4], "the maker stopped:", fact["error"], fact["type"])
@@ -216,7 +275,7 @@ def make(id):
     if not done and not error:
         say(id[:4], "the maker ended without a word, with code", process.returncode, "- is Java there, and is maker/ built?")
     minutes = round((time.time() - start) / 60, 1)
-    finish(id, **({"state": "done", "progress": 1} if done else {"state": "failed", "error": error or "failed"}))
+    finish(id, **({"state": "done", "progress": 1, "by": MADE_BY} if done else {"state": "failed", "error": error or "failed"}))
     say(id[:4], "is made" if done else "failed", "after", minutes, "minutes")
 
 
@@ -243,6 +302,27 @@ def work():
 class Refusal(Exception):
     def __init__(self, status, word):
         self.status, self.word = status, word
+
+
+class Count:
+    """A file that only counts. Like the net it cannot go back, so a ZIP file comes out as long here as there."""
+    n = 0
+
+    def write(self, data):
+        self.n += len(data)
+        return len(data)
+
+    def flush(self):
+        pass
+
+
+class Pour(Count):
+    def __init__(self, to):
+        self.to = to
+
+    def write(self, data):
+        self.to.write(data)
+        return len(data)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -283,10 +363,13 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header(k, v)
         self.end_headers()
 
-    def body(self, data, kind, status=200):
-        self.head(status, {"Content-Type": kind, "Content-Length": str(len(data))})
+    def body(self, data, kind, status=200, save=""):
+        self.head(status, {"Content-Type": kind, "Content-Length": str(len(data))} | (self.as_file(save) if save else {}))
         if self.command != "HEAD":
             self.wfile.write(data)
+
+    def as_file(self, name):
+        return {"Content-Disposition": "attachment; filename=\"book" + name[name.rfind("."):] + "\"; filename*=UTF-8''" + urllib.parse.quote(name, safe="")}
 
     def json(self, facts, status=200):
         self.body(json.dumps(facts, ensure_ascii=False).encode(), "application/json; charset=utf-8", status)
@@ -304,6 +387,11 @@ class Handler(BaseHTTPRequestHandler):
         match self.path_parts():
             case ["api", "health"]:
                 self.json({"ok": True, "waiting": len(waiting()), "keepDays": KEEP_DAYS, "maxMb": MAX_MB, "google": people.client_id()})
+            case ["api", "samples"]:
+                try:
+                    self.json({"books": samples.books(), "page": samples.PAGE})
+                except OSError:
+                    raise Refusal(503, "google")
             case ["api", "may"]:  # asked before a big file is sent: a browser does not hear a refusal while it sends
                 self.check()
                 self.json({"ok": True})
@@ -311,7 +399,7 @@ class Handler(BaseHTTPRequestHandler):
                 s = self.book(id)
                 line = waiting()
                 p = s["progress"]
-                self.json({k: s[k] for k in ("state", "title", "progress", "chapters", "error", "page", "pages") if k in s} | {
+                self.json({k: s[k] for k in ("state", "title", "progress", "chapters", "error", "page", "pages", "text", "foreign") if k in s} | {
                     "ahead": line.index(id) if id in line else 0,
                     "left": round(s["worked"] * (1 - p) / p) if p > 0.03 and s["state"] == "making" else None,
                     "until": s["finished"] + KEEP_DAYS * 86400 if "finished" in s else None,
@@ -321,6 +409,15 @@ class Handler(BaseHTTPRequestHandler):
                 if s["state"] != "done":
                     raise Refusal(409, "not ready")
                 self.audio([folder(id) / "audio" / ("%04d.mp3" % i) for i in range(len(s["chapters"]))], s["title"])
+            case ["api", "books", id, "book.zip"]:
+                self.bundle(id, self.book(id))
+            case ["api", "books", id, "book.epub"]:
+                title = self.book(id)["title"]
+                try:
+                    data = (folder(id) / "book.epub").read_bytes()
+                except OSError:
+                    raise Refusal(409, "not ready")
+                self.body(data, "application/epub+zip", save=title + ".epub")
             case ["api", "books", id, name] if re.fullmatch(r"\d{4}\.json", name):
                 self.book(id)
                 self.json([{k: s[k] for k in ("at", "paragraph", "text")} for s in self.sentences(id, name)])
@@ -331,6 +428,29 @@ class Handler(BaseHTTPRequestHandler):
                 self.body((SITE / name).read_bytes(), FILES[name])
             case _:
                 raise Refusal(404, "nothing here")
+
+    def bundle(self, id, s):
+        """Every chapter as its own MP3 file and the text as EPUB, together."""
+        if s["state"] != "done" or not s["chapters"]:
+            raise Refusal(409, "not ready")
+        name = lambda t: re.sub(r'[\\/:*?"<>|\x00-\x1f]', " ", t).strip(" .")[:60] or "کتاب"
+        top = name(s["title"])
+        files = [(folder(id) / "audio" / ("%04d.mp3" % i), f"{i + 1:02} - {name(c['title'])}.mp3") for i, c in enumerate(s["chapters"])]
+        files += [(p, top + ".epub") for p in [folder(id) / "book.epub"] if p.exists()]
+
+        def write(to):
+            with zipfile.ZipFile(to, "w") as z:  # stored: sound does not get smaller
+                for path, n in files:
+                    z.write(path, f"{top}/{n}")
+
+        size = Count()
+        try:
+            write(size)
+        except OSError:
+            raise Refusal(404, "gone")
+        self.head(200, {"Content-Type": "application/zip", "Content-Length": str(size.n)} | self.as_file(s["title"] + ".zip"))
+        if self.command != "HEAD":
+            write(Pour(self.wfile))
 
     def audio(self, files, title):
         """The files as one, or the part of it that the player asks for."""
@@ -350,7 +470,7 @@ class Handler(BaseHTTPRequestHandler):
             status = 206
             headers["Content-Range"] = f"bytes {start}-{end}/{total}"
         if self.path.endswith("?save"):
-            headers["Content-Disposition"] = "attachment; filename=\"book.mp3\"; filename*=UTF-8''" + urllib.parse.quote(title + ".mp3", safe="")
+            headers |= self.as_file(title + ".mp3")
         self.head(status, headers | {"Content-Length": str(end - start + 1)})
         if self.command == "HEAD":
             return
@@ -441,19 +561,32 @@ class Handler(BaseHTTPRequestHandler):
             case ["api", "signin"]:
                 return self.sign_in()
             case ["api", "books"]:
+                sample = None
+            case ["api", "samples", sample]:
                 pass
             case _:
                 raise Refusal(404, "nothing here")
         self.check()
         size = int(self.headers.get("Content-Length") or 0)
-        if not 0 < size <= MAX_MB << 20:
+        if sample is None and not 0 < size <= MAX_MB << 20:
             raise Refusal(413, "size")
+        if sample is not None and size:
+            raise Refusal(400, "failed")
         if len(waiting()) >= MAX_WAITING or shutil.disk_usage(DATA).free < MIN_FREE_GB << 30:
             raise Refusal(503, "full")
         title = " ".join(urllib.parse.unquote(self.headers.get("X-Title", "")).split())[:120] or "کتاب"
         part = DATA / ("upload-" + secrets.token_hex(8))
         try:
-            with open(part, "wb") as f:
+            if sample is not None:
+                try:
+                    if sample not in [b["id"] for b in samples.books()]:
+                        raise Refusal(404, "gone")
+                    samples.fetch(sample, part, MAX_MB << 20)
+                except ValueError:
+                    raise Refusal(413, "size")
+                except OSError:
+                    raise Refusal(503, "google")
+            with open(part, "ab") as f:
                 while size > 0:
                     data = self.rfile.read(min(size, 1 << 16))
                     if not data:

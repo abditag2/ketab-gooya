@@ -14,16 +14,16 @@ const memory = {
 };
 
 const PROBLEMS = {
-  code: "رمز درست نیست.",
-  signin: "ورود انجام نشد. دوباره با گوگل وارد شوید.",
-  google: "الان به گوگل نمی‌رسیم. کمی بعد دوباره امتحان کنید.",
-  size: "این کتاب خیلی بزرگ است.",
-  full: "الان جا نیست. یکی دو ساعت دیگر بفرستید.",
-  password: "این PDF رمز دارد. نسخه‌ی بدون رمزش را بیاورید.",
-  broken: "این فایل باز نشد. شاید ناقص دانلود شده.",
-  empty: "در این کتاب نوشته‌ای پیدا نکردیم.",
-  failed: "این کتاب ساخته نشد. تقصیر شما نیست.",
-  off: "نرسید. کتاب هنوز این‌جاست. دوباره بفرستید.",
+  code: "رمز درست نیست. یه بار دیگه امتحان کنید.",
+  signin: "نشد وارد بشید. یه بار دیگه با گوگل امتحان کنید.",
+  google: "الان به گوگل وصل نمی‌شیم. یه کم دیگه دوباره امتحان کنید.",
+  size: "این کتاب خیلی بزرگه.",
+  full: "الان جا نداریم. یکی دو ساعت دیگه بفرستید.",
+  password: "این PDF رمز داره. نسخه‌ی بدون رمزش رو بفرستید.",
+  broken: "این فایل باز نشد. شاید کامل دانلود نشده.",
+  empty: "توی این کتاب نوشته‌ای پیدا نکردیم.",
+  failed: "نتونستیم این کتاب رو بسازیم. تقصیر شما نیست.",
+  off: "به دستمون نرسید. کتاب هنوز این‌جاست، دوباره بفرستید.",
 };
 const ORDER = ["اول", "دوم", "سوم", "چهارم", "پنجم", "ششم", "هفتم", "هشتم", "نهم", "دهم"];
 
@@ -47,12 +47,12 @@ function clock(seconds) {
 
 /** When something that needs so many seconds is ready, as people say it. */
 function hour(left) {
-  if (left < 3600) return `حدود ${fa(Math.max(1, Math.round(left / 600)) * 10)} دقیقه‌ی دیگر`;
+  if (left < 3600) return `حدود ${fa(Math.max(1, Math.round(left / 600)) * 10)} دقیقه‌ی دیگه`;
   const d = new Date(Date.now() + left * 1000 + 1.8e6);  // the nearest hour
   const h = d.getHours();
   const part = h < 1 ? "شب" : h < 5 ? "بامداد" : h < 12 ? "صبح" : h < 13 ? "ظهر" : h < 17 ? "بعدازظهر" : h < 20 ? "عصر" : "شب";
   const nights = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5);
-  return `${h < 5 || !nights ? "" : nights === 1 ? "فردا " : `${fa(nights)} روز دیگر، `}حدود ساعت ${fa(h % 12 || 12)} ${part}`;
+  return `${h < 5 || !nights ? "" : nights === 1 ? "فردا " : `${fa(nights)} روز دیگه، `}حدود ساعت ${fa(h % 12 || 12)} ${part}`;
 }
 
 const daysLeft = (b) => (b.until && b.until * 1000 - Date.now() < 2 * 864e5 ? Math.max(1, Math.ceil((b.until * 1000 - Date.now()) / 864e5)) : 0);
@@ -122,7 +122,7 @@ function choose(title, choices, note = "") {
 
 let begun = false;  // the first page was left with its button
 let site = null;  // the site's number at Google; empty: the family code is enough; null: the server has not said yet
-let what = null;  // the book to send: { file } or { text: true }
+let what = null;  // the book to send: { file } or { sample }, one of the books in the maintainer's shared folder
 
 const mine = () => memory.get("books", []);
 const inside = () => site === "" || !!memory.get("key", "");  // may send
@@ -159,11 +159,11 @@ addEventListener("hashchange", () => { show(); arrive(document.body.className); 
 
 function stateOf(b) {
   const n = daysLeft(b);
-  if (n) return `${fa(n)} روز دیگر پاک می‌شود`;
+  if (n) return `${fa(n)} روز دیگه پاک می‌شه`;
   return {
-    waiting: "در نوبت",
-    making: b.ready ? `${fa(b.ready)} فصل آماده، بقیه در راه` : "دارد ساخته می‌شود",
-    done: memory.get("place-" + b.id, {}).done ? "تا آخر شنیدید" : `آماده، ${span(b.seconds)}`,
+    waiting: "توی نوبت",
+    making: b.ready ? `${fa(b.ready)} فصل آماده، بقیه تو راهه` : "داره ساخته می‌شه",
+    done: memory.get("place-" + b.id, {}).done ? "تا آخر گوش کردید" : b.ready ? `آماده، ${span(b.seconds)}` : "فقط متن، فارسی نیست",
     failed: b.ready ? `${fa(b.ready)} فصل، بقیه ساخته نشد` : "ساخته نشد",
   }[b.state] || "";
 }
@@ -186,9 +186,9 @@ function shelf() {
   $("resume").hidden = !last;
   if (last) {
     const p = place(last);
-    $("resume").innerHTML = `<i>${windowOf(last.title, last.state === "making" || last.state === "failed" ? last.progress : 1)}</i><span><small>ادامه بدهید</small><b></b><small></small></span><i class="round"></i>`;
+    $("resume").innerHTML = `<i>${windowOf(last.title, last.state === "making" || last.state === "failed" ? last.progress : 1)}</i><span><small>ادامه‌ی کتاب</small><b></b><small></small></span><i class="round"></i>`;
     $("resume").querySelector("b").textContent = last.title;
-    $("resume").querySelector("b + small").textContent = [p.name, p.left > 59 && `${span(p.left)} مانده`].filter(Boolean).join("، ");
+    $("resume").querySelector("b + small").textContent = [p.name, p.left > 59 && `${span(p.left)} مونده`].filter(Boolean).join("، ");
     $("resume").onclick = () => {  // the sound begins inside this touch: a phone allows it only here
       quiet();
       id = last.id;
@@ -200,7 +200,7 @@ function shelf() {
   const fresh = document.createElement("li");
   fresh.innerHTML = books.length
     ? `<button type="button"><i>${EMPTY}</i><b>کتاب تازه</b><span>PDF، EPUB یا متن</span></button>`
-    : `<button type="button" class="lone"><i>${EMPTY}</i><b>کتابتان را این‌جا بگذارید</b><span>PDF، EPUB یا متن. اسکن هم می‌شود.</span><em class="button">انتخاب کتاب</em></button>`;
+    : `<button type="button" class="lone"><i>${EMPTY}</i><b>کتابتون رو این‌جا بذارید</b><span>PDF، EPUB یا متن. اسکن هم می‌شه.</span><em class="button">انتخاب کتاب</em></button>`;
   fresh.firstChild.addEventListener("click", () => $("file").click());
   $("shelf").className = books.length ? "" : "empty";
   $("shelf").replaceChildren(fresh, ...books.filter((b) => b !== last).map(item));
@@ -212,7 +212,7 @@ function shelf() {
 function lost(gone) {
   const b = mine().find((x) => x.id === gone);
   forget(gone);
-  if (b) $("gone").textContent = `زمان «${b.title}» تمام شد و پاک شد.`;
+  if (b) $("gone").textContent = `مهلت «${b.title}» تموم شد و پاک شد.`;
 }
 
 function forget(gone) {
@@ -287,7 +287,7 @@ async function enter(code) {
     const known = e.message === "new" || e.message === "code";
     $("first").hidden = !known;
     $("button").hidden = known;
-    if (e.message !== "new") $("refused").textContent = e.message === "off" ? "الان نشد. کمی بعد دوباره امتحان کنید." : PROBLEMS[e.message] || PROBLEMS.signin;
+    if (e.message !== "new") $("refused").textContent = e.message === "off" ? "الان نشد. یه کم دیگه دوباره امتحان کنید." : PROBLEMS[e.message] || PROBLEMS.signin;
   }
 }
 
@@ -323,34 +323,36 @@ addEventListener("drop", (e) => {
 
 let instead = "";  // a book that could not be made, and goes when another is sent
 function take(file) {
-  if (request) return toast("کتاب قبلی هنوز فرستاده می‌شود.");
+  if (request) return toast("کتاب قبلی هنوز داره فرستاده می‌شه.");
   const kind = file.name.split(".").pop().toLowerCase();
-  const no = /^docx?$/.test(kind) ? "این فایل Word است. آن را PDF کنید و دوباره بیاورید."
-    : !["pdf", "epub", "txt"].includes(kind) ? "این نوع فایل را نمی‌شناسیم. PDF، EPUB یا متن بیاورید."
-    : file.size > limit << 20 ? `این کتاب از ${fa(limit)} مگابایت بزرگ‌تر است.`
+  const no = /^docx?$/.test(kind) ? "این فایل Word هست. اول PDFش کنید، بعد بفرستید."
+    : !["pdf", "epub", "txt"].includes(kind) ? "این نوع فایل رو نمی‌تونیم بخونیم. PDF، EPUB یا متن بفرستید."
+    : file.size > limit << 20 ? `این کتاب از ${fa(limit)} مگابایت بزرگ‌تره.`
     : !file.size ? PROBLEMS.broken : "";
-  if (no) return choose("این فایل نمی‌شود", [{ name: "فایل دیگر", main: true, act: () => $("file").click() }], no);
+  if (no) return choose("این فایل نمی‌شه", [{ name: "یه فایل دیگه", main: true, act: () => $("file").click() }], no);
   what = { file };
   $("name").value = file.name.replace(/\.[^.]+$/, "").replace(/_/g, " ").trim();
   $("problem").textContent = "";
   if (location.hash === "#new") form(); else location.hash = "new";
 }
 
-$("paste").addEventListener("click", () => {
-  if (request) return toast("کتاب قبلی هنوز فرستاده می‌شود.");
-  what = { text: true };
-  $("name").value = "";
-  location.hash = "new";
+$("samples").addEventListener("click", async () => {
+  if (request) return toast("کتاب قبلی هنوز داره فرستاده می‌شه.");
+  try {
+    const { books, page } = await ask("/samples");
+    choose("کتاب‌های نمونه", [
+      ...books.map((b) => ({ name: b.title, act: () => { what = { sample: b.id }; $("name").value = b.title; $("problem").textContent = ""; location.hash = "new"; } })),
+      { name: "دیدن پوشه توی گوگل درایو", href: page },
+    ], "یکی رو انتخاب کنید تا براتون بخونیمش.");
+  } catch (e) {
+    toast(e.message === "google" ? "الان به کتاب‌های نمونه نمی‌رسیم. یه کم دیگه امتحان کنید." : "نشد. یه کم دیگه دوباره امتحان کنید.");
+  }
 });
 
 function form() {
-  $("textbox").hidden = !what.text;
-  $("which").hidden = !what.file;
   $("codebox").hidden = site !== "";
-  if (what.file) {
-    const mb = what.file.size / 1048576;
-    $("size").textContent = `${what.file.name.split(".").pop().toUpperCase().replace("TXT", "متن")}، ${mb < 1 ? "کمتر از یک" : fa(mb)} مگابایت`;
-  }
+  const mb = what.file?.size / 1048576;
+  $("size").textContent = what.sample ? "از کتاب‌های نمونه" : `${what.file.name.split(".").pop().toUpperCase().replace("TXT", "متن")}، ${mb < 1 ? "کمتر از یک" : fa(mb)} مگابایت`;
   $("cover").innerHTML = windowOf($("name").value, 0);
 }
 $("name").addEventListener("change", form);
@@ -364,7 +366,7 @@ function upload(body, headers) {  // fetch cannot say how much has gone
     r.upload.onprogress = (e) => {
       if (!e.lengthComputable) return;
       $("sent").value = e.loaded / e.total;
-      $("howmuch").textContent = `${fa(e.loaded / e.total * 100)}٪ فرستاده شد. این صفحه را باز نگه دارید.`;
+      $("howmuch").textContent = `${fa(e.loaded / e.total * 100)}٪ فرستاده شد. این صفحه رو باز نگه دارید.`;
     };
     r.onload = () => {
       let facts = {};
@@ -381,12 +383,10 @@ addEventListener("beforeunload", (e) => { if (request) e.preventDefault(); });
 
 $("send").addEventListener("submit", async (event) => {
   event.preventDefault();
-  const text = $("text").value.trim();
   if (site === null) { $("problem").textContent = PROBLEMS.off; hello(); return; }
-  if (what.text && !text) { $("problem").textContent = "متنی بگذارید."; return; }
-  const body = what.file || new Blob([text], { type: "text/plain" });
-  if (body.size > limit << 20) { $("problem").textContent = PROBLEMS.size; return; }
-  const title = $("name").value.trim() || (what.file ? what.file.name.replace(/\.[^.]+$/, "") : text.split("\n")[0].slice(0, 60));
+  const body = what.file;
+  if (body?.size > limit << 20) { $("problem").textContent = PROBLEMS.size; return; }
+  const title = $("name").value.trim() || what.file?.name.replace(/\.[^.]+$/, "") || "کتاب";
   const code = $("code").value.trim().toLowerCase();
   const who = site ? { "X-Key": memory.get("key", "") } : { "X-Code": encodeURIComponent(code) };
   $("problem").textContent = $("howmuch").textContent = "";
@@ -400,13 +400,14 @@ $("send").addEventListener("submit", async (event) => {
     awake = await navigator.wakeLock?.request("screen").catch(() => null);
     await ask("/may", { headers: who });
     if (request === "stopped") throw new Error("stopped");
-    const { id: made } = await upload(body, { ...who, "X-Title": encodeURIComponent(title), "Content-Type": "application/octet-stream" });
+    if (what.sample) $("howmuch").textContent = "داریم کتاب رو از گوگل درایو میاریم…";
+    const about = { ...who, "X-Title": encodeURIComponent(title), "Content-Type": "application/octet-stream" };
+    const { id: made } = what.sample ? await ask("/samples/" + what.sample, { method: "POST", headers: about }) : await upload(body, about);
     if (!site) memory.set("code", code);
     memory.set("books", [{ id: made, title, state: "waiting", progress: 0, ready: 0, seconds: 0 }, ...mine()]);
     if (instead) forget(instead);
     instead = "";
     if (what === sent) what = null;
-    $("text").value = "";
     request = null;
     if (location.hash !== "#new") { toast("کتاب رسید."); if (document.body.className === "home") shelf(); }
     else location.replace("#" + made);  // Back goes to the shelf, not to this form
@@ -444,7 +445,7 @@ async function look() {
       quiet();
       forget(asked);
       book = null;
-      waiting("این کتاب دیگر این‌جا نیست", 0, "زمانش تمام شده یا پاک شده است.");
+      waiting("این کتاب دیگه این‌جا نیست", 0, "یا مهلتش تموم شده یا پاکش کردن.");
       return;
     }
     off(true);
@@ -475,6 +476,7 @@ function waiting(title, light, state, when = "", rest = "", button = null) {
   $("when").textContent = when;
   $("leave").textContent = rest;
   $("again").hidden = !button;
+  $("epub").hidden = true;
   $("keep").hidden = $("secret").hidden = !rest;
   $("more").hidden = !book;
   if (button) { $("again").textContent = button[0]; $("again").onclick = button[1]; }
@@ -485,15 +487,21 @@ function draw() {
   const n = s.chapters.length;
   document.title = (n && s.state === "making" ? `${fa(n)} فصل آماده · ` : "") + s.title;
   if (s.state === "failed" && !n) {
-    waiting(s.title, 0, PROBLEMS[s.error] || PROBLEMS.failed, "", "", [s.error && s.error !== "failed" ? "فایل دیگر" : "دوباره می‌فرستم", () => { instead = id; $("file").click(); }]);
+    waiting(s.title, 0, PROBLEMS[s.error] || PROBLEMS.failed, "", "", [s.error && s.error !== "failed" ? "یه فایل دیگه" : "دوباره می‌فرستم", () => { instead = id; $("file").click(); }]);
+    return;
+  }
+  $("epub").href = `${api}/books/${id}/book.epub`;
+  if (!n && s.state === "done") {
+    waiting(s.title, 1, "این کتاب فارسی نیست.", "فعلاً فقط کتاب‌های فارسی رو می‌خونیم. ولی متنش آماده‌ست و می‌تونید بگیریدش.", "");
+    $("epub").hidden = false;
     return;
   }
   if (!n) {
     const at = s.state === "making" ? s.progress : 0;
-    waiting(s.title, at, s.state === "waiting" ? (s.ahead ? `در نوبت است. ${fa(s.ahead)} کتاب جلوتر است.` : "الان شروع می‌شود.")
-      : s.pages && s.page < s.pages ? `صفحه‌ی ${fa(s.page)} از ${fa(s.pages)} خوانده شد.` : "فصل اول دارد ساخته می‌شود.",
-      s.left ? `همه‌ی کتاب ${hour(s.left)} آماده می‌شود.` : "یک کتاب بلند حدود سه ساعت کار دارد. فصل اول زودتر می‌رسد.",
-      "صفحه را ببندید و به کارتان برسید. کار ادامه دارد.");
+    waiting(s.title, at, s.state === "waiting" ? (s.ahead ? `توی نوبته. ${fa(s.ahead)} کتاب جلوتره.` : "الان شروع می‌شه.")
+      : s.pages && s.page < s.pages ? `صفحه‌ی ${fa(s.page)} از ${fa(s.pages)} رو خوندیم.` : "فصل اول داره ساخته می‌شه.",
+      s.left ? `کل کتاب ${hour(s.left)} آماده می‌شه.` : "یه کتاب بلند حدود سه ساعت کار داره. فصل اول زودتر می‌رسه.",
+      "می‌تونید صفحه رو ببندید و به کارتون برسید. ما ادامه می‌دیم.");
     return;
   }
   const first = $("player").hidden;
@@ -501,11 +509,13 @@ function draw() {
   $("player").hidden = $("more").hidden = false;
   $("title").textContent = s.title;
   if ($("glass").title !== s.title) { $("glass").innerHTML = windowOf(s.title, 1, true); $("glass").title = s.title; }
+  $("get").hidden = s.state !== "done";
   const soon = s.state === "done" && daysLeft(s);
   $("soon").hidden = !soon;
-  if (soon) $("soon").firstElementChild.textContent = `این کتاب ${fa(soon)} روز دیگر پاک می‌شود.`;
-  for (const a of [$("soon"), $("end")]) a.querySelector("a").href = `${api}/books/${id}/book.mp3?save`;
-  $("rest").textContent = s.state === "done" ? "" : s.state === "failed" ? `بقیه‌ی کتاب ساخته نشد. ${n > 1 ? `همین ${fa(n)} فصل` : "همین یک فصل"} هست.` : `${fa(n)} فصل آماده است. ${s.left ? `بقیه ${hour(s.left)} می‌رسد.` : "بقیه در راه است."}`;
+  if (soon) $("soon").firstElementChild.textContent = `این کتاب ${fa(soon)} روز دیگه پاک می‌شه.`;
+  $("soon").querySelector("a").href = `${api}/books/${id}/book.zip`;
+
+  $("rest").textContent = s.state === "done" ? (s.foreign ? "بخش‌های غیرفارسی رو نخوندیم. توی EPUB هستن." : "") : s.state === "failed" ? `نتونستیم بقیه‌ی کتاب رو بسازیم. ${n > 1 ? `همین ${fa(n)} فصل` : "همین یه فصل"} رو داریم.` : `${fa(n)} فصل آماده‌ست. ${s.left ? `بقیه ${hour(s.left)} می‌رسه.` : "بقیه تو راهه."}`;
   if (chapter < 0) {
     const p = memory.get("place-" + id, { chapter: 0, at: 0 });
     load(Math.min(p.chapter, n - 1), p.chapter < n && !p.done ? again(p) : 0);
@@ -519,7 +529,7 @@ function draw() {
   if (caught && chapter + 1 < n) {  // it had to wait for this chapter
     const late = Date.now() - caught > 300000;  // hours later nobody wants a voice in the room
     next(!late);
-    if (late) say("ادامه آماده است.");
+    if (late) say("ادامه‌ش آماده‌ست.");
   } else if (caught && s.state !== "waiting" && s.state !== "making") {
     finished();
   }
@@ -530,27 +540,32 @@ async function keep() {
   const url = location.origin + location.pathname + "#" + id;
   try {
     if (navigator.share) await navigator.share({ title: mine().find((b) => b.id === id)?.title, url });
-    else { await navigator.clipboard.writeText(url); toast("نشانی کپی شد."); }
+    else { await navigator.clipboard.writeText(url); toast("لینک کپی شد."); }
   } catch (e) {
-    if (e.name !== "AbortError") toast("نشد. نشانی را از بالای مرورگر بردارید.");
+    if (e.name !== "AbortError") toast("نشد. لینک رو از بالای مرورگر بردارید.");
   }
 }
 
+$("get").addEventListener("click", () => $("more").click());
 $("more").addEventListener("click", () => choose(book.title, [
-  ...(book.state === "done" ? [{ name: "گرفتن همه‌ی کتاب، MP3", note: `حدود ${fa(Math.max(1, total(book.chapters) * 6000 / 1048576))} مگابایت`, href: `${api}/books/${id}/book.mp3?save` }] : []),
-  { name: "نشانی کتاب را نگه می‌دارم", note: "هر کس آن را داشته باشد می‌تواند کتاب را بشنود یا پاک کند.", act: keep },
-  { name: "پاک کردن کتاب", bad: true, act: () => choose(`«${book.title}» پاک شود؟`, [
-    { name: "نه، بماند", main: true },
-    { name: "پاک شود", bad: true, act: remove },
-  ], "صدا و متنش همین حالا پاک می‌شود و برنمی‌گردد." + (book.state === "done" ? "" : " ساختنش هم نیمه‌کاره می‌ماند.")) },
-], book.until && book.state === "done" ? `تا ${new Date(book.until * 1000).toLocaleDateString("fa-IR", { day: "numeric", month: "long" })} این‌جا می‌ماند.` : ""));
+  ...(book.state === "done" && book.chapters.length ? [
+    { name: "دانلود همه‌چیز با هم (ZIP)", note: book.text ? "هر فصل یه MP3، به‌اضافه‌ی متن کتاب (EPUB)" : "هر فصل یه MP3", href: `${api}/books/${id}/book.zip` },
+    { name: "فقط صدا، توی یه فایل (MP3)", note: `حدود ${fa(Math.max(1, total(book.chapters) * 6000 / 1048576))} مگابایت`, href: `${api}/books/${id}/book.mp3?save` },
+  ] : []),
+  ...(book.text ? [{ name: "فقط متن (EPUB)", note: "برای برنامه‌های کتاب‌خوان", href: `${api}/books/${id}/book.epub` }] : []),
+  { name: "لینک کتاب رو نگه می‌دارم", note: "هر کی لینک رو داشته باشه می‌تونه کتاب رو گوش کنه یا پاک کنه.", act: keep },
+  { name: "پاک کردن کتاب", bad: true, act: () => choose(`«${book.title}» پاک بشه؟`, [
+    { name: "نه، بمونه", main: true },
+    { name: "آره، پاک کن", bad: true, act: remove },
+  ], "صدا و متنش همین الان پاک می‌شه و دیگه برنمی‌گرده." + (book.state === "done" ? "" : " ساختنش هم نصفه می‌مونه.")) },
+], book.until && book.state === "done" ? `تا ${new Date(book.until * 1000).toLocaleDateString("fa-IR", { day: "numeric", month: "long" })} این‌جا می‌مونه.` : ""));
 
 async function remove() {
   const gone = id;
   try {
     await ask("/books/" + gone, { method: "DELETE" });
   } catch (e) {
-    if (e.message !== "gone") return toast("نشد. کمی بعد دوباره امتحان کنید.");
+    if (e.message !== "gone") return toast("نشد. یه کم دیگه دوباره امتحان کنید.");
   }
   if (id === gone) { quiet(); location.hash = ""; }
   forget(gone);
@@ -622,7 +637,7 @@ function times() {
   $("long").textContent = clock(long);
 }
 
-const play = () => audio.play().catch((e) => { if (e.name === "NotAllowedError") say("برای شنیدن، دکمه‌ی پخش را بزنید."); });
+const play = () => audio.play().catch((e) => { if (e.name === "NotAllowedError") say("برای گوش کردن، دکمه‌ی پخش رو بزنید."); });
 
 function toggle() {
   if (audio.error) {
@@ -713,21 +728,21 @@ audio.addEventListener("timeupdate", () => {
   if (sleep && !sleep.chapter && (sleep.left -= passed) <= 0) {
     sleep = null;
     audio.pause();
-    say("تایمر، پخش را نگه داشت.");
+    say("تایمر پخش رو نگه داشت.");
   }
   if (sleep) $("sleep").querySelector("b").textContent = sleep.chapter ? "آخر فصل" : `${fa(Math.ceil(sleep.left / 60))} دقیقه`;
 });
-audio.addEventListener("error", () => { if (audio.getAttribute("src")) { audio.pause(); say("صدا قطع شد. جایتان را نگه داشتیم."); } });
+audio.addEventListener("error", () => { if (audio.getAttribute("src")) { audio.pause(); say("صدا قطع شد. جاتون رو نگه داشتیم."); } });
 audio.addEventListener("ended", () => {
   if ($("mark").open) { stopAt = 0; return; }  // only its last sentence was heard again
   if (sleep?.chapter) {
     sleep = null;
-    if (next(false)) { say("این فصل تمام شد. تایمر، پخش را نگه داشت."); return; }
+    if (next(false)) { say("این فصل تموم شد. تایمر پخش رو نگه داشت."); return; }
   }
   if (next()) return;
   if (!book || book.state === "waiting" || book.state === "making") {
     caught = Date.now();
-    say("تا این‌جا آماده بود. ادامه‌اش در راه است.");
+    say("تا این‌جا آماده بود. ادامه‌ش تو راهه.");
     look();
     return;
   }
@@ -736,7 +751,7 @@ audio.addEventListener("ended", () => {
 function finished() {
   caught = 0;
   place(true);
-  say(book.state === "done" ? "کتاب تمام شد. کلمه‌ای غلط بود؟ در متن رویش بزنید." : "تا همین‌جا ساخته شده بود.");
+  say(book.state === "done" ? "کتاب تموم شد. کلمه‌ای غلط بود؟ توی متن روش بزنید." : "تا همین‌جا رو ساخته بودیم.");
   $("end").hidden = book.state !== "done";
 }
 addEventListener("pagehide", () => { if (!audio.paused) place(); });
@@ -769,7 +784,7 @@ addEventListener("keydown", (e) => {
   if (act) { e.preventDefault(); act(); }
 });
 
-const SPEEDS = [[0.8, "آرام"], [1, "معمولی"], [1.2, "کمی تند"], [1.5, "تند"], [2, "خیلی تند"]];
+const SPEEDS = [[0.8, "آرام"], [1, "معمولی"], [1.2, "یه کم تند"], [1.5, "تند"], [2, "خیلی تند"]];
 $("speed").addEventListener("click", () => choose("سرعت", SPEEDS.map(([v, name]) => ({ name, now: v === memory.get("speed", 1), act: () => {
   memory.set("speed", v);
   audio.defaultPlaybackRate = audio.playbackRate = v;
@@ -779,9 +794,9 @@ $("sleep").addEventListener("click", () => choose("تایمر خواب", [
   { name: "خاموش", now: !sleep, act: () => { sleep = null; named(); } },
   ...[15, 30, 60].map((m) => ({ name: `${fa(m)} دقیقه`, act: () => { sleep = { left: m * 60 }; named(); } })),
   { name: "آخر این فصل", now: !!sleep?.chapter, act: () => { sleep = { chapter: true }; named(); } },
-], "پخش سر وقت خودش می‌ایستد و جایتان می‌ماند."));
+], "پخش سر وقت خودش می‌ایسته و جاتون می‌مونه."));
 $("parts").addEventListener("click", () => choose("فصل‌ها", book.chapters.map((c, i) => ({ name: c.title, note: span(c.seconds), now: i === chapter, act: () => { load(i, 0); play(); } })),
-  book.state === "done" ? "" : "فصل‌های بعدی کم‌کم اضافه می‌شوند."));
+  book.state === "done" ? "" : "فصل‌های بعدی کم‌کم اضافه می‌شن."));
 
 // ---- the text, and words that were read wrongly
 
@@ -917,8 +932,8 @@ function pick(button, l, word) {
   picked = { chapter, line: l, word };
   $("kinds").disabled = false;
   const plain = /[^اهوی]$/.test(w);  // after these letters it is not simply written below the word
-  $("extra").textContent = plain ? `«${w}\u0650» خواند، «${w}» درست است` : "«ـِ» اضافه خواند، مثل «کتابِ» به جای «کتاب»";
-  $("missing").textContent = plain ? `«${w}» خواند، «${w}\u0650» درست است` : "«ـِ» را نخواند، مثل «کتاب» به جای «کتابِ»";
+  $("extra").textContent = plain ? `«${w}\u0650» خوند، باید «${w}» می‌خوند` : "یه «ـِ» اضافه خوند، مثل «کتابِ» به جای «کتاب»";
+  $("missing").textContent = plain ? `«${w}» خوند، باید «${w}\u0650» می‌خوند` : "«ـِ» رو نخوند، مثل «کتاب» به جای «کتابِ»";
 }
 
 $("mark").addEventListener("close", () => {
@@ -939,9 +954,9 @@ $("mark").querySelector("form").addEventListener("submit", async (event) => {
     memory.set("marks-" + id, [...memory.get("marks-" + id, []), `${c}-${l}`]);
     if (c === chapter) lines[l]?.element.classList.add("sent");
     close($("mark"));
-    toast("ممنون، رسید.");
+    toast("ممنون، به دستمون رسید.");
   } catch {
-    $("unsent").textContent = "نرسید. کمی بعد دوباره بفرستید.";
+    $("unsent").textContent = "نرسید. یه کم دیگه دوباره بفرستید.";
   } finally {
     $("markit").disabled = false;
   }

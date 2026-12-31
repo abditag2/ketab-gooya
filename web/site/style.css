@@ -41,8 +41,11 @@ button:disabled { opacity: .5; cursor: default }
 .unseen { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); border: 0 }
 footer { margin-top: auto; padding-block: 2.5rem 1.5rem }
 .landing .inside, .book footer, .signin footer, .new footer { display: none }
-.bar { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 56px }
-.bar a { display: inline-flex; align-items: center; min-height: 48px; gap: .5rem; font-weight: 700; text-decoration: none }
+/* a slim strip from edge to edge, in its own colour */
+.bar { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 52px; margin-bottom: 1.25rem; color: var(--moon); border-image: linear-gradient(var(--panel) calc(100% - 2px), var(--lamp) 0) fill 0 / 0 / 0 100vw }
+.bar a, .bar .link { color: var(--lamp) }
+#landing > .bar { margin: 0; padding-inline: max(clamp(1rem, 4vw, 3rem), (100vw - 68rem) / 2 + clamp(1rem, 4vw, 3rem)) }
+.bar a { display: inline-flex; align-items: center; min-height: 48px; gap: .5rem; font-size: 1rem; font-weight: 700; text-decoration: none }
 .bar a::before { content: ""; width: .6rem; height: .6rem; border: solid currentColor; border-width: 2.5px 2.5px 0 0; transform: rotate(45deg) }
 .brand { display: flex; align-items: center; gap: .7rem; margin: 0; font-size: 1.0625rem; font-weight: 700 }
 .brand img { border: 1px solid #f3ead633; border-radius: 10px }
@@ -75,7 +78,8 @@ i.round::before, .big::before { content: ""; width: 1.35rem; height: 1.6rem; mar
 .lone i { width: 15rem; max-width: 62vw; margin: auto }
 #shelf .lone b { display: block; margin-top: 1.1rem; font-size: 1.5rem }
 .lone em { margin-top: 1rem; font-style: normal }
-:has(> .empty) > p:has(#paste) { text-align: center }
+
+.middle { margin: 0; text-align: center }
 
 /* signing in, sending */
 #signin h1 { margin: 1.5rem 0 .5rem; font-size: 1.9rem; color: var(--main) }
@@ -86,7 +90,7 @@ i.round::before, .big::before { content: ""; width: 1.35rem; height: 1.6rem; mar
 .what label { flex: 1 }
 #cover { flex: none; width: 96px }
 #which { margin: .5rem 0 1rem; display: flex; align-items: center; justify-content: space-between }
-#textbox, #codebox { margin: 1rem 0 }
+#codebox { margin: 1rem 0 }
 #send h2 { margin: 1.5rem 0 .4rem; font-size: 1.2rem }
 .points { margin-bottom: 1.5rem }
 .points li { position: relative; padding: .3rem 1.3rem .3rem 0; line-height: 1.7 }
@@ -144,7 +148,8 @@ input[type=range] { --track: linear-gradient(var(--lamp), var(--lamp)) left / ca
 .reading #reading { display: block }
 .reading { overflow: hidden }
 #reading .bar, #reading .keys { position: sticky; z-index: 1; background: var(--paper); margin-inline: -1.1rem; padding-inline: 1.1rem }
-#reading .bar { top: 0 }
+#reading .bar { top: 0; color: var(--ink); border-image: none; border-bottom: 2px solid var(--main) }
+#reading .bar .link { color: var(--main) }
 #reading .bar span .link { min-width: 48px; justify-content: center }
 #reading .keys { bottom: 0; padding-block: .5rem; border-top: 1px solid #c9d8d6 }
 #reading .keys .round { width: 56px; height: 56px; color: var(--ink) }
@@ -190,7 +195,7 @@ fieldset label:not(.right) { display: flex; align-items: center; min-height: 52p
 
 /* the first page: the lines of a book are strings, and the voice makes them tremble (landing.js) */
 .hero { background: var(--night); color: var(--moon); overflow: hidden }
-.hero .wide { min-height: min(100svh, 60rem); display: grid; grid-template-rows: auto auto auto minmax(23rem, 1fr) auto; padding-block: 1.25rem 2rem }
+.hero .wide { min-height: min(100svh, 60rem); display: grid; grid-template-rows: auto auto minmax(23rem, 1fr) auto; padding-block: .5rem 2rem }
 .hero h1 { margin: clamp(1rem, 3vh, 2.5rem) 0 0; font-size: clamp(2.7rem, 10.5vw, 6.6rem); line-height: 1.35; letter-spacing: 0; color: var(--moon); text-wrap: balance }
 .lead { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 2.5rem }
 .lead p { flex: 1 1 18rem; max-width: 34rem; margin: 0; font-size: clamp(1.05rem, 2.2vw, 1.3rem) }
@@ -224,6 +229,7 @@ fieldset label:not(.right) { display: flex; align-items: center; min-height: 52p
 @media (min-width: 60rem) {
   #book { display: grid; grid-template-columns: 27rem 1fr; min-height: 100vh }
   #stage { position: sticky; top: 0; align-self: start; max-width: none; padding-inline: 1.75rem }
+  #stage .bar { margin-inline: -1.75rem; padding-inline: 1.75rem; border-image-outset: 0 }
   #book:has(#player[hidden]) { display: block }
   #book:has(#player[hidden]) #stage { max-width: 30rem }
   #reading { position: sticky; top: 0; height: 100vh; display: block; padding: 2rem 3rem 0 }

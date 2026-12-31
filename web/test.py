@@ -1,5 +1,6 @@
 """Tries the whole server with the sample book: ./run.sh test.py (about 3 minutes)."""
 import array
+import io
 import json
 import math
 import os
@@ -65,6 +66,23 @@ with tempfile.TemporaryDirectory() as tmp:
         assert [s["state"] for s in said] == ["done", "failed", "failed", "done"], said
         assert [s.get("error") for s in said] == [None, "broken", "empty", None], said
         assert [c["title"] for c in said[3]["chapters"]] == ["فصل اول", "فصل دوم", "فصل سوم", "فصل چهارم"]
+        # the text as EPUB, all of it together, a book that is not Persian, and a file that was made before
+        assert [s.get("text") for s in said] == [True, None, None, True]
+        text = zipfile.ZipFile(io.BytesIO(ask(f"/books/{ids[3]}/book.epub")[1]))
+        assert text.testzip() is None and "secret-title" in text.read("book/book.opf").decode() and "chapter-4.xhtml" in str(text.namelist())
+        bundle = zipfile.ZipFile(io.BytesIO(ask(f"/books/{ids[3]}/book.zip")[1]))
+        assert bundle.testzip() is None and [n.split("/")[1] for n in bundle.namelist()] == ["01 - فصل اول.mp3", "02 - فصل دوم.mp3", "03 - فصل سوم.mp3", "04 - فصل چهارم.mp3", "secret-title.epub"]
+        english = json.loads(ask("/books", code, ("It was a bright cold day in April, and the clocks were striking thirteen. " * 60).encode(), headers={"X-Title": "1984"})[1])["id"]
+        s = wait(english)
+        assert (s["state"], s["chapters"], s["text"], s["foreign"]) == ("done", [], True, True) and ask(f"/books/{english}/book.epub")[0] == 200 and ask(f"/books/{english}/book.zip")[0] == 409, s
+        again = json.loads(ask("/books", code, book, headers={"X-Title": "another"})[1])["id"]
+        s = json.loads(ask("/books/" + again)[1])
+        assert s["state"] == "done" and s["title"] == "another" and s["chapters"] == said[3]["chapters"], s
+        assert ask(f"/books/{again}/0002.mp3") == ask(f"/books/{ids[3]}/0002.mp3")
+        text = zipfile.ZipFile(io.BytesIO(ask(f"/books/{again}/book.epub")[1]))
+        assert text.testzip() is None and not any(b"secret-title" in text.read(n) for n in text.namelist()), "the first sender's title is their own"
+        assert ask("/books/" + again, method="DELETE")[0] == 200 and ask(f"/books/{ids[3]}/0002.mp3")[0] == 200
+        assert ask("/samples/nothing", "wrong", b"")[0] == 403
         assert not any(p.name in ("book", "text") for i in ids for p in (data / "books" / i).iterdir()), "the book must be gone"
 
         mp3 = Path(tmp, "all.mp3")
