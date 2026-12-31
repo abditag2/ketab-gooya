@@ -16,7 +16,7 @@ const memory = {
 };
 
 const PROBLEMS = {
-  code: "رمز درست نیست. یه بار دیگه امتحان کنید.",
+  shut: "با این حساب نمی‌شه کتاب فرستاد. از صاحب سایت بپرسید.",
   signin: "نشد وارد بشید. یه بار دیگه با گوگل امتحان کنید.",
   google: "الان به گوگل وصل نمی‌شیم. یه کم دیگه دوباره امتحان کنید.",
   size: "این کتاب خیلی بزرگه.",
@@ -133,7 +133,7 @@ function choose(title, choices, note = "") {
 // ---- which page is open: its name is in the part after #, which browsers do not send
 
 let begun = false;  // the first page was left with its button
-let site = null;  // the site's number at Google; empty: the family code is enough; null: the server has not said yet
+let site = null;  // the site's number at Google; empty: nobody has to sign in; null: the server has not said yet
 let what = null;  // the book to send: { file } or { sample }, one of the books in the maintainer's shared folder
 
 const mine = () => memory.get("books", []);
@@ -167,7 +167,7 @@ function show() {
   for (const d of document.querySelectorAll("dialog")) close(d);
   if (location.hash === "#new" && inside() && !what) return location.replace("#");
   const page = id ? "book" : location.hash === "#new" ? (inside() ? "new" : "signin")
-    : !begun && !memory.get("key", "") && !memory.get("code", "") && !mine().length ? "landing" : "home";  // who has been here goes straight to the books
+    : !begun && !memory.get("key", "") && !mine().length ? "landing" : "home";  // who has been here goes straight to the books
   window.landing(page === "landing");
   for (const p of ["home", "signin", "new", "book"]) $(p).hidden = p !== page;
   document.body.className = page;
@@ -514,7 +514,6 @@ $("account").addEventListener("click", () => choose("حساب من", [
 
 // ---- signing in with Google, when the server asks for it
 
-let token = "";  // what Google gave, while the family code is asked
 let loaded = false;
 
 function google() {
@@ -523,28 +522,22 @@ function google() {
   const script = document.createElement("script");  // only somebody who signs in meets Google
   script.src = "https://accounts.google.com/gsi/client";
   script.onload = () => {
-    window.google.accounts.id.initialize({ client_id: site, callback: (r) => { token = r.credential; enter(""); } });
+    window.google.accounts.id.initialize({ client_id: site, callback: (r) => enter(r.credential) });
     window.google.accounts.id.renderButton($("button"), { theme: "outline", size: "large", shape: "pill", locale: "fa" });
   };
   script.onerror = () => { loaded = false; $("refused").textContent = PROBLEMS.google; };
   document.head.append(script);
 }
 
-async function enter(code) {
+async function enter(token) {
   $("refused").textContent = "";
   try {
-    const facts = await ask("/signin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token, code }) });
+    const facts = await ask("/signin", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token }) });
     memory.set("key", facts.key);
     memory.set("email", facts.email);
-    token = "";
-    $("first").hidden = true;
-    $("button").hidden = false;
     show();  // the book that was chosen before is still here
   } catch (e) {
-    const known = e.message === "new" || e.message === "code";
-    $("first").hidden = !known;
-    $("button").hidden = known;
-    if (e.message !== "new") $("refused").textContent = e.message === "off" ? "الان نشد. یه کم دیگه دوباره امتحان کنید." : PROBLEMS[e.message] || PROBLEMS.signin;
+    $("refused").textContent = e.message === "off" ? "الان نشد. یه کم دیگه دوباره امتحان کنید." : PROBLEMS[e.message] || PROBLEMS.signin;
   }
 }
 
@@ -552,11 +545,6 @@ function leave() {
   memory.drop("key");
   memory.drop("email");
 }
-
-$("first").addEventListener("submit", (event) => {
-  event.preventDefault();
-  enter($("firstcode").value.trim());
-});
 
 $("copy").addEventListener("click", () => give(here(), "کتاب گویا", "آدرس کپی شد."));
 
@@ -609,7 +597,7 @@ function offer(book, title, really) {
   way = null;
   what = { ...book, own: key22() };
   $("name").value = title;
-  $("problem").textContent = $("codebad").textContent = "";
+  $("problem").textContent = "";
   if (location.hash === "#new") form(); else location.hash = "new";
 }
 
@@ -627,7 +615,6 @@ $("samples").addEventListener("click", async () => {
 });
 
 function form() {
-  $("codebox").hidden = site !== "";
   const mb = what.file?.size / 1048576;
   $("size").textContent = what.sample ? "از کتاب‌های نمونه" : `${what.file.name.split(".").pop().toUpperCase().replace("TXT", "متن")}، ${mb < 1 ? "کمتر از یک" : fa(mb)} مگابایت`;
   $("cover").innerHTML = windowOf($("name").value || what.name, 0);
@@ -670,11 +657,7 @@ $("send").addEventListener("submit", async (event) => {
   const body = what.file;
   if (body?.size > limit << 20) { $("problem").textContent = PROBLEMS.size; return; }
   const title = $("name").value.trim() || what.name || "کتاب";
-  const code = $("code").value.trim().toLowerCase();
-  const who = site ? { "X-Key": memory.get("key", "") } : { "X-Code": encodeURIComponent(code) };
-  $("codebad").textContent = site === "" && !code ? "اول رمز خانوادگی رو بنویسید. اگه ندارید، از صاحب سایت بپرسید." : "";
-  $("code").setAttribute("aria-invalid", !!$("codebad").textContent);
-  if ($("codebad").textContent) return $("code").focus();
+  const who = { "X-Key": memory.get("key", "") };
   $("problem").textContent = $("howmuch").textContent = "";
   $("sent").value = 0;
   $("go").hidden = true;
@@ -695,7 +678,6 @@ $("send").addEventListener("submit", async (event) => {
       ask(`/books/${made}?now`, { method: "DELETE", headers: { "X-Own": sent.own } }).catch(() => {});
       throw new Error("stopped");
     }
-    if (!site) memory.set("code", code);
     forgetful = !memory.set("books", [{ id: made, title, state: "waiting", progress: 0, ready: 0, seconds: 0, own: sent.own, file: sent.key, sample: sent.sample }, ...mine()]);
     if (old) forget(old);
     if (what === sent) what = null;
@@ -708,7 +690,6 @@ $("send").addEventListener("submit", async (event) => {
     if (e.message === "stopped" || e.message === "signin") way = null; else way.bad = true;
     request = null;
     if (e.message === "signin") { leave(); show(); }
-    else if (e.message === "code") { $("codebad").textContent = PROBLEMS.code; $("code").setAttribute("aria-invalid", "true"); }
     else if (e.message !== "stopped") $("problem").textContent = PROBLEMS[e.message] || PROBLEMS.off;
     if (document.body.className === "home") shelf(false);
     if (way && document.body.className !== "new") toast("کتاب به دستمون نرسید.");
@@ -1406,7 +1387,7 @@ addEventListener("storage", (e) => {
 
 // ---- the beginning
 
-$("code").value = memory.get("code", "");
+memory.drop("code");  // a password that this site once asked for
 sized(0);
 sizes();
 show();

@@ -20,15 +20,14 @@ Your own computer makes the books. No card is asked for in what follows, so noth
     systemd-run --user --unit=ketab-gooya --collect "$PWD/web/run.sh"    # instead: in the background, until the computer restarts
     systemctl --user stop ketab-gooya                             # and this stops it
 
-Try it on that computer at http://127.0.0.1:8765. The family code is in `web/data/codes.txt`, made by chance. Write a line for each person if you like: a line
-taken out shuts that person out.
+Try it on that computer at http://127.0.0.1:8765. Nobody has to sign in there yet: before you give others an address (step 2), switch on signing in with Google ("Who can get in").
 
 **2. A way in from outside**, with [Tailscale Funnel](https://tailscale.com/kb/1223/funnel) (free account; friends need none). Install Tailscale as its site says, then:
 
     sudo tailscale up --hostname=ketab      # opens a sign-in page. The name becomes public: do not use your own
     sudo tailscale funnel --bg 8765         # the first time it gives a link where Funnel is switched on; then it prints the address
 
-The address looks like `https://ketab.something.ts.net` and stays the same. **It already is the whole website**: send it with a code to a friend.
+The address looks like `https://ketab.something.ts.net` and stays the same. **It already is the whole website**: send it to a friend.
 `sudo tailscale funnel --bg 8765 off` closes it.
 
 **3. Vercel, if you want it** (free Hobby account). It gives the page an address that also answers while your computer is off: it then says so, and offers the Android app.
@@ -37,17 +36,15 @@ The books go straight from the reader to your computer, not through Vercel.
 
 ## Who can get in
 
-- Sending a book needs the family code. The server lets everybody together try one wrong code a second, so guessing is hopeless. But a code can be passed on, and then
-  whoever has it can use the computer's time.
-- **Better: signing in with Google.** Then the code alone lets nobody in. A friend signs in, gives the family code the first time only, and stands in `web/data/people.txt` from then on, a line for each
-  e-mail address. You can write lines yourself, and a line taken out shuts that person out at once. To switch it on, make a number for the site at Google (free, no card):
+- **Whoever signs in with Google can send books.** The server writes a line with the e-mail address into `web/data/people.txt`. Put a minus before an address (`-somebody@example.com`), and that
+  person is out at once. At most ten books wait at a time, whoever sent them. To switch signing in on, make a number for the site at Google (free, no card):
   1. On <https://console.cloud.google.com/auth/clients> make or choose a project, fill in the app's name and your address when asked (*Audience*: External), and press *Create client*, type *Web application*.
   2. Under *Authorized JavaScript origins* put the address of the site, such as `https://ketab.something.ts.net`, without a slash at the end.
-  3. Put the *Client ID* (it ends in `.apps.googleusercontent.com`; the secret is not needed) into `web/data/google_client_id.txt`. No restart.
+  3. Put the *Client ID* (it ends in `.apps.googleusercontent.com`; the secret is not needed) into `web/data/google_client_id.txt`. No restart. Until it is there, whoever can open the page can send books.
 
   The page then loads Google's button for those who are not signed in. Kept are the e-mail address and, for 90 days, a hash of each browser's key; not which books or marked words are whose.
   `./run.sh test_signin.py` tries all this without Google.
-- A book has an address with 22 random letters. Who has it can listen, without the code. Nothing lists the books.
+- A book has an address with 22 random letters. Who has it can listen, without signing in. Nothing lists the books.
 - Only the browser that sent a book can rename or delete it: it holds a key (`X-Own`) that is never in the address and that the server tells nobody. The link "to another device" at the foot of the shelf carries the addresses and the keys of all the reader's books; it is for the reader alone. Books from before there were keys can be deleted by whoever has their address.
 - The page itself is open to anyone who knows its address, and asks search engines to stay away (`noindex`).
 - Vercel's own password page costs $20 a month on a paid plan. Its free "Vercel Authentication" lets in only people with a Vercel account and access to the project.

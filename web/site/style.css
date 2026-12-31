@@ -105,7 +105,6 @@ i.round::before, .big::before { content: ""; width: 1.35rem; height: 1.6rem; mar
 .what label { flex: 1 }
 #cover { flex: none; width: 96px }
 #which { margin: .5rem 0 1rem; display: flex; align-items: center; justify-content: space-between }
-#codebox { margin: 1rem 0 }
 #send h2 { margin: 1.5rem 0 .4rem; font-size: 1.2rem }
 #go { position: sticky; bottom: .75rem; z-index: 1 }
 .points { margin-bottom: 1.5rem }

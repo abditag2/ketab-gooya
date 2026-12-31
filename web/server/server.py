@@ -54,7 +54,6 @@ LONGEST = 72 * 3600  # seconds for one book
 MARKS = 300  # words that can be marked in one book
 KINDS = ("extra", "missing", "wrong", "sound")  # an ezafe too many, one that is missing, wrong vowels, sounds bad
 
-CODES = DATA / "codes.txt"  # a line for each code; read every time, so a line taken out is a person shut out
 BOOKS = DATA / "books"
 MARKED = DATA / "marked.jsonl"
 people = People(DATA)
@@ -64,7 +63,6 @@ FILES = {"index.html": "text/html; charset=utf-8", "app.js": "text/javascript; c
          "landing.js": "text/javascript; charset=utf-8", "window.js": "text/javascript; charset=utf-8", "voice.mp3": "audio/mpeg"}
 
 lock = threading.RLock()  # for the states and the running maker
-guesses = threading.Lock()  # one wrong code a second, for all together
 wake = threading.Event()
 running = None  # (id, process)
 
@@ -422,11 +420,11 @@ class Handler(BaseHTTPRequestHandler):
         self.handle_one(self.remove)
 
     def do_OPTIONS(self):
-        self.head(204, {"Content-Length": "0", "Access-Control-Allow-Methods": "GET, POST, DELETE", "Access-Control-Allow-Headers": "X-Code, X-Key, X-Own, X-Title, Content-Type", "Access-Control-Max-Age": "86400"})
+        self.head(204, {"Content-Length": "0", "Access-Control-Allow-Methods": "GET, POST, DELETE", "Access-Control-Allow-Headers": "X-Key, X-Own, X-Title, Content-Type", "Access-Control-Max-Age": "86400"})
 
     def head(self, status, headers):
         self.send_response(status)
-        # Any page may ask: there are no cookies, only the code or key and the ids, and a strange page has none.
+        # Any page may ask: there are no cookies, only the key and the ids, and a strange page has none.
         for k, v in {"Access-Control-Allow-Origin": "*", "X-Robots-Tag": "noindex, nofollow", "Referrer-Policy": "strict-origin-when-cross-origin", "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store", **headers}.items():
             self.send_header(k, v)
         self.end_headers()
@@ -571,9 +569,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def check(self):
         """May this person send a book?"""
-        if not people.client_id():
-            self.check_code(urllib.parse.unquote(self.headers.get("X-Code", "")))
-        elif not people.who(self.headers.get("X-Key", "")):
+        if people.client_id() and not people.who(self.headers.get("X-Key", "")):
             raise Refusal(401, "signin")
 
     def sign_in(self):
@@ -581,9 +577,8 @@ class Handler(BaseHTTPRequestHandler):
         if not 0 < size <= 8000 or not people.client_id():
             raise Refusal(400, "failed")
         try:
-            sent = json.loads(self.rfile.read(size))
-            token, code = sent["token"], sent["code"]
-            if not (isinstance(token, str) and isinstance(code, str)):
+            token = json.loads(self.rfile.read(size))["token"]
+            if not isinstance(token, str):
                 raise ValueError
         except (ValueError, KeyError, TypeError, RecursionError):
             raise Refusal(400, "failed")
@@ -593,20 +588,9 @@ class Handler(BaseHTTPRequestHandler):
             raise Refusal(503, "google")
         if not email:
             raise Refusal(401, "signin")
-        if not people.known(email):
-            if not code:
-                raise Refusal(403, "new")
-            self.check_code(code)
-            people.add(email)
+        if not people.welcome(email):
+            raise Refusal(403, "shut")
         self.json({"key": people.begin(email), "email": email}, 201)
-
-    def check_code(self, sent):
-        sent = sent.strip().lower().encode()
-        codes = [c.strip().encode() for c in CODES.read_text().splitlines() if c.strip()]
-        if not any([hmac.compare_digest(sent, c) for c in codes]):
-            with guesses:
-                time.sleep(1)
-            raise Refusal(403, "code")
 
     def sentences(self, id, name):
         try:
@@ -715,13 +699,10 @@ def main():
     DATA.chmod(0o700)  # the books are for nobody else on this computer either
     for f in DATA.glob("upload-*"):
         f.unlink()
-    if not CODES.exists() or not CODES.read_text().strip():
-        letters = "abcdefghjkmnpqrstuvwxyz23456789"
-        CODES.write_text("-".join("".join(secrets.choice(letters) for _ in range(4)) for _ in range(2)) + "\n")
     threading.Thread(target=work, daemon=True).start()
     threading.Thread(target=sweeping, daemon=True).start()
     server = ThreadingHTTPServer((HOST, PORT), Handler)
-    say(f"ready on http://{HOST}:{PORT}  Family codes are in {CODES}")
+    say(f"ready on http://{HOST}:{PORT}", "" if people.client_id() else " Whoever can open it can send books: see ../README.md, Who can get in")
     signal.signal(signal.SIGTERM, signal.default_int_handler)
     try:
         server.serve_forever()

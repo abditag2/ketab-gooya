@@ -20,8 +20,8 @@ import av
 BASE = "http://127.0.0.1:8766/api"
 
 
-def ask(path, code=None, data=None, method=None, headers={}):
-    r = urllib.request.Request(BASE + path, data, {**headers, **({"X-Code": code} if code else {})}, method=method)
+def ask(path, data=None, method=None, headers={}):
+    r = urllib.request.Request(BASE + path, data, headers, method=method)
     try:
         with urllib.request.urlopen(r) as a:
             return a.status, a.read()
@@ -54,14 +54,11 @@ with tempfile.TemporaryDirectory() as tmp:
                 break
             except OSError:
                 time.sleep(0.3)
-        code = (data / "codes.txt").read_text().strip()
         book = (HERE.parent / "tests/books/sample.pdf").read_bytes()
 
-        assert ask("/books", "wrong", book)[0] == 403
-        assert ask("/books", None, book)[0] == 403
-        assert ask("/may", "wrong")[0] == 403 and ask("/may", code)[0] == 200
+        assert ask("/may")[0] == 200, "without Google nobody has to sign in"
         assert ask("/books")[0] == 404, "books must not be listed"
-        ids = [json.loads(ask("/books", code, b, headers={"X-Title": "secret-title"})[1])["id"] for b in (epub(Path(tmp, "b.epub")), b"%PDF-1.4 broken", b" \n ", book)]
+        ids = [json.loads(ask("/books", b, headers={"X-Title": "secret-title"})[1])["id"] for b in (epub(Path(tmp, "b.epub")), b"%PDF-1.4 broken", b" \n ", book)]
         said = [wait(i) for i in ids]
         assert [s["state"] for s in said] == ["done", "failed", "failed", "done"], said
         assert [s.get("error") for s in said] == [None, "broken", "empty", None], said
@@ -72,10 +69,10 @@ with tempfile.TemporaryDirectory() as tmp:
         assert text.testzip() is None and "secret-title" in text.read("book/book.opf").decode() and "chapter-4.xhtml" in str(text.namelist())
         bundle = zipfile.ZipFile(io.BytesIO(ask(f"/books/{ids[3]}/book.zip")[1]))
         assert bundle.testzip() is None and [n.split("/")[1] for n in bundle.namelist()] == ["01 - فصل اول.mp3", "02 - فصل دوم.mp3", "03 - فصل سوم.mp3", "04 - فصل چهارم.mp3", "secret-title.epub"]
-        english = json.loads(ask("/books", code, ("It was a bright cold day in April, and the clocks were striking thirteen. " * 60).encode(), headers={"X-Title": "1984"})[1])["id"]
+        english = json.loads(ask("/books", ("It was a bright cold day in April, and the clocks were striking thirteen. " * 60).encode(), headers={"X-Title": "1984"})[1])["id"]
         s = wait(english)
         assert (s["state"], s["chapters"], s["text"], s["foreign"]) == ("done", [], True, True) and ask(f"/books/{english}/book.epub")[0] == 200 and ask(f"/books/{english}/book.zip")[0] == 409, s
-        again = json.loads(ask("/books", code, book, headers={"X-Title": "another"})[1])["id"]
+        again = json.loads(ask("/books", book, headers={"X-Title": "another"})[1])["id"]
         s = json.loads(ask("/books/" + again)[1])
         assert s["until"] is None, "books stay until their sender deletes them"
         assert s["state"] == "done" and s["title"] == "another" and s["chapters"] == said[3]["chapters"], s
@@ -87,8 +84,8 @@ with tempfile.TemporaryDirectory() as tmp:
 
         # only its sender can stop, rename and delete a book, and has a day to take it back
         key = {"X-Own": "k" * 22}
-        mine = json.loads(ask("/books", code, book + b"\n", headers={"X-Title": "mine", **key})[1])["id"]
-        assert json.loads(ask("/may", code, headers=key)[1])["id"] == mine and "id" not in json.loads(ask("/may", code, headers={"X-Own": "x" * 22})[1])
+        mine = json.loads(ask("/books", book + b"\n", headers={"X-Title": "mine", **key})[1])["id"]
+        assert json.loads(ask("/may", headers=key)[1])["id"] == mine and "id" not in json.loads(ask("/may", headers={"X-Own": "x" * 22})[1])
         while json.loads(ask("/books/" + mine)[1])["state"] != "making":
             time.sleep(0.2)
         said_of = ask("/books/" + mine)[1].decode()
@@ -102,7 +99,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert ask("/books/" + mine)[0] == 200, "the clean-up must leave a book that is being made"
         until = json.loads(ask("/books/" + mine, method="DELETE", headers=key)[1])["until"]
         assert 86000 < until - time.time() <= 86400 and ask("/books/" + mine)[0] == 404
-        following = json.loads(ask("/books", code, epub(Path(tmp, "c.epub")) + b"\0", headers={"X-Title": "c"})[1])["id"]
+        following = json.loads(ask("/books", epub(Path(tmp, "c.epub")) + b"\0", headers={"X-Title": "c"})[1])["id"]
         assert wait(following)["state"] == "done", "the next book must not wait for a deleted one"
         assert ask(f"/books/{mine}/back", data=b"", headers=key)[0] == 200 and ask(f"/books/{mine}/title", data=b"", headers={**key, "X-Title": "renamed"})[0] == 200
         s = wait(mine)
