@@ -12,7 +12,8 @@ object Silence {
   private const val AFTER = 5
   private const val INSIDE = 20
 
-  fun trim(x: FloatArray): FloatArray {
+  /** [inside]: the longest silence that is left between two sounds, in frames. */
+  fun trim(x: FloatArray, inside: Int = INSIDE): FloatArray {
     val level = DoubleArray((x.size + FRAME - 1) / FRAME) { f ->
       var sum = 0.0
       val end = min(x.size, (f + 1) * FRAME)
@@ -26,7 +27,7 @@ object Silence {
     var quiet = 0
     for (f in maxOf(0, first - BEFORE)..min(level.lastIndex, last + AFTER)) {
       quiet = if (level[f] > QUIET) 0 else quiet + 1
-      if (quiet <= INSIDE) keep += f
+      if (quiet <= inside) keep += f
     }
     val out = FloatArray(keep.sumOf { min(x.size, (it + 1) * FRAME) - it * FRAME })
     var at = 0

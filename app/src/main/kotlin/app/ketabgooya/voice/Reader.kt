@@ -23,6 +23,36 @@ class Reader(dir: File, threads: Int) : AutoCloseable {
    * are said with those signs ([Readings.settle]).
    */
   fun clauses(printed: String, before: String = "", after: String = "", known: Map<String, List<Int>> = emptyMap()): List<List<Word>> {
+    val (text, signs) = settled(printed, before, after, known)
+    val out = mutableListOf(mutableListOf<Word>())
+    var from = 0
+    for (i in 0..text.length) {
+      if (i < text.length && text[i] !in ENDS) continue
+      val at = (from until i).filter { text[it] in SOUNDS }
+      if (at.isNotEmpty()) out.last() += Word(text.substring(from, i), said(at.map { text[it] }, at.map { signs[it] }))
+      if (i < text.length && text[i] != ' ' && out.last().isNotEmpty()) out += mutableListOf<Word>()
+      from = i + 1
+    }
+    return out.filter { it.isNotEmpty() }
+  }
+
+  /** [printed] with its vowels, doubled letters and ezafes written in ([Marks]), and all its punctuation. The same reading as [clauses]. */
+  fun marked(printed: String, before: String = "", after: String = "", known: Map<String, List<Int>> = emptyMap()): String {
+    val (text, signs) = settled(printed, before, after, known)
+    val out = StringBuilder()
+    var from = 0
+    for (i in 0..text.length) {
+      if (i < text.length && text[i] !in ENDS) continue
+      val mark = text.substring(i).trimStart().firstOrNull()?.let { it in ENDS && it !in "«(-" } ?: (after.trimStart().firstOrNull()?.let { it in ENDS } ?: true)
+      out.append(Marks.write(text.substring(from, i), (from until i).filter { text[it] in SOUNDS }.map { signs[it] }, ezafe = !mark))
+      if (i < text.length) out.append(text[i])
+      from = i + 1
+    }
+    return out.toString()
+  }
+
+  /** The text as it is read, and the sign of each of its characters. */
+  private fun settled(printed: String, before: String, after: String, known: Map<String, List<Int>>): Pair<String, IntArray> {
     val text = lists.apart(printed, known.keys)
     val start = if (before.isEmpty()) "" else "$before "
     val whole = start + text + if (after.isEmpty()) "" else " $after"
@@ -32,16 +62,7 @@ class Reader(dir: File, threads: Int) : AutoCloseable {
       val reading = known[name(whole, at)] ?: continue
       Readings.settle(reading, Readings.joined(whole, at.last())) { k, s -> odds[at[k] * SIGNS + s] }.forEachIndexed { k, s -> signs[at[k]] = s }
     }
-    val out = mutableListOf(mutableListOf<Word>())
-    var from = 0
-    for (i in 0..text.length) {
-      if (i < text.length && text[i] !in ENDS) continue
-      val at = (from until i).filter { text[it] in SOUNDS }
-      if (at.isNotEmpty()) out.last() += Word(text.substring(from, i), said(at.map { text[it] }, at.map { signs[start.length + it] }))
-      if (i < text.length && text[i] != ' ' && out.last().isNotEmpty()) out += mutableListOf<Word>()
-      from = i + 1
-    }
-    return out.filter { it.isNotEmpty() }
+    return text to signs.copyOfRange(start.length, start.length + text.length)
   }
 
   /** The likeliest sign of every character; rare words are looked up in the [lists]. */

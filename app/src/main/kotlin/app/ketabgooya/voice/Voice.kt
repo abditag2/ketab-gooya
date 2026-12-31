@@ -142,7 +142,7 @@ class Voice(dir: File, private val front: FrontEnd, threads: Int) : AutoCloseabl
     private val NOISE = sqrt(0.3)
 
     /** Brings quiet and loud utterances to one level, so a chapter does not jump in volume. */
-    private fun level(x: FloatArray): FloatArray {
+    fun level(x: FloatArray): FloatArray {
       var sum = 0.0
       var peak = 0f
       var n = 0
