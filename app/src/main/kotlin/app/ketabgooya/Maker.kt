@@ -130,13 +130,13 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
 
     suspend fun progress(spoken: Double) {
       val p = if (textFirst(book, draft)) read else if (first) {
-        val c = draft.chapters.firstOrNull()
+        val c = draft.spoken.firstOrNull()
         if (c == null) 0.5f * (1 - exp(-read * pages / 10)) else before + (1 - before) * (spoken / c.letters).toFloat()
       } else {
         val known = if (draft.complete) 1.0 else (draft.nextPage.toDouble() / pages).coerceIn(0.01, 1.0)
         (READING * read + (1 - READING) * spoken * known / maxOf(1, draft.letters)).toFloat()
       }.coerceIn(0f, 0.99f)
-      if (first && draft.chapters.isEmpty()) before = p
+      if (first && draft.spoken.isEmpty()) before = p
       update(book) { it.copy(progress = maxOf(it.progress, p)) }
       if ((p * 100).toInt() != shown) {
         shown = (p * 100).toInt()
@@ -150,8 +150,8 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
       var spoken = 0.0
       while (running(book)) {
         if (draft.complete && wantsText(book) && !giveText(book)) return
-        while (next < draft.chapters.size && !textFirst(book, draft)) {
-          val chapter = draft.chapters[next]
+        while (next < draft.spoken.size && !textFirst(book, draft)) {
+          val chapter = draft.spoken[next]
           val known = library.book(book.id)?.chapters?.getOrNull(next)
           if (known?.ready != true || !library.audio(book.id, next).exists()) {
             update(book) { b -> b.copy(chapters = b.chapters.take(next) + AudioChapter(chapter.title, 0.0, false)) }
@@ -169,7 +169,8 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
           next++
         }
         if (draft.complete) {
-          if (next == draft.chapters.size) break
+          check(draft.spoken.isNotEmpty()) { Library.NOT_PERSIAN }
+          if (next == draft.spoken.size) break
           continue
         }
         if (pdf == null) {

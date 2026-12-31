@@ -12,9 +12,9 @@
 </head>
 <body>
 <div id="landing" hidden>
+  <header class="bar"><p class="brand"><img src="icon.svg" alt="" width="28" height="28">کتاب گویا</p></header>
   <section class="hero">
     <div class="wide">
-      <p class="brand"><img src="icon.svg" alt="" width="40" height="40">کتاب گویا</p>
       <h1>کتابتون رو گوش کنید.</h1>
       <div class="lead">
         <p>کتاب فارسی‌تون رو بفرستید تا فصل‌به‌فصل، با صدایی طبیعی براتون بخونیم.</p>
@@ -37,7 +37,7 @@
       <li>
         <canvas data-step="0" aria-hidden="true"></canvas>
         <h3>بفرستید</h3>
-        <p>PDF، EPUB یا متن ساده. کتاب اسکن‌شده هم می‌شه. دفعه‌ی اول با حساب گوگل وارد بشید و رمزی رو که از صاحب سایت گرفتید بنویسید.</p>
+        <p>PDF، EPUB یا متن ساده، به فارسی. کتاب اسکن‌شده هم می‌شه. کتابی دم دستتون نیست؟ از کتاب‌های نمونه بردارید. دفعه‌ی اول با حساب گوگل وارد بشید و رمزی رو که از صاحب سایت گرفتید بنویسید.</p>
       </li>
       <li>
         <canvas data-step="1" aria-hidden="true"></canvas>
@@ -47,7 +47,7 @@
       <li>
         <canvas data-step="2" aria-hidden="true"></canvas>
         <h3>گوش کنید</h3>
-        <p>همین‌جا گوش کنید یا کل کتاب رو MP3 بگیرید. اگه کلمه‌ای رو غلط خوندیم، روش بزنید و درستش رو بهمون بگید.</p>
+        <p>همین‌جا گوش کنید، یا کل کتاب رو دانلود کنید، هم صداش (MP3) هم متنش (EPUB). اگه کلمه‌ای رو غلط خوندیم، روش بزنید و درستش رو بهمون بگید.</p>
       </li>
     </ol>
     <p class="after">فایل کتاب به محض آماده شدن صدا پاک می‌شه. صدا و متنش هم <span class="keep">چند</span> روز بعد پاک می‌شن.</p>
@@ -62,14 +62,14 @@
 
 <main id="home" class="wide" hidden>
   <header class="bar">
-    <h1 class="brand"><img src="icon.svg" alt="" width="36" height="36">کتاب گویا</h1>
+    <h1 class="brand"><img src="icon.svg" alt="" width="28" height="28">کتاب گویا</h1>
     <button id="account" type="button" class="link" hidden>حساب من</button>
   </header>
   <p class="off" role="status" hidden>کامپیوترمون الان خاموشه. کتاب‌هاتون سر جاشونن. یه کم دیگه دوباره سر بزنید.</p>
   <p id="gone" role="status"></p>
   <button id="resume" type="button" class="resume" hidden></button>
   <ul id="shelf"></ul>
-  <p><button id="paste" type="button" class="link">متن دارم، فایل ندارم</button></p>
+  <p class="middle"><button id="samples" type="button" class="link">کتاب‌های نمونه</button></p>
   <p id="here" class="small" hidden>این کتاب‌ها فقط توی همین مرورگر دیده می‌شن.</p>
 </main>
 
@@ -99,9 +99,6 @@
       </label>
     </div>
     <p id="which"><span id="size"></span> <button id="other" type="button" class="link">عوض کردن</button></p>
-    <label id="textbox" hidden>متن رو این‌جا بذارید
-      <textarea id="text" rows="8" dir="auto"></textarea>
-    </label>
     <label id="codebox">رمز خانوادگی
       <input id="code" type="text" dir="ltr" autocomplete="off" autocapitalize="none" spellcheck="false">
     </label>
@@ -136,12 +133,13 @@
       <p id="when"></p>
       <p id="leave"></p>
       <button id="again" type="button" hidden></button>
+      <a id="epub" class="button" hidden>دانلود متن کتاب (EPUB)</a>
       <button id="keep" type="button" class="quiet" hidden>لینک کتاب رو نگه می‌دارم</button>
       <p id="secret" class="small" hidden>هر کی این لینک رو داشته باشه می‌تونه کتاب رو گوش کنه یا پاک کنه.</p>
     </section>
 
     <section id="player" hidden>
-      <p id="soon" class="between" hidden><span></span> <a class="link">گرفتن MP3</a></p>
+      <p id="soon" class="between" hidden><span></span> <a class="link">دانلودش کنید</a></p>
       <button id="open" type="button" aria-label="جمله‌ای که داره خونده می‌شه"><span id="glass"></span><span id="line"></span></button>
       <p id="aloud" class="unseen" role="status"></p>
       <div class="between doors">
@@ -162,7 +160,8 @@
         <button id="sleep" type="button">تایمر خواب<b></b></button>
       </div>
       <p id="rest" role="status"></p>
-      <p id="end" class="row" hidden><button id="over" type="button" class="quiet">از اول</button> <a class="button quiet">گرفتن MP3</a></p>
+      <p id="end" class="row" hidden><button id="over" type="button" class="quiet">از اول</button></p>
+      <p class="row"><button id="get" type="button" class="quiet" hidden>دانلود کتاب</button></p>
     </section>
   </div>
 

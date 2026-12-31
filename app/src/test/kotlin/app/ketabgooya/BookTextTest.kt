@@ -4,6 +4,8 @@ import app.ketabgooya.book.Chapters
 import app.ketabgooya.book.Draft
 import app.ketabgooya.book.FrontMatter
 import app.ketabgooya.book.Cleaner
+import app.ketabgooya.book.Headings
+import app.ketabgooya.book.Language
 import app.ketabgooya.book.Part
 import app.ketabgooya.book.SpeechText
 import app.ketabgooya.book.TextFiles
@@ -120,8 +122,42 @@ class BookTextTest {
   @Test fun longChapterIsCutInNumberedPieces() {
     val long = "متن ".repeat(300)
     val c = Chapters.of(listOf(Part.Title("فصل اول")) + List(45) { Part.Paragraph(long) } + Part.Title("فصل دوم") + Part.Paragraph(long))
-    assertEquals(listOf("فصل اول (۱)", "فصل اول (۲)", "فصل اول (۳)", "فصل دوم"), c.map { it.title })
+    assertEquals(listOf("فصل اول، قسمت ۱", "فصل اول، قسمت ۲", "فصل اول، قسمت ۳", "فصل دوم"), c.map { it.title })
     assertTrue(c.all { it.letters <= Chapters.MAX_CHARS })
+  }
+
+  private val persian = "باران از سر شب می‌بارید و کوچه‌های بندر خالی بود. مریم پنجره را بست و کنار چراغ نشست. نامه هنوز روی میز بود و او جرئت نمی‌کرد آن را باز کند. "
+  private val english = "Mr. Jones, of the Manor Farm, had locked the hen-houses for the night, but was too drunk to remember to shut the pop-holes. "
+  private val arabic = "كان الرجل العجوز يصطاد السمك وحده في قارب صغير وقد مضى عليه أربعة وثمانون يوما من غير أن يفوز بسمكة واحدة وفي الأيام الأربعين الأولى كان معه غلام "
+
+  @Test fun onlyPersianIsPersian() {
+    assertEquals(true, Language.isPersian(persian.repeat(3)))
+    assertEquals(true, Language.isPersian(persian.repeat(3) + english))
+    assertEquals(false, Language.isPersian(english))
+    assertEquals(false, Language.isPersian(arabic.repeat(3)))
+    assertEquals(null, Language.isPersian("فصل اول"))
+  }
+
+  @Test fun theOriginalBehindTheTranslationIsNotReadAloud() {
+    val file = File.createTempFile("draft", ".json").apply { delete() }
+    val parts = listOf(Part.Title("فصل دهم")) + List(12) { Part.Paragraph(persian.repeat(3)) } + Part.Paragraph("Animal Farm") + List(12) { Part.Paragraph(english.repeat(4)) }
+    for ((page, some) in parts.chunked(3).withIndex()) Draft(file).add(some, page + 1, page == parts.chunked(3).size - 1)
+    val d = Draft(file)
+    assertEquals(listOf("فصل دهم", Chapters.FOREIGN), d.chapters.map { it.title })
+    assertEquals(listOf("فصل دهم"), d.spoken.map { it.title })
+    assertEquals(13, d.spoken.single().paragraphs.size)
+    file.delete()
+    // a quotation changes nothing, and a whole book in English has nothing to say
+    assertEquals(1, Chapters.of(List(5) { Part.Paragraph(persian.repeat(3)) } + Part.Paragraph(english.repeat(3)) + List(5) { Part.Paragraph(persian.repeat(3)) }).size)
+    assertTrue(Chapters.of(listOf(Part.Title("Chapter 1")) + List(30) { Part.Paragraph(english.repeat(4)) }).none { it.persian })
+  }
+
+  @Test fun brokenHeadingsAreMended() {
+    fun mend(title: String, vararg p: String) = Headings.mend(p.map { Part.Paragraph(it) }, title).map { (if (it is Part.Title) "# " else "") + it.text }
+    assertEquals(listOf("# فصل هشتم", persian), mend("فصل هفتم", "فصل", "هشتم", persian))
+    assertEquals(listOf("# فصل پنجم", persian, "# فصل ششم", persian), mend("فصل چهارم", "فصل", "حهم", "ب-م", persian, "فصل ش", persian))
+    assertEquals(listOf("فصل", "رفت."), mend("", "فصل", "رفت."))
+    assertEquals(listOf("# فصل دوم", "نه.", persian), mend("فصل اول", "فصل", "نه.", persian))
   }
 
   @Test fun draftGoesOnAfterAStop() {

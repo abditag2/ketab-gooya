@@ -1,12 +1,12 @@
 # The website: a book in, an audiobook out, for family and friends
 
 A friend opens a page, gives a book (PDF, also scanned, EPUB or text), and listens in the browser as soon as the first
-chapter is ready, or takes the whole book as MP3. The work is done by **the app's own code and models**, on a computer you choose.
+chapter is ready, or takes the whole book: a ZIP file with an MP3 for every chapter and the text as EPUB, or either alone. The work is done by **the app's own code and models**, on a computer you choose.
 
 | folder | |
 |---|---|
 | `site/` | the page: plain HTML and JavaScript, nothing to build. `landing.js` is the first page for somebody new; `window.js` draws the covers, windows of old Iranian houses whose light shows how much of the book is ready; `voice.mp3` is our own sentence in the app's voice. Vercel can give it out, and so does the server itself |
-| `server/` | the web server in Python: queue, progress, sound, deleting. `people.py`: who may send books. `pages.py` draws PDF pages |
+| `server/` | the web server in Python: queue, progress, sound, deleting. `people.py`: who may send books. `pages.py` draws PDF pages. `samples.py`: the books of the shared Google Drive folder, the same as in the app |
 | `maker/` | compiles `app/…/book`, `app/…/voice` and `ocr-core` for a computer, with small stand-ins for what they use of Android |
 | `run.sh` | starts it all; `./run.sh test.py` tries it all with the sample book, in about 3 minutes |
 
@@ -54,7 +54,9 @@ The books go straight from the reader to your computer, not through Vercel.
 ## What happens to a book
 
 It leaves the reader's device: the page says so before it is sent. The file is deleted when the sound is made or has failed. The sound, and the text that the page shows beside it,
-go after 7 days (`KEEP_DAYS`) or when the reader presses delete. The title stays as long as the sound. The log holds four letters of the random address, the kind of file and the minutes.
+go after 7 days (`KEEP_DAYS`) or when the reader presses delete.
+The same file is not made twice while its sound is here and the voice is the same: whoever sends it again has it at once, as a book of their own. Neither is told of the other.
+Only Persian is read aloud. Of a book in another language there is only the text. The title stays as long as the sound. The log holds four letters of the random address, the kind of file and the minutes.
 The person whose computer it is could look at the files while they are there. Readers should only send books they have the right to use.
 
 ## Words that were read wrongly

@@ -222,20 +222,33 @@ class Library(private val context: Context) {
     }
   }
 
+  /** Copies every chapter and the text to a folder of the book's own in Download/کتاب گویا. */
+  fun exportAll(b: Book) {
+    val folder = "Download/کتاب گویا/${fileName(b.title)}"
+    for ((i, c) in b.ready.withIndex()) {
+      publish(MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), ContentValues().apply {
+        put(MediaStore.Downloads.DISPLAY_NAME, "%03d - %s.m4a".format(java.util.Locale.ROOT, i + 1, fileName(c.title)))
+        put(MediaStore.Downloads.MIME_TYPE, "audio/mp4")
+        put(MediaStore.Downloads.RELATIVE_PATH, folder)
+      }) { out -> audio(b.id, i).inputStream().use { it.copyTo(out) } }
+    }
+    saveEpub(b, folder)
+  }
+
   /** The book's chapters when all of its text is known, which for a PDF is only after its last page was read. */
   private fun chapters(b: Book): List<Chapter>? {
     val draft = Draft(File(textDir(b.id), "chapters.json"))
     return if (draft.complete) draft.chapters else if (b.kind == "txt") Chapters.of(TextFiles.txt(source(b).readBytes())) else null
   }
 
-  /** Copies the book to Download/کتاب گویا as an EPUB file, for reading apps. Null when its text was not read to the end yet. */
-  fun saveEpub(b: Book): Uri? {
+  /** Copies the book to a folder as an EPUB file, for reading apps. Null when its text was not read to the end yet. */
+  fun saveEpub(b: Book, folder: String = "Download/کتاب گویا"): Uri? {
     val chapters = if (b.kind == "epub") emptyList() else chapters(b) ?: return null
     check(b.kind == "epub" || chapters.isNotEmpty()) { "در این کتاب متنی پیدا نشد." }
     return publish(MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), ContentValues().apply {
       put(MediaStore.Downloads.DISPLAY_NAME, "${fileName(b.title)}.epub")
       put(MediaStore.Downloads.MIME_TYPE, EPUB)
-      put(MediaStore.Downloads.RELATIVE_PATH, "Download/کتاب گویا")
+      put(MediaStore.Downloads.RELATIVE_PATH, folder)
     }) { out ->
       if (b.kind == "epub") source(b).inputStream().use { it.copyTo(out) }
       else Epub.write(out, runCatching { UUID.fromString(b.id) }.getOrElse { UUID.nameUUIDFromBytes(b.id.toByteArray()) }.toString(), b.title, chapters, Covers.jacket(b.title))
@@ -270,6 +283,7 @@ class Library(private val context: Context) {
 
   companion object {
     const val SAMPLE = "sample"
+    const val NOT_PERSIAN = "این کتاب فارسی نیست. فعلاً فقط کتاب‌های فارسی را می‌خوانیم، ولی متنش آماده است."
 
     /** A book's title from the name of its file. */
     fun title(file: String) = file.substringBeforeLast('.').replace(Regex("[_\\-\\s]+"), " ").trim().ifEmpty { "کتاب" }.take(120)

@@ -122,7 +122,7 @@ function choose(title, choices, note = "") {
 
 let begun = false;  // the first page was left with its button
 let site = null;  // the site's number at Google; empty: the family code is enough; null: the server has not said yet
-let what = null;  // the book to send: { file } or { text: true }
+let what = null;  // the book to send: { file } or { sample }, one of the books in the maintainer's shared folder
 
 const mine = () => memory.get("books", []);
 const inside = () => site === "" || !!memory.get("key", "");  // may send
@@ -163,7 +163,7 @@ function stateOf(b) {
   return {
     waiting: "توی نوبت",
     making: b.ready ? `${fa(b.ready)} فصل آماده، بقیه تو راهه` : "داره ساخته می‌شه",
-    done: memory.get("place-" + b.id, {}).done ? "تا آخر گوش کردید" : `آماده، ${span(b.seconds)}`,
+    done: memory.get("place-" + b.id, {}).done ? "تا آخر گوش کردید" : b.ready ? `آماده، ${span(b.seconds)}` : "فقط متن، فارسی نیست",
     failed: b.ready ? `${fa(b.ready)} فصل، بقیه ساخته نشد` : "ساخته نشد",
   }[b.state] || "";
 }
@@ -336,21 +336,23 @@ function take(file) {
   if (location.hash === "#new") form(); else location.hash = "new";
 }
 
-$("paste").addEventListener("click", () => {
+$("samples").addEventListener("click", async () => {
   if (request) return toast("کتاب قبلی هنوز داره فرستاده می‌شه.");
-  what = { text: true };
-  $("name").value = "";
-  location.hash = "new";
+  try {
+    const { books, page } = await ask("/samples");
+    choose("کتاب‌های نمونه", [
+      ...books.map((b) => ({ name: b.title, act: () => { what = { sample: b.id }; $("name").value = b.title; $("problem").textContent = ""; location.hash = "new"; } })),
+      { name: "دیدن پوشه توی گوگل درایو", href: page },
+    ], "یکی رو انتخاب کنید تا براتون بخونیمش.");
+  } catch (e) {
+    toast(e.message === "google" ? "الان به کتاب‌های نمونه نمی‌رسیم. یه کم دیگه امتحان کنید." : "نشد. یه کم دیگه دوباره امتحان کنید.");
+  }
 });
 
 function form() {
-  $("textbox").hidden = !what.text;
-  $("which").hidden = !what.file;
   $("codebox").hidden = site !== "";
-  if (what.file) {
-    const mb = what.file.size / 1048576;
-    $("size").textContent = `${what.file.name.split(".").pop().toUpperCase().replace("TXT", "متن")}، ${mb < 1 ? "کمتر از یک" : fa(mb)} مگابایت`;
-  }
+  const mb = what.file?.size / 1048576;
+  $("size").textContent = what.sample ? "از کتاب‌های نمونه" : `${what.file.name.split(".").pop().toUpperCase().replace("TXT", "متن")}، ${mb < 1 ? "کمتر از یک" : fa(mb)} مگابایت`;
   $("cover").innerHTML = windowOf($("name").value, 0);
 }
 $("name").addEventListener("change", form);
@@ -381,12 +383,10 @@ addEventListener("beforeunload", (e) => { if (request) e.preventDefault(); });
 
 $("send").addEventListener("submit", async (event) => {
   event.preventDefault();
-  const text = $("text").value.trim();
   if (site === null) { $("problem").textContent = PROBLEMS.off; hello(); return; }
-  if (what.text && !text) { $("problem").textContent = "اول یه متن بذارید."; return; }
-  const body = what.file || new Blob([text], { type: "text/plain" });
-  if (body.size > limit << 20) { $("problem").textContent = PROBLEMS.size; return; }
-  const title = $("name").value.trim() || (what.file ? what.file.name.replace(/\.[^.]+$/, "") : text.split("\n")[0].slice(0, 60));
+  const body = what.file;
+  if (body?.size > limit << 20) { $("problem").textContent = PROBLEMS.size; return; }
+  const title = $("name").value.trim() || what.file?.name.replace(/\.[^.]+$/, "") || "کتاب";
   const code = $("code").value.trim().toLowerCase();
   const who = site ? { "X-Key": memory.get("key", "") } : { "X-Code": encodeURIComponent(code) };
   $("problem").textContent = $("howmuch").textContent = "";
@@ -400,13 +400,14 @@ $("send").addEventListener("submit", async (event) => {
     awake = await navigator.wakeLock?.request("screen").catch(() => null);
     await ask("/may", { headers: who });
     if (request === "stopped") throw new Error("stopped");
-    const { id: made } = await upload(body, { ...who, "X-Title": encodeURIComponent(title), "Content-Type": "application/octet-stream" });
+    if (what.sample) $("howmuch").textContent = "داریم کتاب رو از گوگل درایو میاریم…";
+    const about = { ...who, "X-Title": encodeURIComponent(title), "Content-Type": "application/octet-stream" };
+    const { id: made } = what.sample ? await ask("/samples/" + what.sample, { method: "POST", headers: about }) : await upload(body, about);
     if (!site) memory.set("code", code);
     memory.set("books", [{ id: made, title, state: "waiting", progress: 0, ready: 0, seconds: 0 }, ...mine()]);
     if (instead) forget(instead);
     instead = "";
     if (what === sent) what = null;
-    $("text").value = "";
     request = null;
     if (location.hash !== "#new") { toast("کتاب رسید."); if (document.body.className === "home") shelf(); }
     else location.replace("#" + made);  // Back goes to the shelf, not to this form
@@ -475,6 +476,7 @@ function waiting(title, light, state, when = "", rest = "", button = null) {
   $("when").textContent = when;
   $("leave").textContent = rest;
   $("again").hidden = !button;
+  $("epub").hidden = true;
   $("keep").hidden = $("secret").hidden = !rest;
   $("more").hidden = !book;
   if (button) { $("again").textContent = button[0]; $("again").onclick = button[1]; }
@@ -486,6 +488,12 @@ function draw() {
   document.title = (n && s.state === "making" ? `${fa(n)} فصل آماده · ` : "") + s.title;
   if (s.state === "failed" && !n) {
     waiting(s.title, 0, PROBLEMS[s.error] || PROBLEMS.failed, "", "", [s.error && s.error !== "failed" ? "یه فایل دیگه" : "دوباره می‌فرستم", () => { instead = id; $("file").click(); }]);
+    return;
+  }
+  $("epub").href = `${api}/books/${id}/book.epub`;
+  if (!n && s.state === "done") {
+    waiting(s.title, 1, "این کتاب فارسی نیست.", "فعلاً فقط کتاب‌های فارسی رو می‌خونیم. ولی متنش آماده‌ست و می‌تونید بگیریدش.", "");
+    $("epub").hidden = false;
     return;
   }
   if (!n) {
@@ -501,11 +509,13 @@ function draw() {
   $("player").hidden = $("more").hidden = false;
   $("title").textContent = s.title;
   if ($("glass").title !== s.title) { $("glass").innerHTML = windowOf(s.title, 1, true); $("glass").title = s.title; }
+  $("get").hidden = s.state !== "done";
   const soon = s.state === "done" && daysLeft(s);
   $("soon").hidden = !soon;
   if (soon) $("soon").firstElementChild.textContent = `این کتاب ${fa(soon)} روز دیگه پاک می‌شه.`;
-  for (const a of [$("soon"), $("end")]) a.querySelector("a").href = `${api}/books/${id}/book.mp3?save`;
-  $("rest").textContent = s.state === "done" ? "" : s.state === "failed" ? `نتونستیم بقیه‌ی کتاب رو بسازیم. ${n > 1 ? `همین ${fa(n)} فصل` : "همین یه فصل"} رو داریم.` : `${fa(n)} فصل آماده‌ست. ${s.left ? `بقیه ${hour(s.left)} می‌رسه.` : "بقیه تو راهه."}`;
+  $("soon").querySelector("a").href = `${api}/books/${id}/book.zip`;
+
+  $("rest").textContent = s.state === "done" ? (s.foreign ? "بخش‌های غیرفارسی رو نخوندیم. توی EPUB هستن." : "") : s.state === "failed" ? `نتونستیم بقیه‌ی کتاب رو بسازیم. ${n > 1 ? `همین ${fa(n)} فصل` : "همین یه فصل"} رو داریم.` : `${fa(n)} فصل آماده‌ست. ${s.left ? `بقیه ${hour(s.left)} می‌رسه.` : "بقیه تو راهه."}`;
   if (chapter < 0) {
     const p = memory.get("place-" + id, { chapter: 0, at: 0 });
     load(Math.min(p.chapter, n - 1), p.chapter < n && !p.done ? again(p) : 0);
@@ -536,8 +546,13 @@ async function keep() {
   }
 }
 
+$("get").addEventListener("click", () => $("more").click());
 $("more").addEventListener("click", () => choose(book.title, [
-  ...(book.state === "done" ? [{ name: "گرفتن کل کتاب، MP3", note: `حدود ${fa(Math.max(1, total(book.chapters) * 6000 / 1048576))} مگابایت`, href: `${api}/books/${id}/book.mp3?save` }] : []),
+  ...(book.state === "done" && book.chapters.length ? [
+    { name: "دانلود همه‌چیز با هم (ZIP)", note: book.text ? "هر فصل یه MP3، به‌اضافه‌ی متن کتاب (EPUB)" : "هر فصل یه MP3", href: `${api}/books/${id}/book.zip` },
+    { name: "فقط صدا، توی یه فایل (MP3)", note: `حدود ${fa(Math.max(1, total(book.chapters) * 6000 / 1048576))} مگابایت`, href: `${api}/books/${id}/book.mp3?save` },
+  ] : []),
+  ...(book.text ? [{ name: "فقط متن (EPUB)", note: "برای برنامه‌های کتاب‌خوان", href: `${api}/books/${id}/book.epub` }] : []),
   { name: "لینک کتاب رو نگه می‌دارم", note: "هر کی لینک رو داشته باشه می‌تونه کتاب رو گوش کنه یا پاک کنه.", act: keep },
   { name: "پاک کردن کتاب", bad: true, act: () => choose(`«${book.title}» پاک بشه؟`, [
     { name: "نه، بمونه", main: true },

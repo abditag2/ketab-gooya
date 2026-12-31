@@ -10,14 +10,17 @@ class Draft(private val file: File) {
   private val list = mutableListOf<Chapter>()
   val chapters: List<Chapter> = list
 
+  /** The chapters that are read aloud. */
+  val spoken get() = list.filter(Chapter::persian)
+
   /** The first page whose text is not in here yet. */
   var nextPage = 0
     private set
   var complete = false
     private set
 
-  /** Letters read, also those of the chapter that is not complete. */
-  val letters get() = list.sumOf(Chapter::letters) + cutter.size
+  /** Letters to be read aloud, also those of the chapter that is not complete. */
+  val letters get() = spoken.sumOf(Chapter::letters) + cutter.size
 
   init {
     if (file.exists()) runCatching {
@@ -35,7 +38,7 @@ class Draft(private val file: File) {
   }
 
   fun add(parts: List<Part>, nextPage: Int, last: Boolean) {
-    for (p in parts) list += cutter.add(p)
+    for (p in Headings.mend(parts, cutter.title)) list += cutter.add(p)
     if (last) list += cutter.finish()
     this.nextPage = nextPage
     complete = last

@@ -88,6 +88,8 @@ import kotlinx.coroutines.withContext
 
 private enum class Sheet { TEXT, CHAPTERS, SPEED, SLEEP, SAVE, REMAKE, RENAME, DELETE }
 
+private enum class Save(val title: String) { ALL("همه با هم: فصل‌ها و متن کتاب (EPUB)"), ONE("فقط صدا، در یک فایل"), CHAPTERS("فقط صدا، هر فصل در یک فایل") }
+
 /** The player of one book. While its first chapter is being made it says so instead. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -101,6 +103,18 @@ fun BookScreen(library: Library, player: Player, id: String, snackbar: SnackbarH
   val close = { sheet = null }
   val words by context.words.of(id).collectAsState()
   var asking by rememberSaveable { mutableStateOf(false) }
+
+  /** An EPUB file in the phone's Download folder; if the book is not read to the end yet, that comes first. */
+  fun saveText() {
+    scope.launch {
+      val saved = runCatching { withContext(Dispatchers.IO) { library.saveEpub(book) } }.onFailure { android.util.Log.e("KetabGooya", "epub", it) }
+      val uri = saved.getOrNull()
+      if (saved.isFailure) snackbar.showSnackbar(saved.exceptionOrNull()!!.message?.takeIf { m -> m.any { it in 'آ'..'ی' } } ?: "ذخیره نشد. شاید گوشی جای خالی ندارد.")
+      else if (uri == null) Maker.wantText(context, id)
+      else if (snackbar.showSnackbar("در پوشه‌ی Download گوشی ذخیره شد.", "باز کردن", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) context.startActivity(Maker.epubIntent(uri))
+    }
+  }
+
   if (asking) return AskScreen(book) { asking = false }
 
   Scaffold(
@@ -113,15 +127,7 @@ fun BookScreen(library: Library, player: Player, id: String, snackbar: SnackbarH
           DropdownMenu(menu, { menu = false }) {
             @Composable fun item(text: String, then: () -> Unit) = DropdownMenuItem({ Text(text) }, { menu = false; then() })
             if (book.ready.isNotEmpty()) item("ذخیره در گوشی") { sheet = Sheet.SAVE }
-            item("نسخه‌ی خواندنی (EPUB)") {
-              scope.launch {
-                val saved = runCatching { withContext(Dispatchers.IO) { library.saveEpub(book) } }.onFailure { android.util.Log.e("KetabGooya", "epub", it) }
-                val uri = saved.getOrNull()
-                if (saved.isFailure) snackbar.showSnackbar(saved.exceptionOrNull()!!.message?.takeIf { m -> m.any { it in 'آ'..'ی' } } ?: "ذخیره نشد. شاید گوشی جای خالی ندارد.")
-                else if (uri == null) Maker.wantText(context, id)
-                else if (snackbar.showSnackbar("در پوشه‌ی Download گوشی ذخیره شد.", "باز کردن", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) context.startActivity(Maker.epubIntent(uri))
-              }
-            }
+            item("گرفتن متن کتاب (EPUB)") { saveText() }
             if (words.asked.isNotEmpty()) item("تلفظ کلمه‌های کمیاب") { asking = true }
             item("ساختن دوباره") { sheet = Sheet.REMAKE }
             item("تغییر نام") { sheet = Sheet.RENAME }
@@ -157,7 +163,7 @@ fun BookScreen(library: Library, player: Player, id: String, snackbar: SnackbarH
           OutlinedButton({ Power.allow(context.applicationContext, id) }) { Text("همین حالا بساز") }
         }
         if (holds && book.ready.isEmpty()) Unit
-        else if (book.ready.isEmpty()) Making(book, onStart = { Maker.start(context, id) })
+        else if (book.ready.isEmpty()) Making(book, onStart = { Maker.start(context, id) }, onText = ::saveText)
         else Controls(book, player, onSheet = { sheet = it })
         AskCard(book) { asking = true }
       }
@@ -181,11 +187,11 @@ fun BookScreen(library: Library, player: Player, id: String, snackbar: SnackbarH
       Choices("تایمر خواب", listOf(0, 15, 30, 60, Player.END_OF_CHAPTER), player.sleep, ::sleepName) { player.sleep(it); close() }
     }
     Sheet.SAVE -> ModalBottomSheet(close) {
-      Choices("ذخیره در گوشی", listOf(true, false), null, { if (it) "کل کتاب در یک فایل" else "هر فصل در یک فایل" }) { one ->
+      Choices("ذخیره در گوشی", Save.entries, null, { it.title }) { how ->
         close()
         scope.launch {
-          val message = runCatching { withContext(Dispatchers.IO) { library.export(book, one) } }.onFailure { android.util.Log.e("KetabGooya", "save", it) }
-            .fold({ "در پوشه‌ی Music گوشی ذخیره شد." }, { "ذخیره نشد. شاید گوشی جای خالی ندارد." })
+          val message = runCatching { withContext(Dispatchers.IO) { if (how == Save.ALL) library.exportAll(book) else library.export(book, how == Save.ONE) } }.onFailure { android.util.Log.e("KetabGooya", "save", it) }
+            .fold({ if (how == Save.ALL) "در پوشه‌ی Download گوشی ذخیره شد." else "در پوشه‌ی Music گوشی ذخیره شد." }, { "ذخیره نشد. شاید گوشی جای خالی ندارد." })
           snackbar.showSnackbar(message)
         }
       }
@@ -214,7 +220,7 @@ fun BookScreen(library: Library, player: Player, id: String, snackbar: SnackbarH
 }
 
 @Composable
-private fun Making(book: Book, onStart: () -> Unit) {
+private fun Making(book: Book, onStart: () -> Unit, onText: () -> Unit) {
   if (book.working && book.textFirst != TextFirst.NO) {
     Bar(book.progress, MaterialTheme.colorScheme.secondary)
     Text(READING, textAlign = TextAlign.Center)
@@ -231,7 +237,8 @@ private fun Making(book: Book, onStart: () -> Unit) {
     )
   } else {
     if (book.stage == Stage.FAILED) Text(book.error, color = MaterialTheme.colorScheme.error, textAlign = TextAlign.Center)
-    Button(onStart, contentPadding = PaddingValues(32.dp, 14.dp)) { Text(if (book.stage == Stage.FAILED) "دوباره امتحان کن" else "ساختن کتاب صوتی") }
+    if (book.error == Library.NOT_PERSIAN) Button(onText, contentPadding = PaddingValues(32.dp, 14.dp)) { Text("گرفتن متن کتاب (EPUB)") }
+    else Button(onStart, contentPadding = PaddingValues(32.dp, 14.dp)) { Text(if (book.stage == Stage.FAILED) "دوباره امتحان کن" else "ساختن کتاب صوتی") }
   }
 }
 
