@@ -19,7 +19,8 @@ The Vazirmatn font is under the SIL Open Font License 1.1 (licenses/Vazirmatn-OF
 The models are not in this repository, but in the app files (APK) made from it. Each keeps its own licence:
   Ketab OCR reader and book models        Apache-2.0    https://huggingface.co/iw4p/ketab-ocr
     (line finder and English reader: PaddleOCR PP-OCRv5, PaddlePaddle Authors, Apache-2.0)
-  Homo-GE2PE Persian                      MIT           https://huggingface.co/MahtaFetrat/Homo-GE2PE-Persian
+  Our reader (reader.onnx), on TookaBERT  Apache-2.0    https://huggingface.co/PartAI/TookaBERT-Base
+  Homo-GE2PE Persian (iPhone only)        MIT           https://huggingface.co/MahtaFetrat/Homo-GE2PE-Persian
   Kaamel-Dict (in reader_words.txt)       GPL
     reader_words.txt also holds words of Wiktionary and names of the Persian Wikipedia, CC BY-SA.
     Not cleared yet for one app file together with the NON-COMMERCIAL voice below: settle this before a release.

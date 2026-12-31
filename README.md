@@ -51,7 +51,7 @@ only a few pages a header may be read aloud, since the app knows headers by thei
 
 ```mermaid
 flowchart LR
-  A[PDF page] --> B[Read the lines<br>ketab-ocr] --> C[Drop headers, numbers, notes<br>small network] --> D[Join paragraphs,<br>cut chapters] --> E[Add the unwritten vowels<br>our reader] --> F[Speak<br>OmniVoice] --> G[.m4a]
+  A[PDF page] --> B[Read the lines<br>ketab-ocr] --> C[Drop headers, numbers, notes<br>small network] --> D[Join paragraphs,<br>cut chapters] --> E[Add the unwritten vowels<br>our reader, on TookaBERT] --> F[Speak<br>OmniVoice] --> G[.m4a]
 ```
 
 - [docs/MODELS.md](docs/MODELS.md): every model, its size, inputs, licence and training
@@ -88,9 +88,11 @@ The code is under the [Apache License 2.0](LICENSE), like ketab-ocr. It stands o
 |---|---|
 | [ketab-ocr](https://github.com/iw4p/ketab-ocr), and its Kotlin port [ketab-ocr-apps](https://github.com/saeid-h/ketab-ocr-apps) | Apache-2.0; MIT and Apache-2.0 |
 | Text preparation and English dictionary: [tiny-ava](https://github.com/mallahyari/tiny-ava) (Mehdi Allahyari) | Apache-2.0 |
-| The older voice, for phones with little memory: [pocket-tts-farsi-v2](https://huggingface.co/mehdi-hf/pocket-tts-farsi-v2) | **CC BY-NC 4.0: the app may not be sold while it holds this voice** |
-| The voice: [OmniVoice](https://huggingface.co/k2-fsa/OmniVoice), taught on [Mana-TTS](https://huggingface.co/datasets/MahtaFetrat/Mana-TTS) (CC0) | **CC BY-NC 4.0** |
-| [Homo-GE2PE](https://huggingface.co/MahtaFetrat/Homo-GE2PE-Persian) | MIT |
+| The voice: [OmniVoice](https://huggingface.co/k2-fsa/OmniVoice), taught on [Mana-TTS](https://huggingface.co/datasets/MahtaFetrat/Mana-TTS) (CC0) | **CC BY-NC 4.0: the app may not be sold while it holds this voice** |
+| The older voice, for phones with little memory and the iPhone: [pocket-tts-farsi-v2](https://huggingface.co/mehdi-hf/pocket-tts-farsi-v2) | **CC BY-NC 4.0** |
+| The reader of vowels and ezafes: ours, on [TookaBERT-Base](https://huggingface.co/PartAI/TookaBERT-Base) | Apache-2.0 |
+| Rare words: [Kaamel-Dict](https://huggingface.co/datasets/MahtaFetrat/KaamelDict); Wiktionary and names of the Persian Wikipedia | **GPL**; CC BY-SA |
+| [Homo-GE2PE](https://huggingface.co/MahtaFetrat/Homo-GE2PE-Persian), on the iPhone | MIT |
 | [Vazirmatn](https://github.com/rastikerdar/vazirmatn) | OFL 1.1 |
 
 Please only make audiobooks of books you have the right to use.
