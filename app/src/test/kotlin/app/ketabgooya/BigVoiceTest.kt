@@ -20,6 +20,19 @@ class BigVoiceTest {
     assertEquals("«کِه", Marks.write("«که", listOf(11, 8)))
   }
 
+  /** Written as the reader's signs stand, each of these was said wrongly in a quarter to all of the places of a whole book. */
+  @Test fun theMarksLeaveNothingToGuess() {
+    assertEquals("مَثَلاً،", Marks.write("مثلا،", listOf(10, 10, 8, 2)))
+    assertEquals("مَثَلاً", Marks.write("مثلاً", listOf(10, 10, 8, 2)))
+    assertEquals("بِلَخَرِه", Marks.write("بالاخره", listOf(8, 3, 8, 2, 10, 11, 0)))
+    assertEquals("تَأکید", Marks.write("تاکید", listOf(10, 8, 8, 4, 8)))
+    assertEquals("جُرأَت", Marks.write("جرات", listOf(13, 8, 10, 8)))
+    assertEquals("تَعادُل", Marks.write("تعادل", listOf(8, 2, 9, 13, 8)))
+    assertEquals("فوُقُ\u200cالعادِه", Marks.write("فوق\u200cالعاده", listOf(8, 5, 8, 5, 8, 8, 1, 11, 0)))
+    assertEquals("دَست\u200cاَنداز", Marks.write("دست\u200cانداز", listOf(10, 8, 8, 10, 8, 8, 1, 8)))
+    assertEquals("آشنایی", Marks.write("آشنایی", listOf(9, 8, 9, 0, 8, 4)))
+  }
+
   @Test fun aSentenceIsMarked() {
     assumeTrue(File(dir, "reader.onnx").exists())
     Reader(dir, 2).use { r ->
