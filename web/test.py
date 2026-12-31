@@ -83,6 +83,32 @@ with tempfile.TemporaryDirectory() as tmp:
         assert text.testzip() is None and not any(b"secret-title" in text.read(n) for n in text.namelist()), "the first sender's title is their own"
         assert ask("/books/" + again, method="DELETE")[0] == 200 and ask(f"/books/{ids[3]}/0002.mp3")[0] == 200
         assert ask("/samples/nothing", "wrong", b"")[0] == 403
+
+        # only its sender can stop, rename and delete a book, and has a day to take it back
+        key = {"X-Own": "k" * 22}
+        mine = json.loads(ask("/books", code, book + b"\n", headers={"X-Title": "mine", **key})[1])["id"]
+        assert json.loads(ask("/may", code, headers=key)[1])["id"] == mine and "id" not in json.loads(ask("/may", code, headers={"X-Own": "x" * 22})[1])
+        while json.loads(ask("/books/" + mine)[1])["state"] != "making":
+            time.sleep(0.2)
+        said_of = ask("/books/" + mine)[1].decode()
+        assert '"keyed": true' in said_of and "kkkk" not in said_of, "the key is told to nobody"
+        assert [ask(f"/books/{mine}{x}", method=m, data=b"" if m == "POST" else None)[0] for x, m in (("", "DELETE"), ("?now", "DELETE"), ("/title", "POST"), ("/back", "POST"))] == [403] * 4
+        os.environ["DATA"] = str(data)
+        sys.path.insert(0, str(HERE / "server"))
+        import server as inner
+        for _ in range(300):
+            inner.sweep()
+        assert ask("/books/" + mine)[0] == 200, "the clean-up must leave a book that is being made"
+        until = json.loads(ask("/books/" + mine, method="DELETE", headers=key)[1])["until"]
+        assert 86000 < until - time.time() <= 86400 and ask("/books/" + mine)[0] == 404
+        following = json.loads(ask("/books", code, epub(Path(tmp, "c.epub")) + b"\0", headers={"X-Title": "c"})[1])["id"]
+        assert wait(following)["state"] == "done", "the next book must not wait for a deleted one"
+        assert ask(f"/books/{mine}/back", data=b"", headers=key)[0] == 200 and ask(f"/books/{mine}/title", data=b"", headers={**key, "X-Title": "renamed"})[0] == 200
+        s = wait(mine)
+        assert s["state"] == "done" and s["title"] == "renamed" and len(s["chapters"]) == 4, s
+        assert "renamed" in zipfile.ZipFile(io.BytesIO(ask(f"/books/{mine}/book.epub")[1])).read("book/book.opf").decode()
+        assert ask("/books/" + mine, method="DELETE", headers=key)[0] == 200 and ask(f"/books/{mine}/0000.mp3")[0] == 404 and (data / "books" / mine).exists()
+        assert ask(f"/books/{mine}?now", method="DELETE", headers=key)[0] == 200 and not (data / "books" / mine).exists()
         assert not any(p.name in ("book", "text") for i in ids for p in (data / "books" / i).iterdir()), "the book must be gone"
 
         mp3 = Path(tmp, "all.mp3")
@@ -108,7 +134,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert kept["sentence"] == lines[2]["text"] and kept["word"] == lines[2]["text"].split()[1] and kept["right"] == "بَنّا" and kept["said"], kept
         assert set(kept) == {"word", "at", "sentence", "said", "kind", "right"}, "nothing that tells which book, who or when"
 
-        assert ask("/books/" + ids[3], method="DELETE")[0] == 200
+        assert ask(f"/books/{ids[3]}?now", method="DELETE")[0] == 200
         assert ask("/books/" + ids[3])[0] == 404 and not (data / "books" / ids[3]).exists()
         log.seek(0)
         words = log.read()
