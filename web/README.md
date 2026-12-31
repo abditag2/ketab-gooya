@@ -55,7 +55,7 @@ The books go straight from the reader to your computer, not through Vercel.
 ## What happens to a book
 
 It leaves the reader's device: the page says so before it is sent. The file is deleted when the sound is made or has failed. The sound, and the text that the page shows beside it,
-go after 7 days (`KEEP_DAYS`), or when the sender deletes the book: it closes for everybody at once, the sender can take it back for 24 hours, and then it is gone (or at once, if the sender says so).
+stay until the sender deletes the book (or so many days as `KEEP_DAYS` says; an hour of sound takes 22 MB, and no book is taken when less than 5 GB is free). A deleted book closes for everybody at once, the sender can take it back for 24 hours, and then it is gone (or at once, if the sender says so).
 The same file is not made twice while its sound is here and the voice is the same: whoever sends it again has it at once, as a book of their own. Neither is told of the other.
 Only Persian is read aloud. Of a book in another language there is only the text. The title stays as long as the sound. The log holds four letters of the random address, the kind of file and the minutes.
 The person whose computer it is could look at the files while they are there. Readers should only send books they have the right to use.

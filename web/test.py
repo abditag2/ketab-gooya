@@ -77,6 +77,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert (s["state"], s["chapters"], s["text"], s["foreign"]) == ("done", [], True, True) and ask(f"/books/{english}/book.epub")[0] == 200 and ask(f"/books/{english}/book.zip")[0] == 409, s
         again = json.loads(ask("/books", code, book, headers={"X-Title": "another"})[1])["id"]
         s = json.loads(ask("/books/" + again)[1])
+        assert s["until"] is None, "books stay until their sender deletes them"
         assert s["state"] == "done" and s["title"] == "another" and s["chapters"] == said[3]["chapters"], s
         assert ask(f"/books/{again}/0002.mp3") == ask(f"/books/{ids[3]}/0002.mp3")
         text = zipfile.ZipFile(io.BytesIO(ask(f"/books/{again}/book.epub")[1]))

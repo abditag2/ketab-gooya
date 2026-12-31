@@ -743,7 +743,7 @@ function missing(gone) {
   forget(gone);
   book = null;
   lostNow = true;
-  waiting(b?.title || "", 0, "", "یا مهلتش تموم شده یا پاکش کردن. اگه لازمش دارید، از کسی که لینک رو داده بخواید دوباره بفرستدش.", "",
+  waiting(b?.title || "", 0, "", "پاکش کردن، یا لینکش کامل نیست. اگه لازمش دارید، از کسی که لینک رو داده بخواید دوباره بفرستدش.", "",
     ["برو به کتاب‌ها", () => { location.hash = ""; }], "این کتاب دیگه این‌جا نیست");
 }
 
@@ -1417,7 +1417,7 @@ async function hello() {
     if (site !== null) return;
     limit = h.maxMb;
     site = h.google || "";
-    for (const e of document.querySelectorAll(".keep")) e.textContent = fa(h.keepDays);
+    if (h.keepDays) for (const e of document.querySelectorAll(".keep")) e.textContent = `صدا و متنش هم ${fa(h.keepDays)} روز بعد پاک می‌شن.`;
     off(false);
     if (document.body.className === "home") shelf(); else if (!id) show();
   } catch {

@@ -5,7 +5,8 @@
 Only the standard library, with PyAV for MP3 and pypdfium2 for the pages of a PDF (pages.py).
 
 What it promises to readers, and where that is kept:
-- a book is deleted when its audio is made or has failed (finish); the audio, and the text that is shown beside it, after KEEP_DAYS (sweep);
+- a book is deleted when its audio is made or has failed (finish); the audio, and the text that is shown beside it, stay until
+  the sender deletes them, or go after KEEP_DAYS if that is set (sweep);
 - a sentence is kept longer only if a listener marks a word in it and presses the button that says so (mark): the word, the sentence and what the
   listener wrote, without the book's title or id and without the time;
 - a book that its sender deletes is closed to everybody at once, and gone after BACK_HOURS, or at once if the sender says so (trash, remove);
@@ -43,7 +44,7 @@ DATA = Path(os.environ.get("DATA", HERE.parent / "data"))
 PORT = int(os.environ.get("PORT", 8765))
 HOST = os.environ.get("HOST", "127.0.0.1")  # only this computer: the tunnel runs on it
 THREADS = os.environ.get("THREADS", str(min(4, os.cpu_count() or 2)))
-KEEP_DAYS = float(os.environ.get("KEEP_DAYS", 7))
+KEEP_DAYS = float(os.environ.get("KEEP_DAYS", 0))  # 0: until its sender deletes it
 MAX_MB = int(os.environ.get("MAX_MB", 60))
 BACK_HOURS = 24  # so long a book that its sender deleted can be taken back
 MAX_WAITING = 10
@@ -218,7 +219,7 @@ def trash(id):
 
 def ends(s):
     """When a book goes for good."""
-    return min([s[k] + long for k, long in (("finished", KEEP_DAYS * 86400), ("trashed", BACK_HOURS * 3600)) if k in s], default=None)
+    return min([s[k] + long for k, long in (("finished", KEEP_DAYS * 86400), ("trashed", BACK_HOURS * 3600)) if k in s and long], default=None)
 
 
 def retitle(id):
