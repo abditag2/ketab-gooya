@@ -5,7 +5,7 @@ chapter is ready, or takes the whole book as MP3. The work is done by **the app'
 
 | folder | |
 |---|---|
-| `site/` | the page: plain HTML and JavaScript, nothing to build. `landing.js` is the first page for somebody new; `voice.mp3` is our own sentence in the app's voice. Vercel can give it out, and so does the server itself |
+| `site/` | the page: plain HTML and JavaScript, nothing to build. `landing.js` is the first page for somebody new; `window.js` draws the covers, windows of old Iranian houses whose light shows how much of the book is ready; `voice.mp3` is our own sentence in the app's voice. Vercel can give it out, and so does the server itself |
 | `server/` | the web server in Python: queue, progress, sound, deleting. `people.py`: who may send books. `pages.py` draws PDF pages |
 | `maker/` | compiles `app/…/book`, `app/…/voice` and `ocr-core` for a computer, with small stand-ins for what they use of Android |
 | `run.sh` | starts it all; `./run.sh test.py` tries it all with the sample book, in about 3 minutes |

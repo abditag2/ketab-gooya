@@ -19,14 +19,14 @@
     under.textContent = said;  // the same letters lie under the printed ones, so only the marks are seen
     box.setAttribute("aria-hidden", "true");
     box.append(under, over);
-    get("line").append(box, " ");
+    get("sentence").append(box, " ");
     return box;
   });
 
   // ---- strings
 
   const STEP = 5;  // pixels from point to point
-  const COLORS = ["#f3ead64d", "#f8dcaa80", "#fcc978b3", "#ffbe5ed9", "#ffb648"];  // at rest ... trembling
+  const COLORS = ["#f3ead62e", "#f8dcaa80", "#fcc978b3", "#ffbe5ed9", "#ffb648", "#ffb648d9", "#ffb64866"];  // at rest ... trembling; in a lit arch; in its reflection
   const canvas = get("strings");
   const paint = canvas.getContext("2d");
   let strings = [];
@@ -38,6 +38,14 @@
     return () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
   }
 
+  // Is this point in the arch? Units: an eighth of its span; x from its middle, y up from where the curve begins. Four centres, as set out with a compass.
+  const inside = (x, y) => {
+    x = Math.abs(x);
+    if (x > 4) return false;
+    if (y <= 0) return true;
+    return x > 3.6 || (y < 1.2 && x > 2) ? Math.hypot(x - 2, y) <= 2 : Math.hypot(x + 2, y + 3) <= 7;
+  };
+
   function lay() {
     const box = canvas.getBoundingClientRect();
     if (!box.width || !box.height) return;
@@ -47,9 +55,22 @@
     canvas.width = Math.round(width * sharp);
     canvas.height = Math.round(height * sharp);
     paint.setTransform(sharp, 0, 0, sharp, 0, 0);
-    const text = get("line").getBoundingClientRect();
+    const text = get("sentence").getBoundingClientRect();
     places = words.map((w) => { const r = w.getBoundingClientRect(); return { x: r.left + r.width / 2 - box.left, y: r.top + r.height / 2 - box.top }; });
-    const gap = width < 700 ? 15 : 18;
+    const small = width < 700;
+    const gap = small ? 9 : 10;
+    const many = small ? 1 : Math.max(3, Math.ceil(width / 378) | 1);
+    const unit = (small ? Math.min(296, width - 64) : 320) / 8;
+    const wall = small ? 14 : 40;  // from the water to where the curve begins
+    const top = text.top - box.top;
+    const bottom = text.bottom - box.top;
+    const place = (x, y) => {  // 5: in a lit arch, 6: in its reflection, 0: in the dark
+      const up = y <= top ? top - y : y - bottom;
+      const drift = y <= top ? 0 : Math.sin(y * .5) * up * .04;  // the water breaks the picture a little
+      for (let i = 0; i < many; i++)
+        if (inside((x - width / 2 - (i - (many - 1) / 2) * unit * 9.45 + drift) / unit, (up - wall) / unit)) return y <= top ? 5 : 6;
+      return 0;
+    };
     const ys = [];
     for (let y = text.top - box.top; y > 6; y -= gap) ys.unshift(y);
     for (let y = text.bottom - box.top; y < height - 6; y += gap) ys.push(y);
@@ -57,15 +78,13 @@
     const n = Math.floor(width / STEP) + 1;
     strings = ys.map((y, k) => {
       const ink = new Uint8Array(n);  // where a word stands
-      const last = k % 6 === 4;
-      let x = width - (k % 6 === 5 || k === 0 ? 34 : 0);
-      const stop = last ? width * (.35 + .3 * dice()) : 0;
-      while (x > stop) {
+      let x = width - (k % 9 === 8 ? 34 : 0);
+      while (x > 0) {
         const long = 16 + 58 * dice() * dice() + 14 * dice();
-        for (let i = Math.max(0, Math.ceil(Math.max(stop, x - long) / STEP)); i <= Math.min(n - 2, x / STEP); i++) ink[i] = 1;
-        x -= long + 11;
+        for (let i = Math.max(0, Math.ceil((x - long) / STEP)); i <= Math.min(n - 2, x / STEP); i++) ink[i] = 1;
+        x -= long + 8;
       }
-      return { y, ink, u: new Float32Array(n), v: new Float32Array(n), glow: new Float32Array(n) };
+      return { y, ink, rest: Uint8Array.from({ length: n }, (_, i) => place(i * STEP, y)), u: new Float32Array(n), v: new Float32Array(n), glow: new Float32Array(n) };
     });
     draw();
   }
@@ -101,14 +120,14 @@
 
   function draw() {
     paint.clearRect(0, 0, width, height);
-    paint.lineWidth = 2.6;
+    paint.lineWidth = 2.4;
     paint.lineCap = paint.lineJoin = "round";
     const paths = COLORS.map(() => new Path2D());
     for (const s of strings) {
       let level = -1;
       for (let i = 0; i < s.u.length - 1; i++) {
         const now = Math.min(4, Math.floor(s.glow[i] * 7));
-        const seen = s.ink[i] && s.ink[i + 1] || now > 0 ? now : -1;  // a trembling string has no gaps between its words
+        const seen = now > (s.rest[i] ? 2 : 0) ? now : s.ink[i] && s.ink[i + 1] ? s.rest[i] : -1;  // a trembling string has no gaps between its words
         if (seen < 0) { level = -1; continue; }
         if (seen !== level) paths[seen].moveTo(i * STEP, s.y + s.u[i]);
         paths[seen].lineTo((i + 1) * STEP, s.y + s.u[i + 1]);
@@ -138,16 +157,16 @@
 
   function end() {
     begun = 0;
-    get("play").classList.remove("on");
+    get("listen").classList.remove("on");
     get("playword").textContent = "دوباره";
   }
   voice.addEventListener("playing", () => { begun = performance.now() - voice.currentTime * 1000; wake(); });
   voice.addEventListener("ended", () => { said(99); end(); });
-  get("play").addEventListener("click", () => {
+  get("listen").addEventListener("click", () => {
     if (!voice.paused) { voice.pause(); said(99); end(); return; }
     said(-1);
     voice.currentTime = 0;
-    get("play").classList.add("on");
+    get("listen").classList.add("on");
     get("playword").textContent = "بس است";
     voice.play().catch(end);
   });
@@ -260,11 +279,6 @@
     strings.forEach((s, k) => { const far = Math.abs(s.y - y); if (far < 60) pluck(k, e.clientX - canvas.getBoundingClientRect().left, 4 * (1 - far / 60)); });
   });
 
-  get("begin").addEventListener("click", () => {
-    const door = get("signin").hidden ? get("send") : get("signin");
-    door.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "center" });
-  });
-
   let size = 0;
   new ResizeObserver(() => { if (innerWidth !== size || !strings.length) { size = innerWidth; lay(); } }).observe(get("page"));
   document.fonts.ready.then(lay);
@@ -273,8 +287,6 @@
     if (show === shown) return;
     shown = show;
     get("landing").hidden = !show;
-    get("top").hidden = show;
-    document.body.classList.toggle("new", show);
     if (!show) { voice.pause(); end(); return; }
     lay();
     for (const s of steps) picture(s, 900);

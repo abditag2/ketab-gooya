@@ -1,11 +1,12 @@
-"use strict";  // loaded as a module: our open() must not take the place of window.open, which Google's button needs
-// The page of Ketab Gooya: sends a book to the server, shows how far it is, and plays it. Keeps the reader's list of books,
-// the place in each and the code in this browser only.
+"use strict";  // loaded as a module: our names must not take the place of the window's, such as open, which Google's button needs
+// The pages of Ketab Gooya: the shelf, sending a book, waiting for it, listening to it. Keeps the reader's list of books,
+// the place in each and the key in this browser only. The covers are drawn by window.js.
 
 const $ = (id) => document.getElementById(id);
 const api = window.SERVER + "/api";
-const fa = (n) => Number(n).toLocaleString("fa-IR", { maximumFractionDigits: 0 });
+const fa = (n) => Number(n).toLocaleString("fa-IR", { maximumFractionDigits: 0, useGrouping: false });
 const audio = $("audio");
+const WIDE = matchMedia("(min-width: 60rem)");  // the text stands beside the player
 
 const memory = {
   get: (key, other) => { try { return JSON.parse(localStorage.getItem(key)) ?? other; } catch { return other; } },
@@ -17,18 +18,18 @@ const PROBLEMS = {
   signin: "ورود انجام نشد. دوباره با گوگل وارد شوید.",
   google: "الان به گوگل نمی‌رسیم. کمی بعد دوباره امتحان کنید.",
   size: "این کتاب خیلی بزرگ است.",
-  full: "الان کتاب‌های زیادی در نوبت است. کمی بعد دوباره بفرستید.",
-  password: "این PDF رمز دارد. اول رمزش را بردارید.",
-  broken: "این فایل خراب است یا خوانده نمی‌شود.",
-  empty: "در این کتاب متنی پیدا نشد.",
-  failed: "این کتاب تبدیل نشد.",
-  off: "به کامپیوتری که کتاب‌ها را می‌سازد نمی‌رسیم. کمی بعد دوباره امتحان کنید.",
+  full: "الان جا نیست. یکی دو ساعت دیگر بفرستید.",
+  password: "این PDF رمز دارد. نسخه‌ی بدون رمزش را بیاورید.",
+  broken: "این فایل باز نشد. شاید ناقص دانلود شده.",
+  empty: "در این کتاب نوشته‌ای پیدا نکردیم.",
+  failed: "این کتاب ساخته نشد. تقصیر شما نیست.",
+  off: "نرسید. کتاب هنوز این‌جاست. دوباره بفرستید.",
 };
+const ORDER = ["اول", "دوم", "سوم", "چهارم", "پنجم", "ششم", "هفتم", "هشتم", "نهم", "دهم"];
 
 let limit = 60;  // megabytes
-let id = "";
-let book = null;
-let chapter = -1;
+let id = "";  // the open book
+let book = null;  // what the server says about it
 let timer = 0;
 
 function span(seconds) {
@@ -37,6 +38,25 @@ function span(seconds) {
   if (m < 60) return `${fa(m)} دقیقه`;
   return `${fa(Math.floor(m / 60))} ساعت` + (m % 60 ? ` و ${fa(m % 60)} دقیقه` : "");
 }
+
+function clock(seconds) {
+  const s = Math.max(0, Math.floor(seconds || 0));
+  const two = (n) => fa(n).padStart(2, "۰");
+  return (s >= 3600 ? `${fa(Math.floor(s / 3600))}:${two(Math.floor(s / 60) % 60)}` : fa(Math.floor(s / 60))) + ":" + two(s % 60);
+}
+
+/** When something that needs so many seconds is ready, as people say it. */
+function hour(left) {
+  if (left < 3600) return `حدود ${fa(Math.max(1, Math.round(left / 600)) * 10)} دقیقه‌ی دیگر`;
+  const d = new Date(Date.now() + left * 1000 + 1.8e6);  // the nearest hour
+  const h = d.getHours();
+  const part = h < 1 ? "شب" : h < 5 ? "بامداد" : h < 12 ? "صبح" : h < 13 ? "ظهر" : h < 17 ? "بعدازظهر" : h < 20 ? "عصر" : "شب";
+  const nights = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 864e5);
+  return `${h < 5 || !nights ? "" : nights === 1 ? "فردا " : `${fa(nights)} روز دیگر، `}حدود ساعت ${fa(h % 12 || 12)} ${part}`;
+}
+
+const daysLeft = (b) => (b.until && b.until * 1000 - Date.now() < 2 * 864e5 ? Math.max(1, Math.ceil((b.until * 1000 - Date.now()) / 864e5)) : 0);
+const total = (chapters) => chapters.reduce((a, c) => a + c.seconds, 0);
 
 async function ask(path, options) {
   let answer;
@@ -50,21 +70,198 @@ async function ask(path, options) {
   return facts;
 }
 
+function off(is) {
+  for (const e of document.querySelectorAll(".off")) e.hidden = !is;
+}
+
+let toasting = 0;
+function toast(words) {
+  $("toast").textContent = words;
+  clearTimeout(toasting);
+  toasting = setTimeout(() => { $("toast").textContent = ""; }, 4000);
+}
+
+// ---- sheets that come up from below
+
+function close(dialog) {
+  if (dialog.open) dialog.close();
+}
+for (const dialog of document.querySelectorAll("dialog")) {
+  dialog.querySelector(".close").addEventListener("click", () => close(dialog));
+  dialog.addEventListener("click", (e) => {  // beside it
+    const box = dialog.getBoundingClientRect();
+    if (e.target === dialog && (e.clientX < box.left || e.clientX > box.right || e.clientY < box.top || e.clientY > box.bottom)) close(dialog);
+  });
+}
+
+/** A list to choose from. Each choice: name, note, now (it is the present one), bad, main, href or act. */
+function choose(title, choices, note = "") {
+  $("sheet-title").textContent = title;
+  $("sheet-note").textContent = note;
+  $("choices").replaceChildren(...choices.map((c) => {
+    const e = document.createElement(c.href ? "a" : "button");
+    const name = document.createElement("span");
+    name.textContent = c.name;
+    e.append(name);
+    if (c.note) {
+      const b = document.createElement("small");
+      b.textContent = c.note;
+      e.append(b);
+    }
+    if (c.href) e.href = c.href; else e.type = "button";
+    if (c.now) e.setAttribute("aria-current", "true");
+    e.className = c.bad ? "danger" : c.main ? "main" : "";
+    e.addEventListener("click", () => { close($("sheet")); c.act?.(); });
+    return e;
+  }));
+  if (!$("sheet").open) $("sheet").showModal();
+  $("choices").querySelector("[aria-current], .main")?.focus();
+}
+
+// ---- which page is open: its name is in the part after #, which browsers do not send
+
+let begun = false;  // the first page was left with its button
+let site = null;  // the site's number at Google; empty: the family code is enough; null: the server has not said yet
+let what = null;  // the book to send: { file } or { text: true }
+
+const mine = () => memory.get("books", []);
+const inside = () => site === "" || !!memory.get("key", "");  // may send
+
+function show() {
+  $("gone").textContent = "";
+  const asked = /^#[\w-]{22}$/.test(location.hash) ? location.hash.slice(1) : "";
+  if (asked !== id || !audio.getAttribute("src")) quiet();  // "go on" on the shelf has begun to play already
+  clearTimeout(timer);
+  id = asked;
+  book = null;
+  closeText();
+  for (const d of document.querySelectorAll("dialog")) close(d);
+  if (location.hash === "#new" && inside() && !what) return location.replace("#");
+  const page = id ? "book" : location.hash === "#new" ? (inside() ? "new" : "signin")
+    : !begun && !memory.get("key", "") && !memory.get("code", "") && !mine().length ? "landing" : "home";  // who has been here goes straight to the books
+  window.landing(page === "landing");
+  for (const p of ["home", "signin", "new", "book"]) $(p).hidden = p !== page;
+  document.body.className = page;
+  document.title = "کتاب گویا";
+  if (page === "home") shelf();
+  if (page === "signin") google();
+  if (page === "new") form();
+  if (page === "book") { blank(); look(); }
+}
+
+function arrive(page) {  // for those who listen to the page instead of seeing it
+  scrollTo(0, 0);
+  $(page).querySelector("[tabindex='-1']")?.focus({ preventScroll: true });
+}
+addEventListener("hashchange", () => { show(); arrive(document.body.className); });
+
+// ---- the shelf
+
+function stateOf(b) {
+  const n = daysLeft(b);
+  if (n) return `${fa(n)} روز دیگر پاک می‌شود`;
+  return {
+    waiting: "در نوبت",
+    making: b.ready ? `${fa(b.ready)} فصل آماده، بقیه در راه` : "دارد ساخته می‌شود",
+    done: memory.get("place-" + b.id, {}).done ? "تا آخر شنیدید" : `آماده، ${span(b.seconds)}`,
+    failed: b.ready ? `${fa(b.ready)} فصل، بقیه ساخته نشد` : "ساخته نشد",
+  }[b.state] || "";
+}
+
+function item(b) {
+  const row = document.createElement("li");
+  const link = document.createElement("a");
+  link.href = "#" + b.id;
+  link.innerHTML = `<i>${windowOf(b.title, b.state === "done" || !b.state ? 1 : b.state === "making" || b.ready ? b.progress : 0)}</i><b></b><span></span>`;
+  link.querySelector("b").textContent = b.title;
+  link.querySelector("span").textContent = stateOf(b);
+  row.append(link);
+  return row;
+}
+
+function shelf() {
+  const books = mine();
+  const place = (b) => memory.get("place-" + b.id, null);
+  const last = books.filter((b) => place(b)?.when && !place(b).done && (b.state !== "failed" || b.ready)).sort((a, b) => place(b).when - place(a).when)[0];
+  $("resume").hidden = !last;
+  if (last) {
+    const p = place(last);
+    $("resume").innerHTML = `<i>${windowOf(last.title, last.state === "making" || last.state === "failed" ? last.progress : 1)}</i><span><small>ادامه بدهید</small><b></b><small></small></span><i class="round"></i>`;
+    $("resume").querySelector("b").textContent = last.title;
+    $("resume").querySelector("b + small").textContent = [p.name, p.left > 59 && `${span(p.left)} مانده`].filter(Boolean).join("، ");
+    $("resume").onclick = () => {  // the sound begins inside this touch: a phone allows it only here
+      quiet();
+      id = last.id;
+      load(p.chapter, again(p));
+      play();
+      location.hash = id;
+    };
+  }
+  const fresh = document.createElement("li");
+  fresh.innerHTML = books.length
+    ? `<button type="button"><i>${EMPTY}</i><b>کتاب تازه</b><span>PDF، EPUB یا متن</span></button>`
+    : `<button type="button" class="lone"><i>${EMPTY}</i><b>کتابتان را این‌جا بگذارید</b><span>PDF، EPUB یا متن. اسکن هم می‌شود.</span><em class="button">انتخاب کتاب</em></button>`;
+  fresh.firstChild.addEventListener("click", () => $("file").click());
+  $("shelf").className = books.length ? "" : "empty";
+  $("shelf").replaceChildren(fresh, ...books.filter((b) => b !== last).map(item));
+  $("here").hidden = !books.length;
+  $("account").hidden = !site || !memory.get("key", "");
+  ask_all();
+}
+
+function lost(gone) {
+  const b = mine().find((x) => x.id === gone);
+  forget(gone);
+  if (b) $("gone").textContent = `زمان «${b.title}» تمام شد و پاک شد.`;
+}
+
+function forget(gone) {
+  memory.set("books", mine().filter((b) => b.id !== gone));
+  for (const kind of ["place-", "marks-"]) localStorage.removeItem(kind + gone);
+}
+
+/** Keeps what the server said about a book, so that the shelf stands at once next time, even when the server is off. */
+function note(which, s) {
+  const books = mine();
+  let b = books.find((x) => x.id === which);
+  if (!b) books.unshift(b = { id: which });  // it came as a link
+  Object.assign(b, { title: s.title, state: s.state, progress: s.progress, ready: s.chapters.length, seconds: total(s.chapters), until: s.until });
+  memory.set("books", books);
+}
+
+async function ask_all() {  // one after another; only those that can still change
+  clearTimeout(timer);
+  let changed = false;
+  for (const b of mine()) {
+    if ((b.state === "done" || b.state === "failed") && !(b.until * 1000 < Date.now())) continue;
+    try {
+      const s = await ask("/books/" + b.id);
+      changed ||= s.state !== b.state || s.progress !== b.progress || s.chapters.length !== b.ready;
+      note(b.id, s);
+      off(false);
+    } catch (e) {
+      if (e.message === "gone") { lost(b.id); changed = true; } else { off(true); break; }
+    }
+  }
+  if (document.body.className !== "home") return;
+  if (changed) return shelf();
+  if (mine().some((b) => b.state === "waiting" || b.state === "making" || !b.state)) timer = setTimeout(() => (document.hidden ? 0 : ask_all()), 20000);
+}
+
+$("account").addEventListener("click", () => choose("حساب من", [{ name: "خروج از حساب", act: () => {
+  ask("/signin", { method: "DELETE", headers: { "X-Key": memory.get("key", "") } }).catch(() => {});
+  leave();
+  begun = true;
+  show();
+} }], memory.get("email", "")));
+
 // ---- signing in with Google, when the server asks for it
 
-let site = null;  // the site's number at Google; empty: the family code is enough; null: the server has not said yet
 let token = "";  // what Google gave, while the family code is asked
 let loaded = false;
 
-function door() {
-  window.landing(!id && !memory.get("key", "") && !memory.get("code", ""));  // who has been here goes straight to the books
-  const inside = site === "" || (site !== null && !!memory.get("key", ""));
-  $("signin").hidden = !!id || inside || site === null;
-  $("send").hidden = !!id || !inside;
-  $("codebox").hidden = !!site;
-  $("me").hidden = !site;
-  $("email").textContent = memory.get("email", "");
-  if ($("signin").hidden || loaded) return;
+function google() {
+  if (loaded || !site) return;
   loaded = true;
   const script = document.createElement("script");  // only somebody who signs in meets Google
   script.src = "https://accounts.google.com/gsi/client";
@@ -85,285 +282,689 @@ async function enter(code) {
     token = "";
     $("first").hidden = true;
     $("button").hidden = false;
+    show();  // the book that was chosen before is still here
   } catch (e) {
     const known = e.message === "new" || e.message === "code";
     $("first").hidden = !known;
     $("button").hidden = known;
-    if (e.message !== "new") $("refused").textContent = PROBLEMS[e.message] || PROBLEMS.off;
+    if (e.message !== "new") $("refused").textContent = e.message === "off" ? "الان نشد. کمی بعد دوباره امتحان کنید." : PROBLEMS[e.message] || PROBLEMS.signin;
   }
-  door();
 }
 
 function leave() {
   localStorage.removeItem("key");
   localStorage.removeItem("email");
-  door();
 }
 
 $("first").addEventListener("submit", (event) => {
   event.preventDefault();
   enter($("firstcode").value.trim());
 });
-$("signout").addEventListener("click", () => {
-  ask("/signin", { method: "DELETE", headers: { "X-Key": memory.get("key", "") } }).catch(() => {});
-  leave();
-});
 
 // ---- sending
 
+$("begin").addEventListener("click", () => {
+  begun = true;
+  if (site && !inside()) location.hash = "new"; else show();
+  scrollTo(0, 0);
+});
+
+$("other").addEventListener("click", () => $("file").click());
+$("file").addEventListener("change", () => {
+  const file = $("file").files[0];
+  $("file").value = "";  // the same file may be chosen again
+  if (file) take(file);
+});
+addEventListener("dragover", (e) => e.preventDefault());
+addEventListener("drop", (e) => {
+  e.preventDefault();
+  if (e.dataTransfer.files[0] && ["home", "new"].includes(document.body.className)) take(e.dataTransfer.files[0]);
+});
+
+let instead = "";  // a book that could not be made, and goes when another is sent
+function take(file) {
+  if (request) return toast("کتاب قبلی هنوز فرستاده می‌شود.");
+  const kind = file.name.split(".").pop().toLowerCase();
+  const no = /^docx?$/.test(kind) ? "این فایل Word است. آن را PDF کنید و دوباره بیاورید."
+    : !["pdf", "epub", "txt"].includes(kind) ? "این نوع فایل را نمی‌شناسیم. PDF، EPUB یا متن بیاورید."
+    : file.size > limit << 20 ? `این کتاب از ${fa(limit)} مگابایت بزرگ‌تر است.`
+    : !file.size ? PROBLEMS.broken : "";
+  if (no) return choose("این فایل نمی‌شود", [{ name: "فایل دیگر", main: true, act: () => $("file").click() }], no);
+  what = { file };
+  $("name").value = file.name.replace(/\.[^.]+$/, "").replace(/_/g, " ").trim();
+  $("problem").textContent = "";
+  if (location.hash === "#new") form(); else location.hash = "new";
+}
+
+$("paste").addEventListener("click", () => {
+  if (request) return toast("کتاب قبلی هنوز فرستاده می‌شود.");
+  what = { text: true };
+  $("name").value = "";
+  location.hash = "new";
+});
+
+function form() {
+  $("textbox").hidden = !what.text;
+  $("which").hidden = !what.file;
+  $("codebox").hidden = site !== "";
+  if (what.file) {
+    const mb = what.file.size / 1048576;
+    $("size").textContent = `${what.file.name.split(".").pop().toUpperCase().replace("TXT", "متن")}، ${mb < 1 ? "کمتر از یک" : fa(mb)} مگابایت`;
+  }
+  $("cover").innerHTML = windowOf($("name").value, 0);
+}
+$("name").addEventListener("change", form);
+
+let request = null;  // while a book is sent; "asked" until it really goes
+function upload(body, headers) {  // fetch cannot say how much has gone
+  return new Promise((done, fail) => {
+    const r = request = new XMLHttpRequest();
+    r.open("POST", api + "/books");
+    for (const [k, v] of Object.entries(headers)) r.setRequestHeader(k, v);
+    r.upload.onprogress = (e) => {
+      if (!e.lengthComputable) return;
+      $("sent").value = e.loaded / e.total;
+      $("howmuch").textContent = `${fa(e.loaded / e.total * 100)}٪ فرستاده شد. این صفحه را باز نگه دارید.`;
+    };
+    r.onload = () => {
+      let facts = {};
+      try { facts = JSON.parse(r.responseText); } catch { /* not from our server */ }
+      if (r.status === 201 || r.status === 200) done(facts); else fail(new Error(facts.error || "off"));
+    };
+    r.onerror = () => fail(new Error("off"));
+    r.onabort = () => fail(new Error("stopped"));
+    r.send(body);
+  });
+}
+$("stop").addEventListener("click", () => { if (request === "asked") request = "stopped"; else request?.abort(); });
+addEventListener("beforeunload", (e) => { if (request) e.preventDefault(); });
+
 $("send").addEventListener("submit", async (event) => {
   event.preventDefault();
-  const file = $("file").files[0];
   const text = $("text").value.trim();
-  const say = (word) => { $("problem").textContent = word; };
-  if (!file && !text) return say("یک فایل انتخاب کنید یا متنی بگذارید.");
-  const what = file || new Blob([text], { type: "text/plain" });
-  if (what.size > limit << 20) return say(PROBLEMS.size);
-  if (what.size === 0) return say(PROBLEMS.broken);
-  const title = file ? file.name.replace(/\.[^.]+$/, "") : text.split("\n")[0].slice(0, 60);
+  if (site === null) { $("problem").textContent = PROBLEMS.off; hello(); return; }
+  if (what.text && !text) { $("problem").textContent = "متنی بگذارید."; return; }
+  const body = what.file || new Blob([text], { type: "text/plain" });
+  if (body.size > limit << 20) { $("problem").textContent = PROBLEMS.size; return; }
+  const title = $("name").value.trim() || (what.file ? what.file.name.replace(/\.[^.]+$/, "") : text.split("\n")[0].slice(0, 60));
   const code = $("code").value.trim().toLowerCase();
-  $("go").disabled = true;
-  say("در حال فرستادن… این صفحه را نبندید.");
+  const who = site ? { "X-Key": memory.get("key", "") } : { "X-Code": encodeURIComponent(code) };
+  $("problem").textContent = $("howmuch").textContent = "";
+  $("sent").value = 0;
+  $("go").hidden = true;
+  $("going").hidden = false;
+  let awake = null;
+  const sent = what;
+  request = "asked";
   try {
-    const who = site ? { "X-Key": memory.get("key", "") } : { "X-Code": encodeURIComponent(code) };
+    awake = await navigator.wakeLock?.request("screen").catch(() => null);
     await ask("/may", { headers: who });
-    const { id: made } = await ask("/books", { method: "POST", body: what, headers: { ...who, "X-Title": encodeURIComponent(title), "Content-Type": "application/octet-stream" } });
-    memory.set("code", code);
-    memory.set("books", [{ id: made, title }, ...memory.get("books", [])]);
-    $("send").reset();
-    $("code").value = code;
-    say("");
-    location.hash = made;
+    if (request === "stopped") throw new Error("stopped");
+    const { id: made } = await upload(body, { ...who, "X-Title": encodeURIComponent(title), "Content-Type": "application/octet-stream" });
+    if (!site) memory.set("code", code);
+    memory.set("books", [{ id: made, title, state: "waiting", progress: 0, ready: 0, seconds: 0 }, ...mine()]);
+    if (instead) forget(instead);
+    instead = "";
+    if (what === sent) what = null;
+    $("text").value = "";
+    request = null;
+    if (location.hash !== "#new") { toast("کتاب رسید."); if (document.body.className === "home") shelf(); }
+    else location.replace("#" + made);  // Back goes to the shelf, not to this form
   } catch (e) {
-    say(PROBLEMS[e.message] || PROBLEMS.off);
-    if (e.message === "signin") leave();
+    if (e.message === "signin") { leave(); show(); }
+    else if (e.message !== "stopped") $("problem").textContent = PROBLEMS[e.message] || PROBLEMS.off;
   } finally {
-    $("go").disabled = false;
+    request = null;
+    awake?.release();
+    $("go").hidden = false;
+    $("going").hidden = true;
   }
 });
 
-// ---- one book: its address is in the part after #, which browsers do not send
+// ---- one book, while it is made
 
-function show() {
-  clearTimeout(timer);
-  audio.pause();
-  audio.removeAttribute("src");
-  book = null;
-  chapter = -1;
-  id = /^#[\w-]{22}$/.test(location.hash) ? location.hash.slice(1) : "";
-  $("book").hidden = !id;
-  door();
-  $("player").hidden = true;
-  $("chapters").replaceChildren();
-  for (const part of ["title", "state", "until"]) $(part).textContent = "";
-  list();
-  if (id) look();
-}
-
-function forget(gone) {
-  memory.set("books", memory.get("books", []).filter((b) => b.id !== gone));
-  localStorage.removeItem("place-" + gone);
+function blank() {
+  $("making").hidden = $("player").hidden = true;
+  $("more").hidden = true;
+  $("window").replaceChildren();
 }
 
 async function look() {
+  clearTimeout(timer);
   const asked = id;
   try {
     const facts = await ask("/books/" + asked);
     if (asked !== id) return;
     book = facts;
-    $("off").hidden = true;
+    note(asked, facts);
+    off(false);
   } catch (e) {
     if (asked !== id) return;
     if (e.message === "gone") {
+      quiet();
       forget(asked);
-      list();
-      $("title").textContent = "این کتاب دیگر این‌جا نیست";
-      $("state").textContent = "زمانش تمام شده یا پاک شده است.";
-      $("bar").hidden = $("player").hidden = $("delete").hidden = true;
+      book = null;
+      waiting("این کتاب دیگر این‌جا نیست", 0, "زمانش تمام شده یا پاک شده است.");
       return;
     }
-    $("off").hidden = false;
+    off(true);
     timer = setTimeout(look, 15000);
     return;
   }
   draw();
-  if (book.state === "waiting" || book.state === "making") timer = setTimeout(look, 4000);
+  if (book.state !== "waiting" && book.state !== "making") return;
+  if (document.hidden && audio.paused && !(caught && Date.now() - caught < 300000)) return;  // nobody looks or listens; it asks again on return
+  timer = setTimeout(look, !book.chapters.length ? 4000 : caught ? 10000 : 30000);
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return;
+  hello();
+  if (id && (!book || book.state === "waiting" || book.state === "making")) look();
+  if (document.body.className === "home") ask_all();
+});
+
+/** The page of a book that cannot be heard yet: its window, and what is going on. */
+function waiting(title, light, state, when = "", rest = "", button = null) {
+  $("player").hidden = true;
+  $("making").hidden = false;
+  const drawn = $("window").querySelector(".light");
+  if (drawn && $("window").title === title) drawn.style.transform = `translateY(${448 * (1 - light)}px)`;
+  else { $("window").innerHTML = windowOf(title, light); $("window").title = title; }
+  $("making-title").textContent = title;
+  if ($("state").textContent !== state) $("state").textContent = state;
+  $("when").textContent = when;
+  $("leave").textContent = rest;
+  $("again").hidden = !button;
+  $("keep").hidden = $("secret").hidden = !rest;
+  $("more").hidden = !book;
+  if (button) { $("again").textContent = button[0]; $("again").onclick = button[1]; }
 }
 
 function draw() {
   const s = book;
-  $("title").textContent = s.title;
-  $("delete").hidden = false;
-  const busy = s.state === "waiting" || s.state === "making";
-  $("bar").hidden = !busy;
-  $("bar").value = s.progress;
-  const ready = s.chapters.length ? " هر فصلی که آماده شده را می‌توانید بشنوید." : " می‌توانید این صفحه را ببندید و بعد برگردید.";
-  $("state").textContent = {
-    waiting: s.ahead ? `در نوبت است. ${fa(s.ahead)} کتاب جلوتر است.` : "به‌زودی شروع می‌شود.",
-    making: `در حال ساختن: ${fa(s.progress * 100)}٪` + (s.left ? `، حدود ${span(s.left)} مانده.` : ".") + ready,
-    done: `آماده است: ${span(s.chapters.reduce((a, c) => a + c.seconds, 0))}.`,
-    failed: PROBLEMS[s.error] || PROBLEMS.failed,
-  }[s.state];
-  $("until").textContent = s.until && s.state === "done" ? `تا ${new Date(s.until * 1000).toLocaleDateString("fa-IR", { day: "numeric", month: "long" })} این‌جا می‌ماند. اگر می‌خواهید بماند، MP3 را بگیرید.` : "";
-  $("player").hidden = !s.chapters.length;
-  $("save").parentElement.hidden = s.state !== "done";
-  $("save").href = `${api}/books/${id}/book.mp3?save`;
-  for (let i = $("chapters").children.length; i < s.chapters.length; i++) {
-    const button = document.createElement("button");
-    const name = document.createElement("span");
-    const long = document.createElement("span");
-    button.type = "button";
-    name.textContent = s.chapters[i].title;
-    long.textContent = span(s.chapters[i].seconds);
-    button.append(name, long);
-    button.addEventListener("click", () => { open(i, 0); audio.play(); });
-    const row = document.createElement("li");
-    row.append(button);
-    $("chapters").append(row);
+  const n = s.chapters.length;
+  document.title = (n && s.state === "making" ? `${fa(n)} فصل آماده · ` : "") + s.title;
+  if (s.state === "failed" && !n) {
+    waiting(s.title, 0, PROBLEMS[s.error] || PROBLEMS.failed, "", "", [s.error && s.error !== "failed" ? "فایل دیگر" : "دوباره می‌فرستم", () => { instead = id; $("file").click(); }]);
+    return;
   }
-  if (chapter < 0 && s.chapters.length) {
-    const place = memory.get("place-" + id, { chapter: 0, at: 0 });
-    open(Math.min(place.chapter, s.chapters.length - 1), place.at);
-  } else if (audio.ended && chapter + 1 < s.chapters.length) next();  // it had to wait for this chapter
+  if (!n) {
+    const at = s.state === "making" ? s.progress : 0;
+    waiting(s.title, at, s.state === "waiting" ? (s.ahead ? `در نوبت است. ${fa(s.ahead)} کتاب جلوتر است.` : "الان شروع می‌شود.")
+      : s.pages && s.page < s.pages ? `صفحه‌ی ${fa(s.page)} از ${fa(s.pages)} خوانده شد.` : "فصل اول دارد ساخته می‌شود.",
+      s.left ? `همه‌ی کتاب ${hour(s.left)} آماده می‌شود.` : "یک کتاب بلند حدود سه ساعت کار دارد. فصل اول زودتر می‌رسد.",
+      "صفحه را ببندید و به کارتان برسید. کار ادامه دارد.");
+    return;
+  }
+  const first = $("player").hidden;
+  $("making").hidden = true;
+  $("player").hidden = $("more").hidden = false;
+  $("title").textContent = s.title;
+  if ($("glass").title !== s.title) { $("glass").innerHTML = windowOf(s.title, 1, true); $("glass").title = s.title; }
+  const soon = s.state === "done" && daysLeft(s);
+  $("soon").hidden = !soon;
+  if (soon) $("soon").firstElementChild.textContent = `این کتاب ${fa(soon)} روز دیگر پاک می‌شود.`;
+  for (const a of [$("soon"), $("end")]) a.querySelector("a").href = `${api}/books/${id}/book.mp3?save`;
+  $("rest").textContent = s.state === "done" ? "" : s.state === "failed" ? `بقیه‌ی کتاب ساخته نشد. ${n > 1 ? `همین ${fa(n)} فصل` : "همین یک فصل"} هست.` : `${fa(n)} فصل آماده است. ${s.left ? `بقیه ${hour(s.left)} می‌رسد.` : "بقیه در راه است."}`;
+  if (chapter < 0) {
+    const p = memory.get("place-" + id, { chapter: 0, at: 0 });
+    load(Math.min(p.chapter, n - 1), p.chapter < n && !p.done ? again(p) : 0);
+  }
+  named();
+  if (first) {
+    if (!lines.length) text();
+    if (WIDE.matches) $("reading").inert = false;
+    if (document.activeElement === document.body) $("title").focus({ preventScroll: true });
+  }
+  if (caught && chapter + 1 < n) {  // it had to wait for this chapter
+    const late = Date.now() - caught > 300000;  // hours later nobody wants a voice in the room
+    next(!late);
+    if (late) say("ادامه آماده است.");
+  } else if (caught && s.state !== "waiting" && s.state !== "making") {
+    finished();
+  }
 }
 
-// ---- the text beside the sound, and words that were read wrongly
+$("keep").addEventListener("click", keep);
+async function keep() {
+  const url = location.origin + location.pathname + "#" + id;
+  try {
+    if (navigator.share) await navigator.share({ title: mine().find((b) => b.id === id)?.title, url });
+    else { await navigator.clipboard.writeText(url); toast("نشانی کپی شد."); }
+  } catch (e) {
+    if (e.name !== "AbortError") toast("نشد. نشانی را از بالای مرورگر بردارید.");
+  }
+}
 
-let lines = [];  // of this chapter: when it begins, and its element
-let picked = null;
+$("more").addEventListener("click", () => choose(book.title, [
+  ...(book.state === "done" ? [{ name: "گرفتن همه‌ی کتاب، MP3", note: `حدود ${fa(Math.max(1, total(book.chapters) * 6000 / 1048576))} مگابایت`, href: `${api}/books/${id}/book.mp3?save` }] : []),
+  { name: "نشانی کتاب را نگه می‌دارم", note: "هر کس آن را داشته باشد می‌تواند کتاب را بشنود یا پاک کند.", act: keep },
+  { name: "پاک کردن کتاب", bad: true, act: () => choose(`«${book.title}» پاک شود؟`, [
+    { name: "نه، بماند", main: true },
+    { name: "پاک شود", bad: true, act: remove },
+  ], "صدا و متنش همین حالا پاک می‌شود و برنمی‌گردد." + (book.state === "done" ? "" : " ساختنش هم نیمه‌کاره می‌ماند.")) },
+], book.until && book.state === "done" ? `تا ${new Date(book.until * 1000).toLocaleDateString("fa-IR", { day: "numeric", month: "long" })} این‌جا می‌ماند.` : ""));
 
-async function text(i) {
+async function remove() {
+  const gone = id;
+  try {
+    await ask("/books/" + gone, { method: "DELETE" });
+  } catch (e) {
+    if (e.message !== "gone") return toast("نشد. کمی بعد دوباره امتحان کنید.");
+  }
+  if (id === gone) { quiet(); location.hash = ""; }
+  forget(gone);
+  if (document.body.className === "home") shelf();
+}
+
+// ---- playing
+
+let chapter = -1;
+let lines = [];  // of this chapter: when it begins, its words, its element
+let line = -1;
+let caught = 0;  // since when it waits for the next chapter
+let stopAt = 0;  // one sentence is heard again, for the sheet of wrong words
+let words = "";  // in the window instead of the sentence
+let startAt = 0;
+let sleep = null;  // { left: seconds } or { chapter: true }
+let tick = 0;
+
+function quiet() {
+  if (!audio.paused) place();
+  was = false;
+  audio.pause();
+  audio.removeAttribute("src");
+  audio.load();  // lets go of the sound, or a headset's button could start it again
+  chapter = line = -1;
   lines = [];
+  caught = stopAt = 0;
+  sleep = null;
+  words = "";
+  $("open").classList.remove("open");
+}
+
+const again = (p) => Math.max(0, p.at - (Date.now() - (p.when || 0) > 3600000 ? 20 : 3));  // after a while one has lost the thread
+
+function load(i, at) {
+  chapter = i;
+  line = -1;
+  lines = [];
+  stopAt = 0;
+  audio.src = `${api}/books/${id}/${String(i).padStart(4, "0")}.mp3`;
+  audio.defaultPlaybackRate = audio.playbackRate = memory.get("speed", 1);
+  startAt = at;
+  caught = 0;
+  $("end").hidden = true;
   $("words").replaceChildren();
-  closeMark();
-  const asked = id;
+  $("read").hidden = $("wrong").hidden = true;  // until the text is here
+  if (book) { named(); text(); }
+}
+
+function named() {
+  const c = book.chapters[chapter];
+  if (!c) return;
+  $("chapter").textContent = c.title;
+  $("parts").querySelector("b").textContent = `${fa(chapter + 1)} از ${fa(book.chapters.length)}${book.state === "done" ? "" : "…"}`;
+  $("speed").querySelector("b").textContent = SPEEDS.find(([v]) => v === memory.get("speed", 1))?.[1] || "";
+  $("sleep").querySelector("b").textContent = sleep ? (sleep.chapter ? "آخر فصل" : `${fa(Math.ceil(sleep.left / 60))} دقیقه`) : "خاموش";
+  if ("mediaSession" in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: c.title, album: book.title });
+  times();
+}
+
+function times() {
+  const long = Number.isFinite(audio.duration) ? audio.duration : book?.chapters[chapter]?.seconds || 0;
+  $("seek").max = Math.floor(long);
+  if (!dragging) $("seek").value = audio.currentTime;
+  const at = Number($("seek").value);
+  $("seek").style.setProperty("--at", long ? at / long : 0);
+  $("seek").setAttribute("aria-valuetext", `${span(at)} از ${span(long)}`);
+  $("at").textContent = clock(at);
+  $("long").textContent = clock(long);
+}
+
+const play = () => audio.play().catch((e) => { if (e.name === "NotAllowedError") say("برای شنیدن، دکمه‌ی پخش را بزنید."); });
+
+function toggle() {
+  if (audio.error) {
+    const p = memory.get("place-" + id, null);
+    load(chapter, p?.chapter === chapter ? p.at : 0);
+  } else if (!audio.paused) return audio.pause();
+  else if (audio.ended && !next()) load(chapter, 0);
+  play();
+}
+
+function back() {
+  const want = audio.currentTime - 10;
+  if (want < 0 && chapter > 0 && audio.currentTime < 2) {
+    const running = !audio.paused;
+    const before = chapter - 1;
+    load(before, Math.max(0, book.chapters[before].seconds - 10));
+    if (running) play();
+    return;
+  }
+  const start = lines.findLast((l) => l.at <= want)?.at ?? 0;  // of a sentence, not the middle of a word
+  audio.currentTime = Math.max(0, want - start > 10 ? want : start);
+}
+const forward = () => { if (!(audio.duration > 0)) return; if (audio.currentTime + 30 < audio.duration) audio.currentTime += 30; else if (!next(!audio.paused)) audio.currentTime = audio.duration; };
+
+function next(go = true) {
+  if (!book || chapter + 1 >= book.chapters.length) return false;
+  load(chapter + 1, 0);
+  if (go) play();
+  return true;
+}
+
+function place(done = false) {
+  if (!id || chapter < 0 || audio.seeking || audio.readyState < 1) return;
+  memory.set("place-" + id, { chapter, at: Math.floor(audio.currentTime), when: Date.now(), name: $("chapter").textContent, left: Math.round(audio.duration - audio.currentTime) || 0, done });
+}
+
+/** Words in the window; empty: the sentence that is read. */
+function say(some) {
+  words = some;
+  $("line").textContent = some || lines[Math.max(0, line)]?.text || "";
+  const n = $("line").textContent.length;
+  $("line").className = n > 190 ? "tiny" : n > 95 ? "less" : "";
+  $("aloud").textContent = some;
+  if (some) $("open").classList.add("open");
+}
+
+function follow() {
+  const now = lines.findLastIndex((l) => l.at <= audio.currentTime + 0.05);
+  if (now === line) return;
+  lines[line]?.element.classList.remove("now");
+  line = now;
+  lines[now]?.element.classList.add("now");
+  if (!words) say("");
+  if (following && !$("reading").inert) center(true);
+}
+
+audio.addEventListener("play", () => {
+  tick = Date.now();
+  caught = 0;
+  $("open").classList.add("open");
+  if (!stopAt) say("");
+  $("seek").classList.add("tremble");
+});
+audio.addEventListener("playing", () => { if (words) say(""); });
+$("seek").addEventListener("animationend", () => $("seek").classList.remove("tremble"));
+for (const kind of ["play", "pause", "ended", "emptied"]) audio.addEventListener(kind, () => {
+  for (const b of [$("play"), $("play2")]) {
+    b.classList.toggle("on", !audio.paused);
+    b.setAttribute("aria-label", audio.paused ? "پخش" : "مکث");
+  }
+});
+audio.addEventListener("pause", () => { if (!$("mark").open) place(); });
+audio.addEventListener("loadedmetadata", () => {
+  if (startAt) audio.currentTime = startAt;
+  startAt = 0;
+  times();
+});
+audio.addEventListener("seeked", () => { follow(); times(); });
+audio.addEventListener("timeupdate", () => {
+  if (!audio.getAttribute("src")) return;
+  follow();
+  times();
+  if (stopAt && audio.currentTime >= stopAt) { audio.pause(); stopAt = 0; }
+  if (audio.paused) return;
+  const passed = Math.min(5, (Date.now() - tick) / 1000);
+  tick = Date.now();
+  if (Math.floor(tick / 5000) !== Math.floor((tick - passed * 1000) / 5000) && !$("mark").open) place();
+  if (sleep && !sleep.chapter && (sleep.left -= passed) <= 0) {
+    sleep = null;
+    audio.pause();
+    say("تایمر، پخش را نگه داشت.");
+  }
+  if (sleep) $("sleep").querySelector("b").textContent = sleep.chapter ? "آخر فصل" : `${fa(Math.ceil(sleep.left / 60))} دقیقه`;
+});
+audio.addEventListener("error", () => { if (audio.getAttribute("src")) { audio.pause(); say("صدا قطع شد. جایتان را نگه داشتیم."); } });
+audio.addEventListener("ended", () => {
+  if ($("mark").open) { stopAt = 0; return; }  // only its last sentence was heard again
+  if (sleep?.chapter) {
+    sleep = null;
+    if (next(false)) { say("این فصل تمام شد. تایمر، پخش را نگه داشت."); return; }
+  }
+  if (next()) return;
+  if (!book || book.state === "waiting" || book.state === "making") {
+    caught = Date.now();
+    say("تا این‌جا آماده بود. ادامه‌اش در راه است.");
+    look();
+    return;
+  }
+  finished();
+});
+function finished() {
+  caught = 0;
+  place(true);
+  say(book.state === "done" ? "کتاب تمام شد. کلمه‌ای غلط بود؟ در متن رویش بزنید." : "تا همین‌جا ساخته شده بود.");
+  $("end").hidden = book.state !== "done";
+}
+addEventListener("pagehide", () => { if (!audio.paused) place(); });
+
+for (const b of [$("play"), $("play2")]) b.addEventListener("click", toggle);
+for (const b of [$("back"), $("back2")]) b.addEventListener("click", back);
+for (const b of [$("forward"), $("forward2")]) b.addEventListener("click", forward);
+$("over").addEventListener("click", () => { load(0, 0); play(); });
+if ("mediaSession" in navigator) for (const [name, act] of [["play", toggle], ["pause", () => audio.pause()], ["seekbackward", back], ["seekforward", forward], ["seekto", (d) => { audio.currentTime = d.seekTime; }]]) {
+  try { navigator.mediaSession.setActionHandler(name, act); } catch { /* not known here */ }
+}
+
+let dragging = false;
+$("seek").addEventListener("input", () => {
+  dragging = true;
+  times();
+  const l = lines.findLast((x) => x.at <= Number($("seek").value));
+  if (l) $("line").textContent = l.text;
+});
+$("seek").addEventListener("change", () => {
+  dragging = false;
+  audio.currentTime = Number($("seek").value);
+  lines[line]?.element.classList.remove("now");
+  line = -1;
+});
+
+addEventListener("keydown", (e) => {
+  if (!book || $("player").hidden || e.ctrlKey || e.altKey || e.metaKey || document.querySelector("dialog[open]") || e.target.closest("a, button, input, textarea")) return;
+  const act = { " ": toggle, ArrowLeft: back, ArrowRight: forward }[e.key];
+  if (act) { e.preventDefault(); act(); }
+});
+
+const SPEEDS = [[0.8, "آرام"], [1, "معمولی"], [1.2, "کمی تند"], [1.5, "تند"], [2, "خیلی تند"]];
+$("speed").addEventListener("click", () => choose("سرعت", SPEEDS.map(([v, name]) => ({ name, now: v === memory.get("speed", 1), act: () => {
+  memory.set("speed", v);
+  audio.defaultPlaybackRate = audio.playbackRate = v;
+  named();
+} }))));
+$("sleep").addEventListener("click", () => choose("تایمر خواب", [
+  { name: "خاموش", now: !sleep, act: () => { sleep = null; named(); } },
+  ...[15, 30, 60].map((m) => ({ name: `${fa(m)} دقیقه`, act: () => { sleep = { left: m * 60 }; named(); } })),
+  { name: "آخر این فصل", now: !!sleep?.chapter, act: () => { sleep = { chapter: true }; named(); } },
+], "پخش سر وقت خودش می‌ایستد و جایتان می‌ماند."));
+$("parts").addEventListener("click", () => choose("فصل‌ها", book.chapters.map((c, i) => ({ name: c.title, note: span(c.seconds), now: i === chapter, act: () => { load(i, 0); play(); } })),
+  book.state === "done" ? "" : "فصل‌های بعدی کم‌کم اضافه می‌شوند."));
+
+// ---- the text, and words that were read wrongly
+
+async function text() {
+  const [asked, i] = [id, chapter];
   let sentences;
   try { sentences = await ask(`/books/${id}/${String(i).padStart(4, "0")}.json`); } catch { sentences = []; }  // a book from before there was a text
-  if (asked !== id || i !== chapter) return;
-  $("reading").hidden = !sentences.length;
+  if (asked !== id || i !== chapter || lines.length) return;
+  const sent = new Set(memory.get("marks-" + id, []));
+  $("words").replaceChildren();
   let paragraph = null;
   let last = -1;
-  sentences.forEach((s, line) => {
+  sentences.forEach((s, k) => {
     if (s.paragraph !== last) {
       paragraph = document.createElement("p");
       $("words").append(paragraph);
       last = s.paragraph;
     }
-    const sentence = document.createElement("span");
-    s.text.split(/\s+/).filter(Boolean).forEach((w, word) => {
+    const element = document.createElement("span");
+    element.textContent = s.text;
+    element.dataset.line = k;
+    if (sent.has(`${i}-${k}`)) element.classList.add("sent");
+    paragraph.append(element, " ");
+    lines.push({ at: s.at, text: s.text, element });
+  });
+  $("read").hidden = $("wrong").hidden = !sentences.length;
+  line = -1;
+  if (!sentences.length) say(words); else follow();
+  if (line < 0) say(words);
+}
+
+let following = true;
+let moved = 0;  // when we scrolled ourselves
+function center(gently) {
+  const e = lines[line]?.element;
+  if (!e) return;
+  const r = e.getBoundingClientRect();
+  if (gently && r.top > innerHeight * .12 && r.bottom < innerHeight * .65) return;
+  const box = $("reading");
+  moved = Date.now();
+  box.scrollTo({ top: box.scrollTop + r.top - innerHeight * .3, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
+for (const kind of ["wheel", "touchmove"]) $("reading").addEventListener(kind, () => { if (!audio.paused) { following = false; $("follow").hidden = false; } }, { passive: true });
+$("follow").addEventListener("click", () => { following = true; $("follow").hidden = true; center(false); });
+
+function openText() {
+  document.body.classList.add("reading");
+  $("reading").inert = false;
+  $("stage").inert = true;
+  following = true;
+  $("follow").hidden = true;
+  history.pushState({ text: true }, "");  // Back closes it
+  center(false);
+  $("shut").focus();
+}
+function closeText() {
+  $("stage").inert = false;
+  if (document.body.classList.contains("reading")) { document.body.classList.remove("reading"); $("read").focus(); }
+  $("reading").inert = !WIDE.matches;
+}
+WIDE.addEventListener("change", closeText);
+addEventListener("popstate", () => { if (!history.state?.text) closeText(); });
+$("read").addEventListener("click", openText);
+$("open").addEventListener("click", () => { if (!$("open").classList.contains("open")) toggle(); else if (!WIDE.matches && lines.length) openText(); });
+$("shut").addEventListener("click", () => {
+  if (!document.body.classList.contains("reading")) return;  // touched twice
+  closeText();
+  history.back();
+});
+function sized(step) {
+  const size = Math.min(4, Math.max(0, memory.get("size", 1) + step));
+  if (step) memory.set("size", size);
+  $("words").style.fontSize = [1.1, 1.25, 1.4, 1.6, 1.9][size] + "rem";
+}
+$("smaller").addEventListener("click", () => sized(-1));
+$("larger").addEventListener("click", () => sized(1));
+
+$("words").addEventListener("click", (e) => {
+  const element = e.target.closest("[data-line]");
+  if (!element || String(getSelection())) return;
+  const c = document.caretPositionFromPoint?.(e.clientX, e.clientY);
+  const r = c ? null : document.caretRangeFromPoint?.(e.clientX, e.clientY);
+  const at = (c?.offsetNode ?? r?.startContainer)?.parentNode === element ? c?.offset ?? r.startOffset : -1;
+  const k = Number(element.dataset.line);
+  mark([k], k, at < 0 ? -1 : Math.max(0, element.textContent.slice(0, at + 1).trimStart().split(/\s+/).filter(Boolean).length - 1));
+});
+$("wrong").addEventListener("click", () => mark(line > 0 ? [line - 1, line] : [Math.max(0, line)], -1, -1));
+
+let picked = null;  // { chapter, line, word, name }
+let was = false;  // it was playing
+let stood = 0;  // at this second
+
+/** The sheet for a wrong word: the sentences to choose it from, and perhaps the word already. */
+function mark(which, l, word) {
+  if (!lines[which[0]]) return;
+  was = !audio.paused;
+  stood = audio.currentTime;
+  audio.pause();
+  picked = null;
+  $("mark").querySelector("form").reset();
+  $("kinds").disabled = true;
+  $("unsent").textContent = "";
+  $("which-word").replaceChildren(...which.map((k) => {
+    const p = document.createElement("p");
+    lines[k].text.split(/\s+/).filter(Boolean).forEach((w, i) => {
       const b = document.createElement("button");
       b.type = "button";
       b.textContent = w;
-      b.addEventListener("click", () => openMark({ chapter: i, line, word, at: s.at }, b));
-      sentence.append(b, " ");
+      b.setAttribute("aria-pressed", "false");
+      b.addEventListener("click", () => pick(b, k, i));
+      p.append(b, " ");
+      if (k === l && i === word) pick(b, k, i);
     });
-    paragraph.append(sentence);
-    lines.push({ at: s.at, sentence });
-  });
-  follow();
+    return p;
+  }));
+  $("hear").onclick = () => {
+    const k = picked?.line ?? which[0];
+    stopAt = lines[(picked ? k : which.at(-1)) + 1]?.at || Infinity;
+    audio.currentTime = lines[k].at;
+    play();
+  };
+  $("from").onclick = () => {
+    stood = lines[picked?.line ?? which[0]].at;
+    was = true;
+    close($("mark"));
+  };
+  $("mark").showModal();
 }
 
-function follow() {
-  const now = lines.findLastIndex((l) => l.at <= audio.currentTime + 0.05);
-  lines.forEach((l, k) => l.sentence.classList.toggle("now", k === now));
+function pick(button, l, word) {
+  for (const b of $("which-word").querySelectorAll("button")) b.setAttribute("aria-pressed", b === button);
+  const w = button.textContent.replace(/^[«(]+|[.،؛:!؟…»)]+$/g, "");
+  picked = { chapter, line: l, word };
+  $("kinds").disabled = false;
+  const plain = /[^اهوی]$/.test(w);  // after these letters it is not simply written below the word
+  $("extra").textContent = plain ? `«${w}\u0650» خواند، «${w}» درست است` : "«ـِ» اضافه خواند، مثل «کتابِ» به جای «کتاب»";
+  $("missing").textContent = plain ? `«${w}» خواند، «${w}\u0650» درست است` : "«ـِ» را نخواند، مثل «کتاب» به جای «کتابِ»";
 }
 
-function openMark(place, button) {
-  closeMark();
-  picked = { place, button };
-  button.classList.add("picked");
-  $("marked").textContent = button.textContent.replace(/^[«(]+|[.،؛:!؟…»)]+$/g, "");
-  button.closest("p").after($("mark"));
-  $("mark").hidden = false;
-  $("mark").scrollIntoView({ block: "nearest" });
-}
-
-function closeMark() {
-  if (picked) picked.button.classList.remove("picked");
-  picked = null;
-  $("mark").reset();
-  $("mark").hidden = true;
-  $("thanks").textContent = "";
-  $("until").before($("mark"));  // out of the text, which is about to change
-}
-
-$("mark").addEventListener("submit", async (event) => {
+$("mark").addEventListener("close", () => {
+  stopAt = 0;
+  if (chapter < 0) return;
+  if (audio.currentTime !== stood) audio.currentTime = stood;
+  if (was) play(); else audio.pause();
+});
+$("mark").querySelector("form").addEventListener("submit", async (event) => {
   event.preventDefault();
-  const { place, button } = picked;
+  if (!picked) { $("unsent").textContent = "اول روی کلمه‌ی غلط بزنید."; return; }
+  const { chapter: c, line: l, word } = picked;
   $("markit").disabled = true;
+  $("unsent").textContent = "";
   try {
     await ask(`/books/${id}/marks`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({
-      chapter: place.chapter, line: place.line, word: place.word, kind: new FormData($("mark")).get("kind"), right: $("right").value }) });
-    button.classList.add("sent");
-    closeMark();
+      chapter: c, line: l, word, kind: new FormData(event.target).get("kind"), right: $("right").value }) });
+    memory.set("marks-" + id, [...memory.get("marks-" + id, []), `${c}-${l}`]);
+    if (c === chapter) lines[l]?.element.classList.add("sent");
+    close($("mark"));
+    toast("ممنون، رسید.");
   } catch {
-    $("thanks").textContent = "نرسید. کمی بعد دوباره بفرستید.";
+    $("unsent").textContent = "نرسید. کمی بعد دوباره بفرستید.";
   } finally {
     $("markit").disabled = false;
   }
 });
-$("unmark").addEventListener("click", closeMark);
-$("hear").addEventListener("click", () => { audio.currentTime = picked.place.at; audio.play(); });
 
-// ---- playing
+// ---- the beginning
 
-function open(i, at) {
-  chapter = i;
-  audio.src = `${api}/books/${id}/${String(i).padStart(4, "0")}.mp3`;
-  audio.addEventListener("loadedmetadata", () => {
-    audio.currentTime = at;
-    audio.playbackRate = Number($("speed").value);
-  }, { once: true });
-  $("now").textContent = book.chapters[i].title;
-  text(i);
-  [...$("chapters").children].forEach((row, k) => row.firstChild.setAttribute("aria-current", k === i));
-  if ("mediaSession" in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: book.chapters[i].title, album: book.title });
-}
-
-function next() {
-  if (book && chapter + 1 < book.chapters.length) {
-    open(chapter + 1, 0);
-    audio.play();
-  }
-}
-
-audio.addEventListener("ended", next);
-audio.addEventListener("timeupdate", () => { if (id && chapter >= 0 && audio.currentTime > 0) memory.set("place-" + id, { chapter, at: Math.floor(audio.currentTime) }); });
-audio.addEventListener("timeupdate", follow);
-$("speed").addEventListener("change", () => { audio.playbackRate = Number($("speed").value); });
-
-$("back").addEventListener("click", () => { location.hash = ""; });
-$("delete").addEventListener("click", async () => {
-  if (!confirm("کتاب و صدایش برای همیشه پاک شود؟")) return;
-  try {
-    await ask("/books/" + id, { method: "DELETE" });
-  } catch (e) {
-    if (e.message !== "gone") { $("state").textContent = PROBLEMS.off; return; }
-  }
-  forget(id);
-  location.hash = "";
-});
-
-function list() {
-  const books = memory.get("books", []).filter((b) => b.id !== id);
-  $("mine").hidden = !books.length;
-  $("books").replaceChildren(...books.map((b) => {
-    const row = document.createElement("li");
-    const button = document.createElement("button");
-    button.type = "button";
-    button.textContent = b.title;
-    button.addEventListener("click", () => { location.hash = b.id; scrollTo(0, 0); });
-    row.append(button);
-    return row;
-  }));
-}
-
-addEventListener("hashchange", show);
 $("code").value = memory.get("code", "");
+sized(0);
 show();
-ask("/health").then((h) => {
-  limit = h.maxMb;
-  site = h.google || "";
-  door();
-  for (const e of document.querySelectorAll(".keep")) e.textContent = fa(h.keepDays);
-}).catch(() => { $("off").hidden = false; });
+async function hello() {
+  if (site !== null) return;
+  try {
+    const h = await ask("/health");
+    if (site !== null) return;
+    limit = h.maxMb;
+    site = h.google || "";
+    for (const e of document.querySelectorAll(".keep")) e.textContent = fa(h.keepDays);
+    off(false);
+    if (!id) show();
+  } catch {
+    off(true);
+    setTimeout(hello, 15000);
+  }
+}
+hello();

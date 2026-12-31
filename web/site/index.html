@@ -11,14 +11,6 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header id="top" hidden>
-  <img src="icon.svg" alt="" width="56" height="56">
-  <div>
-    <h1>کتاب گویا</h1>
-    <p>کتاب فارسی‌تان را بدهید، کتاب صوتی بگیرید.</p>
-  </div>
-</header>
-
 <div id="landing" hidden>
   <section class="hero">
     <div class="wide">
@@ -30,10 +22,10 @@
       </div>
       <div id="page">
         <canvas id="strings" aria-hidden="true"></canvas>
-        <p id="line" aria-label="باران از سر شب می‌بارید و کوچه‌های بندر خالی بود."></p>
+        <p id="sentence" aria-label="باران از سر شب می‌بارید و کوچه‌های بندر خالی بود."></p>
       </div>
       <div class="listen">
-        <button id="play" type="button"><span id="playword">بشنوید</span></button>
+        <button id="listen" type="button"><span id="playword">بشنوید</span></button>
         <p>کتاب‌ها «ــَـ ــِـ ــُـ» را نمی‌نویسند. کتاب گویا از روی جمله پیدایشان می‌کند و بعد می‌خواند.</p>
       </div>
     </div>
@@ -60,113 +52,176 @@
     </ol>
     <p class="after">فایل کتاب همین که صدا ساخته شد پاک می‌شود، و صدا و متنش <span class="keep">چند</span> روز بعد.</p>
   </section>
-</div>
 
-<main>
-  <p id="off" class="note" role="status" hidden>کامپیوتری که کتاب‌ها را می‌سازد الان خاموش است. کمی بعد دوباره سر بزنید.</p>
-
-  <section id="book" hidden>
-    <h2 id="title"></h2>
-    <p id="state" role="status"></p>
-    <progress id="bar" max="1"></progress>
-    <div id="player" hidden>
-      <p id="now"></p>
-      <audio id="audio" controls preload="metadata"></audio>
-      <label>سرعت
-        <select id="speed">
-          <option value="0.8">آهسته</option>
-          <option value="1" selected>معمولی</option>
-          <option value="1.2">کمی تند</option>
-          <option value="1.5">تند</option>
-        </select>
-      </label>
-      <ol id="chapters"></ol>
-      <details id="reading">
-        <summary>متن کتاب، و کلمه‌هایی که غلط خوانده شد</summary>
-        <p class="small">روی هر کلمه‌ای که غلط شنیدید بزنید. با این کار برنامه بهتر یاد می‌گیرد.</p>
-        <div id="words"></div>
-      </details>
-      <p><a id="save" class="button">گرفتن همه‌ی کتاب (MP3)</a></p>
-    </div>
-    <form id="mark" class="note" hidden>
-      <h3>«<span id="marked"></span>» چه مشکلی داشت؟</h3>
-      <label><input type="radio" name="kind" value="wrong" required> تلفظش غلط بود</label>
-      <label><input type="radio" name="kind" value="extra"> «ـِ» اضافه داشت (مثل کتابِ به جای کتاب)</label>
-      <label><input type="radio" name="kind" value="missing"> «ـِ» کم داشت (مثل کتاب به جای کتابِ)</label>
-      <label><input type="radio" name="kind" value="sound"> صدایش بد یا نامفهوم بود</label>
-      <label>درستش چیست؟ (اگر خواستید)
-        <input id="right" type="text" dir="auto" maxlength="60" autocomplete="off" placeholder="مثلا: بَنّا">
-      </label>
-      <p class="small">این کلمه و همین یک جمله، بدون نام کتاب و بدون نام شما، نزد صاحب این صفحه می‌ماند و برای بهتر شدن خواندن به کار می‌رود. برای بررسی، به یک هوش مصنوعی (Claude) هم نشان داده می‌شود.</p>
-      <p class="row">
-        <button id="markit" type="submit">بفرست</button>
-        <button id="hear" type="button" class="quiet">دوباره بشنو</button>
-        <button id="unmark" type="button" class="quiet">بستن</button>
-      </p>
-      <p id="thanks" role="status"></p>
-    </form>
-    <p id="until" class="small"></p>
-    <p class="row">
-      <button id="back" type="button" class="quiet">کتاب دیگر</button>
-      <button id="delete" type="button" class="quiet">پاک کردن این کتاب</button>
-    </p>
-    <p class="small">نشانی همین صفحه، نشانی کتاب شماست. هر کس آن را داشته باشد می‌تواند کتاب را بشنود یا پاک کند.</p>
-  </section>
-
-  <section id="signin" hidden>
-    <h2>شروع کنید</h2>
-    <p>با حساب گوگل‌تان وارد شوید تا بتوانید کتاب بفرستید.</p>
-    <form id="first" class="note" hidden>
-      <label>بار اول است که می‌آیید. رمز خانوادگی را هم یک بار بنویسید.
-        <input id="firstcode" type="text" dir="ltr" autocomplete="off" autocapitalize="none" spellcheck="false" required>
-      </label>
-      <button type="submit">ادامه</button>
-    </form>
-    <div id="button"></div>
-    <p id="refused" role="alert"></p>
-    <p class="small">از گوگل فقط نشانی ایمیل شما نگه داشته می‌شود تا دفعه‌ی بعد شما را بشناسیم. ایمیل کنار کتاب‌ها و کلمه‌هایی که علامت می‌زنید نوشته نمی‌شود.</p>
-  </section>
-
-  <form id="send">
-    <h2>کتاب تازه</h2>
-    <label>فایل کتاب: PDF (اسکن هم می‌شود)، EPUB یا متن
-      <input id="file" type="file" accept=".pdf,.epub,.txt,application/pdf,application/epub+zip,text/plain">
-    </label>
-    <label>یا متن را این‌جا بگذارید
-      <textarea id="text" rows="5" dir="auto"></textarea>
-    </label>
-    <label id="codebox">رمز خانوادگی
-      <input id="code" type="text" dir="ltr" autocomplete="off" autocapitalize="none" spellcheck="false">
-    </label>
-    <div class="note">
-      <strong>پیش از فرستادن بدانید:</strong>
-      کتاب از دستگاه شما به کامپیوتر صاحب این صفحه می‌رود و همان‌جا خوانده می‌شود. فایل کتاب همین که صدا ساخته شد پاک می‌شود، و صدا و متنی که کنارش نشان داده می‌شود <span class="keep">چند</span> روز بعد. فقط اگر خودتان کلمه‌ای را غلط علامت بزنید، همان جمله می‌ماند. کسی فهرست کتاب‌ها را نمی‌بیند. نامه و نوشته‌ی خصوصی نفرستید، و فقط کتابی را بفرستید که حق استفاده از آن را دارید.
-    </div>
-    <button id="go" type="submit" class="button">بفرست</button>
-    <p id="problem" role="alert"></p>
-    <p id="me" class="small" hidden><span id="email" dir="ltr"></span> <button id="signout" type="button" class="quiet">خروج</button></p>
-  </form>
-
-  <section id="mine" hidden>
-    <h2>کتاب‌های من</h2>
-    <ul id="books"></ul>
-    <p class="small">این فهرست فقط در همین مرورگر است.</p>
-  </section>
-
-  <section>
+  <section class="app wide">
     <h2>برنامه‌ی اندروید</h2>
     <p>با برنامه، همه‌ی کار روی گوشی خودتان انجام می‌شود و کتاب جایی فرستاده نمی‌شود. اندروید ۱۰ یا تازه‌تر می‌خواهد و حدود ۳۶۰ مگابایت است.</p>
     <p><a class="button quiet" href="https://github.com/abditag2/ketab-gooya/releases/latest" rel="noreferrer">گرفتن برنامه</a></p>
   </section>
+</div>
+
+<main id="home" class="wide" hidden>
+  <header class="bar">
+    <h1 class="brand"><img src="icon.svg" alt="" width="36" height="36">کتاب گویا</h1>
+    <button id="account" type="button" class="link" hidden>حساب من</button>
+  </header>
+  <p class="off" role="status" hidden>کامپیوتر کتاب‌ها الان خاموش است. کتاب‌هایتان سر جایشان هستند. کمی بعد سر بزنید.</p>
+  <p id="gone" role="status"></p>
+  <button id="resume" type="button" class="resume" hidden></button>
+  <ul id="shelf"></ul>
+  <p><button id="paste" type="button" class="link">متن دارم، فایل ندارم</button></p>
+  <p id="here" class="small" hidden>این کتاب‌ها فقط در همین مرورگر دیده می‌شوند.</p>
 </main>
 
-<footer class="small">
-  صدا: رویا، از <a href="https://huggingface.co/mehdi-hf/pocket-tts-farsi-v2" rel="noreferrer">pocket-tts-farsi-v2</a> با مجوز
+<main id="signin" class="narrow" hidden>
+  <header class="bar"><a href="#">کتاب‌ها</a></header>
+  <h1 tabindex="-1">خوش آمدید</h1>
+  <p>با حساب گوگل وارد شوید تا بتوانید کتاب بفرستید.</p>
+  <form id="first" hidden>
+    <label>بار اول است که می‌آیید. رمز خانوادگی را هم یک بار بنویسید. آن را از صاحب این صفحه بگیرید.
+      <input id="firstcode" type="text" dir="ltr" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+    </label>
+    <button type="submit">ادامه</button>
+  </form>
+  <div id="button"></div>
+  <p id="refused" class="bad" role="alert"></p>
+  <p>اگر دکمه‌ی گوگل کار نکرد، این صفحه را در Chrome یا Safari باز کنید، نه داخل تلگرام یا واتساپ.</p>
+  <p class="small">از گوگل فقط نشانی ایمیل شما نگه داشته می‌شود تا دفعه‌ی بعد شما را بشناسیم. ایمیل کنار کتاب‌ها و کلمه‌هایی که علامت می‌زنید نوشته نمی‌شود.</p>
+</main>
+
+<main id="new" class="narrow" hidden>
+  <header class="bar"><a href="#">کتاب‌ها</a></header>
+  <form id="send">
+    <div class="what">
+      <div id="cover"></div>
+      <label>نام کتاب
+        <input id="name" type="text" dir="auto" maxlength="120" autocomplete="off">
+      </label>
+    </div>
+    <p id="which"><span id="size"></span> <button id="other" type="button" class="link">عوض کردن</button></p>
+    <label id="textbox" hidden>متن را این‌جا بگذارید
+      <textarea id="text" rows="8" dir="auto"></textarea>
+    </label>
+    <label id="codebox">رمز خانوادگی
+      <input id="code" type="text" dir="ltr" autocomplete="off" autocapitalize="none" spellcheck="false">
+    </label>
+    <h2>پیش از فرستادن</h2>
+    <ul class="points">
+      <li>کتاب به کامپیوتر صاحب این صفحه می‌رود و همان‌جا خوانده می‌شود. کسی فهرست کتاب‌ها را نمی‌بیند.</li>
+      <li>فایل کتاب همین که صدا ساخته شد پاک می‌شود، و صدا و متن <span class="keep">چند</span> روز بعد.</li>
+      <li>فقط اگر خودتان کلمه‌ای را غلط علامت بزنید، همان جمله می‌ماند.</li>
+      <li>فقط کتابی را بفرستید که حق استفاده‌اش را دارید. نامه و نوشته‌ی خصوصی نفرستید.</li>
+    </ul>
+    <p id="problem" class="bad" role="alert"></p>
+    <button id="go" type="submit" class="full">بفرست</button>
+    <div id="going" hidden>
+      <progress id="sent" max="1" value="0" aria-label="فرستادن"></progress>
+      <p class="between"><span id="howmuch"></span> <button id="stop" type="button" class="link">نفرست</button></p>
+    </div>
+  </form>
+</main>
+
+<main id="book" hidden>
+  <div id="stage">
+    <header class="bar">
+      <a href="#">کتاب‌ها</a>
+      <button id="more" type="button" class="link">بیشتر</button>
+    </header>
+    <p class="off" role="status" hidden>کامپیوتر کتاب‌ها الان خاموش است. کمی بعد خودش دوباره امتحان می‌کند.</p>
+
+    <section id="making" hidden>
+      <div id="window"></div>
+      <h1 id="making-title" tabindex="-1"></h1>
+      <p id="state" role="status"></p>
+      <p id="when"></p>
+      <p id="leave"></p>
+      <button id="again" type="button" hidden></button>
+      <button id="keep" type="button" class="quiet" hidden>نشانی کتاب را نگه می‌دارم</button>
+      <p id="secret" class="small" hidden>هر کس این نشانی را داشته باشد می‌تواند کتاب را بشنود یا پاک کند.</p>
+    </section>
+
+    <section id="player" hidden>
+      <p id="soon" class="between" hidden><span></span> <a class="link">گرفتن MP3</a></p>
+      <button id="open" type="button" aria-label="جمله‌ای که خوانده می‌شود"><span id="glass"></span><span id="line"></span></button>
+      <p id="aloud" class="unseen" role="status"></p>
+      <div class="between doors">
+        <button id="read" type="button" class="link">متن کتاب</button>
+        <button id="wrong" type="button" class="link">غلط خواند؟</button>
+      </div>
+      <h1 id="title" tabindex="-1"></h1>
+      <p id="chapter"></p>
+      <div class="time" dir="ltr"><span id="at"></span><input id="seek" type="range" min="0" max="1" step="1" value="0" aria-label="جای پخش"><span id="long"></span></div>
+      <div class="keys" dir="ltr">
+        <button id="back" type="button" class="round" aria-label="ده ثانیه عقب"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8.5 8.5 0 1 1-8 5.6M12 4 8.6 1.2M12 4 8.6 6.8"/></svg><b>۱۰</b></button>
+        <button id="play" type="button" class="round big" aria-label="پخش"></button>
+        <button id="forward" type="button" class="round" aria-label="سی ثانیه جلو"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8.5 8.5 0 1 0 8 5.6M12 4l3.4-2.8M12 4l3.4 2.8"/></svg><b>۳۰</b></button>
+      </div>
+      <div class="tiles">
+        <button id="speed" type="button">سرعت<b></b></button>
+        <button id="parts" type="button">فصل‌ها<b></b></button>
+        <button id="sleep" type="button">تایمر خواب<b></b></button>
+      </div>
+      <p id="rest" role="status"></p>
+      <p id="end" class="row" hidden><button id="over" type="button" class="quiet">از اول</button> <a class="button quiet">گرفتن MP3</a></p>
+    </section>
+  </div>
+
+  <section id="reading" aria-label="متن کتاب">
+    <header class="bar">
+      <button id="shut" type="button" class="link">بستن متن</button>
+      <button id="follow" type="button" class="link" hidden>برو به جای خواندن</button>
+      <span><button id="smaller" type="button" class="link" aria-label="حروف کوچک‌تر">آ−</button><button id="larger" type="button" class="link" aria-label="حروف بزرگ‌تر">آ+</button></span>
+    </header>
+    <p class="small hint">کلمه‌ای غلط خوانده شد؟ رویش بزنید.</p>
+    <div id="words"></div>
+    <div class="keys" dir="ltr">
+      <button id="back2" type="button" class="round" aria-label="ده ثانیه عقب"><b>۱۰</b></button>
+      <button id="play2" type="button" class="round big" aria-label="پخش"></button>
+      <button id="forward2" type="button" class="round" aria-label="سی ثانیه جلو"><b>۳۰</b></button>
+    </div>
+  </section>
+  <audio id="audio" preload="metadata"></audio>
+</main>
+
+<input id="file" type="file" class="unseen" tabindex="-1" aria-label="فایل کتاب" accept=".pdf,.epub,.txt,application/pdf,application/epub+zip,text/plain,application/octet-stream">
+
+<dialog id="sheet" aria-labelledby="sheet-title">
+  <header><h2 id="sheet-title"></h2><button type="button" class="link close" aria-label="بستن">✕</button></header>
+  <p id="sheet-note"></p>
+  <div id="choices"></div>
+</dialog>
+
+<dialog id="mark" aria-labelledby="mark-title">
+  <form>
+    <header><h2 id="mark-title">کدام کلمه غلط بود؟</h2><button type="button" class="link close" aria-label="بستن">✕</button></header>
+    <div id="which-word"></div>
+    <p class="between"><button id="hear" type="button" class="link">دوباره بشنو</button> <button id="from" type="button" class="link">از این‌جا بخوان</button></p>
+    <fieldset id="kinds" disabled>
+      <legend>چه مشکلی داشت؟</legend>
+      <label><input type="radio" name="kind" value="wrong" required> تلفظش غلط بود</label>
+      <label><input type="radio" name="kind" value="extra"> <span id="extra"></span></label>
+      <label><input type="radio" name="kind" value="missing"> <span id="missing"></span></label>
+      <label><input type="radio" name="kind" value="sound"> صدایش بد بود</label>
+      <label class="right">درستش چیست؟ (اگر خواستید)
+        <input id="right" type="text" dir="auto" maxlength="60" autocomplete="off" placeholder="مثلاً: بَنّا">
+      </label>
+    </fieldset>
+    <p class="small">این کلمه و همین یک جمله، بدون نام کتاب و بدون نام شما، نزد صاحب این صفحه می‌ماند و برای بهتر شدن خواندن به کار می‌رود. برای بررسی، به یک هوش مصنوعی (Claude) هم نشان داده می‌شود.</p>
+    <p id="unsent" class="bad" role="alert"></p>
+    <button id="markit" type="submit" class="full">بفرست</button>
+  </form>
+</dialog>
+
+<p id="toast" role="status"></p>
+
+<footer class="small wide">
+  <span class="inside"><a href="https://github.com/abditag2/ketab-gooya/releases/latest" rel="noreferrer">برنامه‌ی اندروید</a> · </span>صدا: رویا، از <a href="https://huggingface.co/mehdi-hf/pocket-tts-farsi-v2" rel="noreferrer">pocket-tts-farsi-v2</a> با مجوز
   <a href="https://creativecommons.org/licenses/by-nc/4.0/deed.fa" rel="noreferrer">CC BY-NC 4.0</a>، فقط برای استفاده‌ی غیرتجاری.
   <a href="https://github.com/abditag2/ketab-gooya" rel="noreferrer">سازندگان دیگر</a>
 </footer>
 <script src="config.js"></script>
 <script src="landing.js"></script>
+<script src="window.js"></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>
