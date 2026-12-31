@@ -45,7 +45,9 @@ import app.ketabgooya.words
 
 private val CREDITS = listOf(
   "صدا: pocket-tts-farsi-v2، CC BY-NC 4.0 (غیرتجاری)" to "https://huggingface.co/mehdi-hf/pocket-tts-farsi-v2",
-  "تلفظ: Homo-GE2PE، MIT" to "https://huggingface.co/mehdi-hf/Homo-GE2PE-Persian-HF",
+  "تلفظ: ساخته‌ی خود ما، روی TookaBERT، Apache 2.0" to "https://huggingface.co/PartAI/TookaBERT-Base",
+  "واژه‌های کمیاب: Kaamel-Dict، GPL" to "https://huggingface.co/datasets/MahtaFetrat/KaamelDict",
+  "و ویکی‌واژه و نام‌های ویکی‌پدیا، CC BY-SA" to "https://fa.wiktionary.org",
   "خواندن صفحه‌ها: ketab-ocr، Apache 2.0" to "https://github.com/iw4p/ketab-ocr",
   "نسخه‌ی اندروید ketab-ocr: MIT" to "https://github.com/saeid-h/ketab-ocr-apps",
   "قلم وزیرمتن: OFL 1.1" to "https://github.com/rastikerdar/vazirmatn",

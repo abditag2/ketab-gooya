@@ -1,6 +1,7 @@
 package app.ketabgooya
 
 import android.app.Application
+import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
@@ -267,13 +268,20 @@ class Library(private val context: Context) {
     }) { out -> file.inputStream().use { it.copyTo(out) } }
   }
 
-  /** Writes a file for other apps to see, which they do only when all of it is there. */
+  /** Writes a file for other apps to see, which they do only when all of it is there. It takes the place of the copy we saved before under the same name. */
   private fun publish(where: Uri, values: ContentValues, write: (OutputStream) -> Unit): Uri {
     val resolver = context.contentResolver
+    val name = values.getAsString(MediaStore.MediaColumns.DISPLAY_NAME)
+    val before = resolver.query(where, arrayOf(MediaStore.MediaColumns._ID), "${MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${MediaStore.MediaColumns.RELATIVE_PATH} = ?",
+      arrayOf(name, values.getAsString(MediaStore.MediaColumns.RELATIVE_PATH) + "/"), null)?.use { c -> generateSequence { if (c.moveToNext()) c.getLong(0) else null }.toList() }.orEmpty()
     val uri = checkNotNull(resolver.insert(where, values.apply { put(MediaStore.MediaColumns.IS_PENDING, 1) })) { "not saved" }
     try {
       checkNotNull(resolver.openOutputStream(uri)).use(write)
-      resolver.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
+      for (id in before) resolver.delete(ContentUris.withAppendedId(where, id), null, null)
+      resolver.update(uri, ContentValues().apply {
+        put(MediaStore.MediaColumns.IS_PENDING, 0)
+        put(MediaStore.MediaColumns.DISPLAY_NAME, name) // while the old copy was there, ours was called "name (1)"
+      }, null, null)
       return uri
     } catch (e: Exception) {
       resolver.delete(uri, null, null)
