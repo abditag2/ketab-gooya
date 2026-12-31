@@ -57,9 +57,9 @@ class Chapters {
 
   /** Where the book changes from Persian to another language or back, and stays there, a chapter ends: some editions have the original behind the translation. */
   private fun turn(): List<Chapter> {
-    val persian = body.map(Language::isPersian)
-    val now = persian.last() ?: return emptyList()
-    val from = persian.indexOfLast { it == !now } + 1
+    val now = Language.isPersian(body.last()) ?: return emptyList()
+    val latin = !Language.isArabicScript(body.last())
+    val from = body.indexOfLast { Language.isPersian(it) == !now || latin && Language.isArabicScript(it) } + 1  // a book's last words may be too few to tell by
     val before = body.take(from).joinToString(" ")
     if (body.drop(from).sumOf { it.length } < TURN || before.length < MIN_CHARS || Language.isPersian(before) != !now) return emptyList()
     val rest = body.drop(from)

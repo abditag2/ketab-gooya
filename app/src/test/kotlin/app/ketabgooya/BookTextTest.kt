@@ -140,12 +140,12 @@ class BookTextTest {
 
   @Test fun theOriginalBehindTheTranslationIsNotReadAloud() {
     val file = File.createTempFile("draft", ".json").apply { delete() }
-    val parts = listOf(Part.Title("فصل دهم")) + List(12) { Part.Paragraph(persian.repeat(3)) } + Part.Paragraph("Animal Farm") + List(12) { Part.Paragraph(english.repeat(4)) }
+    val parts = listOf(Part.Title("فصل دهم")) + List(12) { Part.Paragraph(persian.repeat(3)) } + Part.Paragraph("حیوانات از خوک به آدم نگاه کردند.") + Part.Paragraph("پدددد=ددددد=ددددددد* Chapter 9 109") + Part.Paragraph("Animal Farm") + List(12) { Part.Paragraph(english.repeat(4)) }
     for ((page, some) in parts.chunked(3).withIndex()) Draft(file).add(some, page + 1, page == parts.chunked(3).size - 1)
     val d = Draft(file)
     assertEquals(listOf("فصل دهم", Chapters.FOREIGN), d.chapters.map { it.title })
     assertEquals(listOf("فصل دهم"), d.spoken.map { it.title })
-    assertEquals(13, d.spoken.single().paragraphs.size)
+    assertEquals(14, d.spoken.single().paragraphs.size)
     file.delete()
     // a quotation changes nothing, and a whole book in English has nothing to say
     assertEquals(1, Chapters.of(List(5) { Part.Paragraph(persian.repeat(3)) } + Part.Paragraph(english.repeat(3)) + List(5) { Part.Paragraph(persian.repeat(3)) }).size)
