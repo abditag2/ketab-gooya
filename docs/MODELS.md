@@ -1,7 +1,7 @@
 # The models
 
 Everything runs on the phone's processor with [ONNX Runtime](https://onnxruntime.ai) 1.32, except the clean-up network, which is plain Kotlin.
-`scripts/models.txt` pins each file to one revision and SHA-256. Together: 297 MB in the Android app. `reader.onnx`, `reader_tokens.txt` and `reader_words.txt` have no public
+`scripts/models.txt` pins each file to one revision and SHA-256. Together: about 830 MB in the Android app, most of it the new voice. `reader.onnx`, `reader_tokens.txt`, `reader_words.txt` and the `big_*` files have no public
 place yet, so they are not in that list: ask the maintainer.
 
 | step | model | file | size | licence |
@@ -16,7 +16,8 @@ place yet, so they are not in that list: ask the maintainer.
 | common words as they are usually said (iPhone only) | a table of 16,980 words, counted in HomoRich | `words.tsv` | 0.4 MB | CC0 |
 | rare words, looked up while reading | 175,000 words with their vowels (`WordLists.kt`; made by ketab-voice, `lists_export.py`) | `reader_words.txt` | 4.3 MB, 1 packed | **Kaamel-Dict GPL**, Wiktionary and Wikipedia names CC BY-SA, own lists |
 | words not to ask about | the 23,533 words that stand five times or more in the reader's lessons (`scripts/make_known_words.py`) | `known_words.txt` | 0.3 MB | words only |
-| the voice | pocket-tts-farsi-v2, 110 M parameters | `pocket_*`, `voice_f.bin` | 114 MB | **CC BY-NC 4.0** |
+| **the voice** | OmniVoice, 600 M parameters, taught on one Persian narrator | `big_*` | 540 MB (4 bits) | **CC BY-NC 4.0** |
+| the older voice, for phones with little memory | pocket-tts-farsi-v2, 110 M parameters | `pocket_*`, `voice_f.bin` | 114 MB | **CC BY-NC 4.0** |
 
 ## 1. Reading the page (`ocr-core/`)
 
@@ -111,10 +112,10 @@ be tuned to them:
 of 1,329 words the model alone said 112 wrong (8.4 %), with the table 81 (6.1 %). On the sentences we had practised with, the gain had looked twice as large; the sealed number is the
 honest one. Most of what is still wrong is an ezafe that is missing or one too many. A separate ezafe model (a small ALBERT tagger) in place of the model's own decision did not help.
 
-## 5. The new voice (`BigVoice.kt`), on the website
+## 5. The new voice (`BigVoice.kt`)
 
 [OmniVoice](https://huggingface.co/k2-fsa/OmniVoice) (about 600 M parameters, **CC BY-NC 4.0**), taught on the recordings of one Persian narrator ([Mana-TTS](https://huggingface.co/datasets/MahtaFetrat/Mana-TTS), CC0)
-to say exactly the vowels and ezafes that the reader found. `Narrator.open` takes it when its files are there, otherwise the older voice of the next chapter.
+to say exactly the vowels and ezafes that the reader found. The website and the Android app read with it. `Narrator.open` takes it when its files are there, otherwise the older voice of the next chapter.
 
 1. `Marks.kt` writes what the reader found into the text: کتابِ, بَنّا, خانه‌یِ. There are no phonemes.
 2. The length of the sound follows from the letters. It begins as silence, 25 frames a second with 8 layers of sounds each, and is filled in 8 rounds, the surest sounds first (`big_voice.onnx`).
@@ -123,6 +124,11 @@ to say exactly the vowels and ezafes that the reader found. `Narrator.open` take
 
 In 448 words of a novel and a story with 73 ezafes, heard by a speech recogniser that errs in about 2 words of 100: 13 words wrong with this voice, 34 with the older one (the mistakes of the reader are in both).
 The files (905 MB, or 450 MB in 4 bits; the sound half 87 MB) have no public place yet: ask the maintainer.
+
+**On the phone** it is the 4-bit form. It is slow there, so a book is made on the charger, at best overnight: on a laptop's 4 cores one second of speech takes 2.3 seconds, on a real phone it has not been measured yet.
+- *Memory*: about 0.9 GB with the reader. The page-reading networks are closed as soon as the last page is read. A phone with less than 3.4 GB takes the older voice (`Models.roomy`); both are in the app.
+- *Time*: Android ends a "data sync" service after six hours a day, so the work runs as "special use" (`AndroidManifest.xml`). Every 40 seconds of speech are kept; after a stop it goes on from there.
+- *Heat*: between sentences a warm phone rests as long as it has worked, a hot one until it has cooled (`Power.rest`).
 
 ## 6. The older voice (`Voice.kt`)
 

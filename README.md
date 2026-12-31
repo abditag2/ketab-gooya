@@ -17,7 +17,7 @@ listen as soon as the first chapter is ready. No account, no cost, and no intern
 
 ## Install
 
-Download the APK from [the latest release](../../releases/latest) to an Android phone (Android 10 or newer, 64-bit ARM, about 360 MB) and open it.
+Download the APK from [the latest release](../../releases/latest) to an Android phone (Android 10 or newer, 64-bit ARM, about 0.9 GB) and open it.
 Android asks once whether to allow installing from your browser or file manager.
 
 ## What it does
@@ -27,7 +27,7 @@ Android asks once whether to allow installing from your browser or file manager.
 - **Joins sentences and paragraphs** that run over a page.
 - **The text along with the voice**: see what was read from the page, follow it, and touch a sentence to hear it.
 - **A copy to read**: any book can be saved as an EPUB file with its clean text, for the reading app of your choice.
-- **One natural voice**, رویا, which also says foreign words the way a Persian reader does. Making a book takes a while: it all happens on the phone.
+- **One natural voice**, رویا, which also says foreign words the way a Persian reader does. It all happens on the phone, and it takes long: leave the phone on the charger overnight. The app says how long it will still take.
 - **Sample books**: a list from a shared Google Drive folder. A touch downloads a book and starts making it.
 - **A simple player**: chapters, speed, sleep timer, lock-screen buttons, and it remembers the place in every book.
 - **Saves the audio** as one file or a file for each chapter. A word that sounds wrong can be corrected.
@@ -51,7 +51,7 @@ only a few pages a header may be read aloud, since the app knows headers by thei
 
 ```mermaid
 flowchart LR
-  A[PDF page] --> B[Read the lines<br>ketab-ocr] --> C[Drop headers, numbers, notes<br>small network] --> D[Join paragraphs,<br>cut chapters] --> E[Add the unwritten vowels<br>our reader, on TookaBERT] --> F[Speak<br>pocket-tts] --> G[.m4a]
+  A[PDF page] --> B[Read the lines<br>ketab-ocr] --> C[Drop headers, numbers, notes<br>small network] --> D[Join paragraphs,<br>cut chapters] --> E[Add the unwritten vowels<br>our reader, on TookaBERT] --> F[Speak<br>OmniVoice] --> G[.m4a]
 ```
 
 - [docs/MODELS.md](docs/MODELS.md): every model, its size, inputs, licence and training
@@ -88,8 +88,8 @@ The code is under the [Apache License 2.0](LICENSE), like ketab-ocr. It stands o
 |---|---|
 | [ketab-ocr](https://github.com/iw4p/ketab-ocr), and its Kotlin port [ketab-ocr-apps](https://github.com/saeid-h/ketab-ocr-apps) | Apache-2.0; MIT and Apache-2.0 |
 | Text preparation and English dictionary: [tiny-ava](https://github.com/mallahyari/tiny-ava) (Mehdi Allahyari) | Apache-2.0 |
-| The voice: [pocket-tts-farsi-v2](https://huggingface.co/mehdi-hf/pocket-tts-farsi-v2) | **CC BY-NC 4.0: the app may not be sold while it holds this voice** |
-| The new voice, on the website: [OmniVoice](https://huggingface.co/k2-fsa/OmniVoice), taught on [Mana-TTS](https://huggingface.co/datasets/MahtaFetrat/Mana-TTS) (CC0) | **CC BY-NC 4.0** |
+| The voice: [OmniVoice](https://huggingface.co/k2-fsa/OmniVoice), taught on [Mana-TTS](https://huggingface.co/datasets/MahtaFetrat/Mana-TTS) (CC0) | **CC BY-NC 4.0: the app may not be sold while it holds this voice** |
+| The older voice, for phones with little memory and the iPhone: [pocket-tts-farsi-v2](https://huggingface.co/mehdi-hf/pocket-tts-farsi-v2) | **CC BY-NC 4.0** |
 | The reader of vowels and ezafes: ours, on [TookaBERT-Base](https://huggingface.co/PartAI/TookaBERT-Base) | Apache-2.0 |
 | Rare words: [Kaamel-Dict](https://huggingface.co/datasets/MahtaFetrat/KaamelDict); Wiktionary and names of the Persian Wikipedia | **GPL**; CC BY-SA |
 | [Homo-GE2PE](https://huggingface.co/MahtaFetrat/Homo-GE2PE-Persian), on the iPhone | MIT |

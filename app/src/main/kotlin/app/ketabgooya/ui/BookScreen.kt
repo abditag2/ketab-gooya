@@ -219,6 +219,9 @@ fun BookScreen(library: Library, player: Player, id: String, snackbar: SnackbarH
   }
 }
 
+/** How long making this book will still take, once that is known. */
+private fun left(book: Book) = if (book.stage == Stage.MAKING) Maker.left?.let(Maker::about) else null
+
 @Composable
 private fun Making(book: Book, onStart: () -> Unit, onText: () -> Unit) {
   if (book.working && book.textFirst != TextFirst.NO) {
@@ -228,11 +231,11 @@ private fun Making(book: Book, onStart: () -> Unit, onText: () -> Unit) {
     Bar(book.progress, MaterialTheme.colorScheme.secondary)
     Text(if (book.stage == Stage.WAITING) "در نوبت ساخت" else "فصل اول در حال ساخت است", fontWeight = FontWeight.Medium, textAlign = TextAlign.Center)
     Text(
-      "به‌محض این‌که آماده شد می‌توانید گوش کنید.",
+      "به‌محض این‌که آماده شد می‌توانید گوش کنید." + left(book)?.let { "\nهمه‌ی کتاب $it دیگر آماده است." }.orEmpty(),
       textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Text(
-      "این کار زمان می‌برد و طبیعی است: همه چیز روی گوشی خودتان انجام می‌شود و بی‌اجازه‌ی شما هیچ چیز از گوشی بیرون نمی‌رود. لطفاً صبور باشید و برنامه را نبندید.",
+      "ساختن یک کتاب چند ساعت طول می‌کشد، چون همه چیز روی گوشی خودتان انجام می‌شود و بی‌اجازه‌ی شما هیچ چیز از گوشی بیرون نمی‌رود. بهترین وقتش شب است: گوشی را به شارژ بزنید و بخوابید. فقط برنامه را نبندید.",
       textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
   } else {
@@ -289,7 +292,7 @@ private fun Controls(book: Book, player: Player, onSheet: (Sheet) -> Unit) {
     Power.holds(book) -> {}
     book.working -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
       Text(
-        if (book.textFirst != TextFirst.NO) READING else if (here && player.waiting) "فصل بعد تا کمی دیگر آماده می‌شود" else "بقیه‌ی کتاب در حال ساخت است", textAlign = TextAlign.Center,
+        if (book.textFirst != TextFirst.NO) READING else if (here && player.waiting) "فصل بعد تا کمی دیگر آماده می‌شود" else "بقیه‌ی کتاب در حال ساخت است" + left(book)?.let { " • $it مانده" }.orEmpty(), textAlign = TextAlign.Center,
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
       Spacer(Modifier.height(6.dp))

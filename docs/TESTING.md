@@ -38,6 +38,15 @@ Test books are kept apart from the reader's own. `phone.py` without arguments sh
 > The simulated phone makes speech many times slower than the computer it runs on (about 0.3 × real time), because its processor lacks AVX2 and FMA.
 > Use short books there, or `--minutes 30`, and never judge speed by it.
 
+### A long night on the phone
+
+Making a book with the large voice takes hours, so these are worth trying after a change in `Maker.kt`, `Power.kt` or the voice. Each needs a text of a few minutes only.
+
+- **Heat.** `adb shell cmd thermalservice override-status 3`: the app ends its sentence and rests (`adb shell top -b -n 1 | grep ketabgooya` near 0 %). `override-status 0`: it goes on within a few minutes. At the end `adb shell cmd thermalservice reset`.
+- **A small phone.** Start the simulator with `-memory 2560` and clear the app's data (`adb shell pm clear app.ketabgooya`): only the light voice (`pocket_*`) is unpacked, and it speaks.
+- **Killed in the middle.** `adb root`, then `adb shell kill -9 PID` after the first 40 seconds of speech: the app comes back by itself, keeps what it had and goes on.
+- **Memory while it works.** `adb shell dumpsys meminfo app.ketabgooya | grep "TOTAL PSS"`: about 0.9 GB with the large voice.
+
 ## Guide for coding agents: testing real books
 
 The unit tests cannot tell whether a new book *sounds* right. This is how an agent (or a patient person) finds out. Report what you saw, not what you expect.

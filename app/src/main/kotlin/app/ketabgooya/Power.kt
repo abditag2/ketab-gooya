@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.BatteryManager
+import android.os.PowerManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -15,6 +16,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
+import kotlinx.coroutines.delay
 
 /** Making a book uses a lot of battery, so it waits for the charger, unless the reader says otherwise for a book or for all. */
 object Power {
@@ -53,6 +55,13 @@ object Power {
     this.onlyPlugged = onlyPlugged
     prefs(context).edit { putBoolean("onlyPlugged", onlyPlugged) }
     Maker.wake(context)
+  }
+
+  /** A warm phone rests for as long as it has just [worked], a hot one until it has cooled down. */
+  suspend fun rest(context: Context, worked: Long) {
+    val heat = context.getSystemService(PowerManager::class.java)
+    if (heat.currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE) delay(worked)
+    while (heat.currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE) delay(20_000)
   }
 
   /** Lets a book be made on battery until it is done. */

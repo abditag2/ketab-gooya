@@ -1,5 +1,6 @@
 package app.ketabgooya
 
+import android.app.ActivityManager
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -8,6 +9,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.Uri
+import android.os.Build
+import android.os.SystemClock
 import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,6 +27,7 @@ import app.ketabgooya.book.Chapter
 import app.ketabgooya.book.Draft
 import app.ketabgooya.book.PdfBook
 import app.ketabgooya.book.SpeechText
+import app.ketabgooya.book.SpeechText.persianDigits
 import app.ketabgooya.book.TextFiles
 import app.ketabgooya.voice.Breaths
 import app.ketabgooya.voice.EnglishPhonemizer
@@ -39,17 +43,24 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlin.math.exp
+import kotlin.math.roundToInt
 
 /** The bundled models as files, which is how ONNX Runtime loads them without filling the Java heap. */
 object Models {
-  const val VERSION = 5  // goes up when the files change
+  const val VERSION = 6  // goes up when the files change
+
+  /** The good voice takes about 1 GB of memory at work. A phone that has too little reads with the older, lighter one. */
+  private fun roomy(context: Context) = ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }.totalMem >= 3_400_000_000
 
   @Synchronized
   fun dir(context: Context): File {
     val dir = File(context.noBackupFilesDir, "models-$VERSION").apply { mkdirs() }
     dir.parentFile!!.listFiles { f -> f.name.startsWith("models-") && f != dir }?.forEach { it.deleteRecursively() }
-    for (name in context.assets.list("models").orEmpty()) {
+    val names = context.assets.list("models").orEmpty()
+    val other = if ("big_voice.onnx" in names && roomy(context)) "pocket_" else "big_"  // the voice that is not used here
+    for (name in names) {
       val file = File(dir, name)
+      if (name.startsWith(other)) continue
       if (file.exists()) continue
       val part = File(dir, "$name.part")
       context.assets.open("models/$name").use { i -> part.outputStream().use { i.copyTo(it) } }
@@ -129,12 +140,18 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
     var first = library.book(book.id)?.ready.isNullOrEmpty()
     var before = 0f
 
+    // How long it has been speaking, to tell how long it will take.
+    var since = 0L
+    var until = 0.0
+
     suspend fun progress(spoken: Double) {
+      val known = if (draft.complete) 1.0 else (draft.nextPage.toDouble() / pages).coerceIn(0.01, 1.0)
+      val worked = (SystemClock.elapsedRealtime() - since) / 1000.0
+      if (since > 0 && worked > 60 && spoken > until) left = (draft.letters / known - spoken) * worked / (spoken - until)
       val p = if (textFirst(book, draft)) read else if (first) {
         val c = draft.spoken.firstOrNull()
         if (c == null) 0.5f * (1 - exp(-read * pages / 10)) else before + (1 - before) * (spoken / c.letters).toFloat()
       } else {
-        val known = if (draft.complete) 1.0 else (draft.nextPage.toDouble() / pages).coerceIn(0.01, 1.0)
         (READING * read + (1 - READING) * spoken * known / maxOf(1, draft.letters)).toFloat()
       }.coerceIn(0f, 0.99f)
       if (first && draft.spoken.isEmpty()) before = p
@@ -150,6 +167,7 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
       var next = 0
       var spoken = 0.0
       while (running(book)) {
+        if (draft.complete) models = models?.close().let { null }  // the pages are read: their networks make room
         if (draft.complete && wantsText(book) && !giveText(book)) return
         while (next < draft.spoken.size && !textFirst(book, draft)) {
           val chapter = draft.spoken[next]
@@ -157,7 +175,10 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
           if (known?.ready != true || !library.audio(book.id, next).exists()) {
             update(book) { b -> b.copy(chapters = b.chapters.take(next) + AudioChapter(chapter.title, 0.0, false)) }
             val v = voice ?: Models.voice(applicationContext, book.id).also { voice = it; speaker = it }
-            val seconds = speak(book, draft, next, chapter, v) { progress(spoken + it * chapter.letters) }
+            val seconds = speak(book, draft, next, chapter, v) {
+              progress(spoken + it * chapter.letters)
+              if (since == 0L) { since = SystemClock.elapsedRealtime(); until = spoken + it * chapter.letters }
+            }
             if (seconds == null) {
               if (!running(book)) return checkStopped()
               break  // the whole text is wanted first; this chapter is said again later
@@ -192,6 +213,7 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
       update(book) { it.copy(stage = Stage.DONE, progress = 1f) }
     } finally {
       models?.close()
+      left = null
       speaker = null
       voice?.close()
     }
@@ -232,9 +254,11 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
       for ((k, u) in lines.withIndex()) {
         if (!running(book) || textFirst(book, draft)) return null
         spoken.append((out.seconds * 1000).toInt()).append('\t').append(u.text.replace('\n', ' ')).append(if (u.pauseMs == SpeechText.PAUSE_PARAGRAPH) "\t¶\n" else "\n")
+        val began = SystemClock.elapsedRealtime()
         out.write(voice.speak(u.text, u.before, u.after))
         out.silence(u.pauseMs)
         if (out.length >= TAKE) out.keep(spoken.toString())
+        Power.rest(applicationContext, SystemClock.elapsedRealtime() - began)
         onPart((all.size - lines.size + k + 1.0) / all.size)
       }
       library.spoken(book.id, index).writeText(spoken.toString())
@@ -248,9 +272,9 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
     manager.createNotificationChannel(NotificationChannel(CHANNEL, "ساخت کتاب صوتی", NotificationManager.IMPORTANCE_LOW))
     val open = PendingIntent.getActivity(applicationContext, 0, Intent(applicationContext, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
     val n = NotificationCompat.Builder(applicationContext, CHANNEL).setSmallIcon(R.drawable.ic_book_wave)
-      .setContentTitle(title).setContentText("در حال ساخت کتاب صوتی").setOngoing(true).setOnlyAlertOnce(true)
+      .setContentTitle(title).setContentText("در حال ساخت کتاب صوتی" + left?.let { " • ${about(it)} مانده" }.orEmpty()).setOngoing(true).setOnlyAlertOnce(true)
       .setProgress(100, (progress * 100).toInt(), progress == 0f).setSilent(true).setContentIntent(open).build()
-    return ForegroundInfo(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+    return ForegroundInfo(1, n, if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
   }
 
   private suspend fun show(title: String, progress: Float) {
@@ -263,12 +287,22 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
 
   companion object {
     private const val CHANNEL = "maker"
-    private const val READING = 0.2f  // reading's share of the work
+    private const val READING = 0.05f  // reading's share of the work
     private const val TAKE = 40.0  // seconds of speech; no more than that is lost when the work is stopped
 
     /** The voice that is making a book now. It can say a word in between ([Narrator.word]); a second one would take too much memory. */
     var speaker by mutableStateOf<Narrator?>(null)
       private set
+
+    /** Seconds until the book that is being made is done, once that can be told. */
+    var left by mutableStateOf<Double?>(null)
+      private set
+
+    /** A long time in round words. */
+    fun about(seconds: Double): String {
+      val minutes = seconds / 60
+      return if (minutes < 8) "چند دقیقه" else if (minutes < 95) "حدود ${persianDigits((minutes / 10).roundToInt() * 10)} دقیقه" else "حدود ${persianDigits((minutes / 60).roundToInt())} ساعت"
+    }
 
     @Volatile private var active = false  // a Maker is at work now, rather than waiting for its turn after a stop
 
