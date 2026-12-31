@@ -5,9 +5,11 @@
 Only the standard library, with PyAV for MP3 and pypdfium2 for the pages of a PDF (pages.py).
 
 What it promises to readers, and where that is kept:
-- a book is deleted when its audio is made or has failed (finish); the audio, and the text that is shown beside it, after KEEP_DAYS (sweep);
+- a book is deleted when its audio is made or has failed (finish); the audio, and the text that is shown beside it, stay until
+  the sender deletes them, or go after KEEP_DAYS if that is set (sweep);
 - a sentence is kept longer only if a listener marks a word in it and presses the button that says so (mark): the word, the sentence and what the
   listener wrote, without the book's title or id and without the time;
+- a book that its sender deletes is closed to everybody at once, and gone after BACK_HOURS, or at once if the sender says so (trash, remove);
 - nothing is listed: a book is found only by its random id, which only its sender gets (new_book). A file that was made before is not made again (twin):
   its new sender gets a book of their own with the same sound, and is told nothing of the other;
 - nothing about a book is written to a log: say() gets ids cut short, and numbers.
@@ -42,8 +44,9 @@ DATA = Path(os.environ.get("DATA", HERE.parent / "data"))
 PORT = int(os.environ.get("PORT", 8765))
 HOST = os.environ.get("HOST", "127.0.0.1")  # only this computer: the tunnel runs on it
 THREADS = os.environ.get("THREADS", str(min(4, os.cpu_count() or 2)))
-KEEP_DAYS = float(os.environ.get("KEEP_DAYS", 7))
+KEEP_DAYS = float(os.environ.get("KEEP_DAYS", 0))  # 0: until its sender deletes it
 MAX_MB = int(os.environ.get("MAX_MB", 60))
+BACK_HOURS = 24  # so long a book that its sender deleted can be taken back
 MAX_WAITING = 10
 MIN_FREE_GB = 5
 QUIET = 15 * 60  # seconds without a word from the maker: it hangs
@@ -106,10 +109,20 @@ def everything():
 
 
 def waiting():
-    return [i for i, s in everything() if s["state"] in ("waiting", "making")]
+    line = [(i, s) for i, s in everything() if s["state"] in ("waiting", "making") and "trashed" not in s]
+    return [i for i, s in sorted(line, key=lambda b: b[1]["state"] != "making")]  # one that was taken back is older than the one being made
 
 
-def new_book(source, title):
+def full():
+    return len(waiting()) >= MAX_WAITING or shutil.disk_usage(DATA).free < MIN_FREE_GB << 30
+
+
+def left(s):
+    p = s["progress"]
+    return round(s["worked"] * (1 - p) / p) if p > 0.03 and s["state"] == "making" else None
+
+
+def new_book(source, title, own=""):
     with open(source, "rb") as f:
         head = f.read(1024)
         f.seek(0)
@@ -118,7 +131,7 @@ def new_book(source, title):
     id = secrets.token_urlsafe(16)
     folder(id).mkdir()
     source.replace(folder(id) / "book")
-    save(id, {"state": "waiting", "title": title, "kind": kind, "file": file, "sent": time.time(), "progress": 0, "worked": 0, "chapters": []})
+    save(id, {"state": "waiting", "title": title, "kind": kind, "file": file, "sent": time.time(), "progress": 0, "worked": 0, "chapters": []} | ({"own": own} if own else {}))
     twin(id)
     wake.set()
     return id
@@ -172,11 +185,51 @@ def rename(source, to, title):
             o.writestr(f, data)
 
 
+def stop(process):
+    """The maker and the helpers it started."""
+    if process.poll() is None:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+
+
 def delete(id):
+    """For good."""
     with lock:
         if running and running[0] == id:
-            running[1].kill()
+            stop(running[1])
+            running[1].wait(10)
         shutil.rmtree(folder(id), ignore_errors=True)
+        if folder(id).exists():
+            shutil.rmtree(folder(id))
+
+
+def trash(id):
+    """Nobody can open it any more; its sender can take it back until the time that is returned. Then sweep() deletes it."""
+    with lock:
+        s = load(id)
+        if s["state"] == "failed" and not s["chapters"]:
+            return delete(id)
+        s = change(id, trashed=time.time(), **({"state": "waiting"} if s["state"] == "making" else {}))
+        if running and running[0] == id:
+            stop(running[1])
+        return ends(s)
+
+
+def ends(s):
+    """When a book goes for good."""
+    return min([s[k] + long for k, long in (("finished", KEEP_DAYS * 86400), ("trashed", BACK_HOURS * 3600)) if k in s and long], default=None)
+
+
+def retitle(id):
+    """The title in the text file follows the title of the book. A reader's own EPUB stays as it is."""
+    with lock:
+        s = load(id)
+        epub, part = folder(id) / "book.epub", folder(id) / "epub.part"
+        if s and s["kind"] != "epub" and epub.exists():
+            rename(epub, part, s["title"])
+            part.replace(epub)
 
 
 def finish(id, **facts):
@@ -191,8 +244,21 @@ def finish(id, **facts):
 
 def sweep():
     for id, s in everything():
-        if s.get("finished", time.time()) < time.time() - KEEP_DAYS * 86400:
+        end = ends(s)
+        if end and end < time.time():
             delete(id)
+    for d in BOOKS.iterdir():  # what a deletion could not remove
+        if load(d.name) is None and d.stat().st_mtime < time.time() - 3600:
+            shutil.rmtree(d, ignore_errors=True)
+
+
+def sweeping():  # not in work(): a book takes hours, and the others must go in time
+    while True:
+        try:
+            sweep()
+        except Exception as e:
+            say("trouble:", type(e).__name__)
+        time.sleep(300)
 
 
 # ---- making
@@ -214,12 +280,13 @@ def make(id):
         return
     d = folder(id)
     with lock:
-        state = change(id, state="making")
-        if state is None:
+        state = load(id)
+        if state is None or "trashed" in state:
             return
+        state = change(id, state="making")
         process = subprocess.Popen(
             [str(MAKER), state["kind"], str(d / "book"), str(d), str(ASSETS), THREADS],
-            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf-8", preexec_fn=lambda: os.nice(10),
+            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, encoding="utf-8", preexec_fn=lambda: os.nice(10), start_new_session=True,
             env={**os.environ, "PYTHON": sys.executable, "TITLE": state["title"], "PAGES": str(HERE / "pages.py"), "ORT_DISABLE_TELEMETRY": "1", "JAVA_OPTS": "-Xmx1500m -Dfile.encoding=UTF-8 -Dstdout.encoding=UTF-8"},
         )
         running = (id, process)
@@ -231,7 +298,7 @@ def make(id):
     def watch():
         while not ended.wait(30):
             if time.time() - heard[0] > QUIET or time.time() - start > LONGEST:
-                process.kill()
+                stop(process)
 
     threading.Thread(target=watch, daemon=True).start()
     done, error, saved = False, "", 0
@@ -257,7 +324,9 @@ def make(id):
                 saved = time.time()
                 change(id, progress=round(fact["progress"], 4), worked=worked, page=fact.get("page", 0), pages=fact.get("pages", 0))
             elif "text" in fact:  # book.epub is there
-                change(id, text=True, foreign=fact["foreign"])
+                now = change(id, text=True, foreign=fact["foreign"])
+                if now and now["title"] != state["title"]:
+                    retitle(id)
             elif "error" in fact:
                 error = fact["error"]
                 say(id[:4], "the maker stopped:", fact["error"], fact["type"])
@@ -265,13 +334,13 @@ def make(id):
     except OSError:  # deleted while it was being made
         pass
     finally:
-        process.kill()
+        stop(process)
         process.wait()
         ended.set()
         with lock:
             running = None
-    if load(id) is None:
-        return say(id[:4], "was deleted")
+    if (load(id) or {}).get("state") != "making":
+        return say(id[:4], "was stopped by its sender")
     if not done and not error:
         say(id[:4], "the maker ended without a word, with code", process.returncode, "- is Java there, and is maker/ built?")
     minutes = round((time.time() - start) / 60, 1)
@@ -286,7 +355,6 @@ def work():
     while True:
         wake.clear()
         try:
-            sweep()
             next = waiting()
             if next:
                 make(next[0])
@@ -354,7 +422,7 @@ class Handler(BaseHTTPRequestHandler):
         self.handle_one(self.remove)
 
     def do_OPTIONS(self):
-        self.head(204, {"Content-Length": "0", "Access-Control-Allow-Methods": "GET, POST, DELETE", "Access-Control-Allow-Headers": "X-Code, X-Key, X-Title, Content-Type", "Access-Control-Max-Age": "86400"})
+        self.head(204, {"Content-Length": "0", "Access-Control-Allow-Methods": "GET, POST, DELETE", "Access-Control-Allow-Headers": "X-Code, X-Key, X-Own, X-Title, Content-Type", "Access-Control-Max-Age": "86400"})
 
     def head(self, status, headers):
         self.send_response(status)
@@ -377,11 +445,21 @@ class Handler(BaseHTTPRequestHandler):
     def path_parts(self):
         return urllib.parse.urlsplit(self.path).path.strip("/").split("/")
 
-    def book(self, id):
+    def book(self, id, trashed=False):
         state = load(id) if ID.fullmatch(id) else None
-        if state is None:
+        if state is None or not trashed and "trashed" in state:
             raise Refusal(404, "gone")
         return state
+
+    def own(self, id, trashed=False):
+        """The book, for its sender only: the browser that sent it holds the key. Books from before there were keys have none."""
+        state = self.book(id, trashed)
+        if not hmac.compare_digest(self.headers.get("X-Own", "").encode(), state.get("own", "").encode()) and state.get("own"):
+            raise Refusal(403, "own")
+        return state
+
+    def title(self):
+        return " ".join(urllib.parse.unquote(self.headers.get("X-Title", "")).split())[:120] or "کتاب"
 
     def get(self):
         match self.path_parts():
@@ -394,19 +472,25 @@ class Handler(BaseHTTPRequestHandler):
                     raise Refusal(503, "google")
             case ["api", "may"]:  # asked before a big file is sent: a browser does not hear a refusal while it sends
                 self.check()
-                self.json({"ok": True})
+                own = self.headers.get("X-Own", "")
+                here = [i for i, s in everything() if own and s.get("own") == own and "trashed" not in s]  # it had arrived, only our answer had not
+                if not here and full():
+                    raise Refusal(503, "full")
+                self.json({"ok": True} | ({"id": here[0]} if here else {}))
             case ["api", "books", id]:
                 s = self.book(id)
                 line = waiting()
-                p = s["progress"]
+                ahead = line.index(id) if id in line else 0
                 self.json({k: s[k] for k in ("state", "title", "progress", "chapters", "error", "page", "pages", "text", "foreign") if k in s} | {
-                    "ahead": line.index(id) if id in line else 0,
-                    "left": round(s["worked"] * (1 - p) / p) if p > 0.03 and s["state"] == "making" else None,
-                    "until": s["finished"] + KEEP_DAYS * 86400 if "finished" in s else None,
+                    "ahead": ahead,
+                    "before": left(load(line[0]) or s) if ahead == 1 else None,  # seconds until its turn
+                    "left": left(s),
+                    "keyed": "own" in s,  # only its sender can delete it
+                    "until": ends(s),
                 })
             case ["api", "books", id, "book.mp3"]:
                 s = self.book(id)
-                if s["state"] != "done":
+                if s["state"] not in ("done", "failed") or not s["chapters"]:
                     raise Refusal(409, "not ready")
                 self.audio([folder(id) / "audio" / ("%04d.mp3" % i) for i in range(len(s["chapters"]))], s["title"])
             case ["api", "books", id, "book.zip"]:
@@ -431,7 +515,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def bundle(self, id, s):
         """Every chapter as its own MP3 file and the text as EPUB, together."""
-        if s["state"] != "done" or not s["chapters"]:
+        if s["state"] not in ("done", "failed") or not s["chapters"]:
             raise Refusal(409, "not ready")
         name = lambda t: re.sub(r'[\\/:*?"<>|\x00-\x1f]', " ", t).strip(" .")[:60] or "کتاب"
         top = name(s["title"])
@@ -558,6 +642,18 @@ class Handler(BaseHTTPRequestHandler):
         match self.path_parts():
             case ["api", "books", id, "marks"]:
                 return self.mark(id)
+            case ["api", "books", id, "back"]:
+                with lock:
+                    s = self.own(id, trashed=True)
+                    s.pop("trashed", None)
+                    save(id, s)
+                wake.set()
+                return self.json({"ok": True})
+            case ["api", "books", id, "title"]:
+                self.own(id)
+                change(id, title=self.title())
+                retitle(id)
+                return self.json({"title": self.title()})
             case ["api", "signin"]:
                 return self.sign_in()
             case ["api", "books"]:
@@ -572,9 +668,9 @@ class Handler(BaseHTTPRequestHandler):
             raise Refusal(413, "size")
         if sample is not None and size:
             raise Refusal(400, "failed")
-        if len(waiting()) >= MAX_WAITING or shutil.disk_usage(DATA).free < MIN_FREE_GB << 30:
+        if full():
             raise Refusal(503, "full")
-        title = " ".join(urllib.parse.unquote(self.headers.get("X-Title", "")).split())[:120] or "کتاب"
+        own = self.headers.get("X-Own", "")
         part = DATA / ("upload-" + secrets.token_hex(8))
         try:
             if sample is not None:
@@ -593,7 +689,7 @@ class Handler(BaseHTTPRequestHandler):
                         raise ConnectionError
                     f.write(data)
                     size -= len(data)
-            id = new_book(part, title)
+            id = new_book(part, self.title(), own if ID.fullmatch(own) else "")
         finally:
             part.unlink(missing_ok=True)
         self.json({"id": id}, 201)
@@ -601,9 +697,12 @@ class Handler(BaseHTTPRequestHandler):
     def remove(self):
         match self.path_parts():
             case ["api", "books", id]:
-                self.book(id)
-                delete(id)
-                self.json({"ok": True})
+                self.own(id, trashed=True)
+                try:
+                    until = delete(id) if urllib.parse.urlsplit(self.path).query == "now" else trash(id)
+                except (OSError, subprocess.TimeoutExpired):
+                    raise Refusal(500, "failed")
+                self.json({"ok": True, "until": until})
             case ["api", "signin"]:
                 people.end(self.headers.get("X-Key", ""))
                 self.json({"ok": True})
@@ -620,6 +719,7 @@ def main():
         letters = "abcdefghjkmnpqrstuvwxyz23456789"
         CODES.write_text("-".join("".join(secrets.choice(letters) for _ in range(4)) for _ in range(2)) + "\n")
     threading.Thread(target=work, daemon=True).start()
+    threading.Thread(target=sweeping, daemon=True).start()
     server = ThreadingHTTPServer((HOST, PORT), Handler)
     say(f"ready on http://{HOST}:{PORT}  Family codes are in {CODES}")
     signal.signal(signal.SIGTERM, signal.default_int_handler)
@@ -629,7 +729,7 @@ def main():
         say("stopped; a book that is being made goes on at the next start")
     finally:
         if running:
-            running[1].kill()
+            stop(running[1])
 
 
 if __name__ == "__main__":

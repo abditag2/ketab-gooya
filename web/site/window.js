@@ -45,6 +45,8 @@ function look(title) {  // the title goes in only as a number
   return [GLASS[(h >>> 0) % 8], NETS[(h >>> 3) % 6]];
 }
 
+const glassOf = (title) => look(title)[0][1];
+
 let windows = 0;
 
 /** The window as SVG. light: 0 to 1. sash: it can slide up (the style sheet moves .sash), and the opening behind it is plain. */
@@ -57,9 +59,11 @@ function windowOf(title, light, sash) {
 <g clip-path="url(#${k}l)"><path d="${big}" fill="${glass}"/><path d="${big + small}" fill="none" stroke="#ffb648" stroke-width="4.5" stroke-linejoin="round"/></g></g>`;
   return `<svg viewBox="0 0 320 448" aria-hidden="true"><clipPath id="${k}a"><path d="${ARCH}"/></clipPath>
 <clipPath id="${k}p"><rect width="320" height="448"/></clipPath><clipPath id="${k}l"><rect class="light" width="320" height="448" style="transform:translateY(${448 * (1 - light)}px)"/></clipPath>
-<g clip-path="url(#${k}a)">${sash ? `<path fill="#0d3641" d="M0,0H320V448H0Z"/><g class="sash">${pane}<path stroke="#ffb648" stroke-width="4" d="M0,448H320"/></g>` : pane}</g></svg>`;
+${sash ? `<radialGradient id="${k}g" cx=".5" cy="1" r=".75"><stop stop-color="#5a4a35"/><stop offset=".5" stop-color="#2a4440"/><stop offset="1" stop-color="#0d3641"/></radialGradient>` : ""}
+<g clip-path="url(#${k}a)">${sash ? `<path fill="url(#${k}g)" d="M0,0H320V448H0Z"/><g class="sash">${pane}<path stroke="#ffb648" stroke-width="4" d="M0,448H320"/></g>` : pane}</g><path class="frame" d="${ARCH}"/></svg>`;
 }
 
 /** The empty place for a book. */
 const EMPTY = `<svg viewBox="-2 -2 324 452" aria-hidden="true"><path d="${ARCH}" fill="none" stroke="#a9c2c0" stroke-width="3"/>
 <path class="plus" d="M160,180v88M116,224h88" stroke="#ffb648" stroke-width="8" stroke-linecap="round"/></svg>`;
+const NOTHING = EMPTY.replace(/<path class="plus".*?\/>/, "");  // a book that we do not know
