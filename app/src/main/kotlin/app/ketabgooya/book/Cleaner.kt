@@ -42,7 +42,8 @@ object Cleaner {
 
   /**
    * Headers the networks miss, mostly where a site's stamp stands above them: the first line under the stamp is one if a
-   * bare page number stands beside it, or if it begins or ends with a number that counts on with those of other pages.
+   * bare page number stands beside it, if it begins or ends with a number that counts on with those of other pages, or
+   * if the same words stand at the same height on a page nearby.
    */
   private fun runningHeads(pages: List<Page>) {
     val heads = pages.map { p -> sorted(p).filter { it.box[3] < 0.1 * p.height && !ADDRESS.containsMatchIn(it.text) && it.text.any(Char::isLetterOrDigit) } }
@@ -51,13 +52,18 @@ object Cleaner {
       val first = all.firstOrNull() ?: continue
       val middle = (first.box[1] + first.box[3]) / 2.0
       val row = all.filter { abs((it.box[1] + it.box[3]) / 2.0 - middle) < 0.6 * (first.box[3] - first.box[1]) }
+      fun level(o: Line, j: Int, l: Line) = abs(o.box[1].toDouble() / pages[j].height - l.box[1].toDouble() / pages[i].height) < 0.01
+      val again = row.any { l ->
+        val words = key(l.text)
+        words.length > 4 && (i - NEAR..i + NEAR).any { j -> j != i && j in pages.indices && heads[j].any { level(it, j, l) && alike(words, key(it.text)) } }
+      }
       val beside = row.size > 1 && row.any { it.role == Role.HEADER && key(it.text).isEmpty() }
       val counts = row.any { l ->
         edges(l).any { n ->
-          pages.indices.any { j -> j != i && abs(j - i) <= 2 * NEAR && heads[j].any { o -> abs(o.box[1].toDouble() / pages[j].height - l.box[1].toDouble() / pages[i].height) < 0.01 && edges(o).any { it - n == j - i } } }
+          pages.indices.any { j -> j != i && abs(j - i) <= 2 * NEAR && heads[j].any { o -> level(o, j, l) && edges(o).any { it - n == j - i } } }
         }
       }
-      if (beside || counts) row.forEach { it.role = Role.HEADER }
+      if (beside || counts || again) row.forEach { it.role = Role.HEADER }
     }
   }
 

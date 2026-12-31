@@ -101,6 +101,15 @@ class CleanTextTest {
     assertEquals(6, pages.sumOf { p -> p.lines.count { it.role == Role.BODY } })
   }
 
+  @Test fun aHeaderIsFoundByItsTwin() {
+    val text = listOf("باران از سر شب می‌بارید", "مریم پنجره را بست و نشست", "نامه هنوز روی میز بود", "صدای در از پایین آمد", "کسی آرام بالا می‌آمد", "او چراغ را برداشت")
+    val heads = List(3) { if (it == 1) null else line("قلعه حیوانات", 90, 700, 900, true) }
+    val pages = heads.mapIndexed { i, h -> page(*listOfNotNull(line("WWW.AEL.AF", 40, 400, 600), h, line(text[2 * i], 200, 100, 900), line(text[2 * i + 1], 250, 100, 900)).toTypedArray()) }
+    Cleaner.mark(pages)
+    assertTrue(heads.all { it == null || it.role == Role.HEADER })
+    assertEquals(6, pages.sumOf { p -> p.lines.count { it.role == Role.BODY } })
+  }
+
   @Test fun aSentenceGoesOnOverThePage() {
     val t = heard(book(6, "او آهسته به سوی پنجرهٔ بزرگ۱", false, "رفت و بیرون را نگاه کرد", false)).joinToString("\n")
     assertEquals(t, 5, Regex("پنجرهٔ بزرگ رفت و بیرون").findAll(t).count())
