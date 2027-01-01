@@ -52,9 +52,10 @@ class Gaps(file: File, threads: Int) : AutoCloseable {
       val skip = if (from == 0) 0 else LAP / 2
       look(p, from, to) { k, chances ->
         val i = from + k
-        if (k >= skip && i + 1 < n && p.kind[i] in LETTERS && p.kind[i + 1] in LETTERS) {
+        if (k >= skip && i + 1 < n && open(p.kind[i], p.kind[i + 1])) {
           val b = chances.indices.maxBy { chances[it] }
-          best[i] = if (chances[b] >= SURE) b else p.gap[i]
+          val number = (p.kind[i] == FIGURE) != (p.kind[i + 1] == FIGURE)  // a word never runs into a number
+          best[i] = if (chances[b] >= SURE && !(number && b < p.gap[i])) b else p.gap[i]
         }
       }
       if (to == n) break
@@ -83,6 +84,11 @@ class Gaps(file: File, threads: Int) : AutoCloseable {
   }
 
   private val LETTERS = ids.filterKeys { it.isLetter() || it == '0' }.values.toSet()
+  private val FIGURE = ids.getValue('0')
+  private val LATIN = ids.getValue('a')
+
+  /** Whether the gap between two letters may change: not inside numbers and English, of which the network sees only that they are there. */
+  private fun open(a: Int, b: Int) = a in LETTERS && b in LETTERS && !(a == b && (a == FIGURE || a == LATIN))
 
   override fun close() = net.close()
 

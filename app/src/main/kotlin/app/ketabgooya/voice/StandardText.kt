@@ -135,6 +135,9 @@ object StandardText {
     return " ${if (open) "ا" else ""}$out $figures "
   }
 
+  private const val TENS = "بیست|سی|چهل|پنجاه|شصت|هفتاد|هشتاد|نود|صد|دویست|سیصد|چهارصد|پانصد|ششصد|هفتصد|هشتصد|نهصد|هزار|میلیون"
+  private const val ONES = "یک|دو|سه|سو|چهار|پنج|شش|هفت|هشت|نه|ده|یازده|دوازده|سیزده|چهارده|پانزده|شانزده|هفده|هجده|نوزده|نیم"
+
   private val tidying = listOf(
     Regex("\\( ?ع ?\\)") to " علیه السلام ", Regex("\\( ?ص ?\\)") to " صلی الله علیه و آله ",
     Regex("^[ \\-]+(?=$L|«)") to "",  // `ـ سلام`, `- سلام` in the talk of novels
@@ -145,7 +148,9 @@ object StandardText {
     Regex("[،؛:]+(?=[.!؟…])|(?<=[.!؟…])[،؛:]+") to "", Regex("[«(][ .،؛:\\-]*[»)]") to " ",
     Regex("(?<![$LETTERS$SIGNS$HALF])و ?،") to "و",  // «و، بر این اساس، …» is said in one go
     Regex("([.،؛:!؟…»)])(?=[$LETTERS«(])") to "$1 ", Regex("(?<=[$LETTERS$SIGNS])([«(])") to " $1",
-    Regex("(?<![$LETTERS$SIGNS$HALF])(ن?می)[ $HALF]+(?=$L)") to "$1$HALF", Regex(" {2,}") to " ",
+    Regex("(?<![$LETTERS$SIGNS$HALF])(ن?می)[ $HALF]+(?=$L)") to "$1$HALF",
+    Regex("(?<![$LETTERS$SIGNS])($TENS)(?:${HALF}و$HALF?|و$HALF)(?=(?:$TENS|$ONES)(?:م|مین)?(?![$LETTERS$SIGNS]))") to "$1 و ",  // سی‌ونه‌ساله: the reader knows numbers word by word
+    Regex(" {2,}") to " ",
   )
   private val opening = Regex("^[ .،؛:»)\\-]+(?=[^ ])")
 

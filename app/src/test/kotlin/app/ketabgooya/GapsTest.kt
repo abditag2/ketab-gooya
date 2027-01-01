@@ -34,6 +34,12 @@ class GapsTest {
     mend(*clean.map { it to it }.toTypedArray())
   }
 
+  /** The network sees only that a letter is English or a figure, not which one. */
+  @Test fun englishAndNumbersAreLeftAlone() {
+    val s = "نوشته بود: in which case it would not listen to him, and it would be different from it. سال ۱۳۶۱ با ۲۵۰ صفحه چاپ شد."
+    mend(s to s)
+  }
+
   /** Longer than what the network sees at once. */
   @Test fun aLongParagraphIsReadInParts() {
     val s = "مرد در را باز کرد و به خیابان نگاه کرد."
