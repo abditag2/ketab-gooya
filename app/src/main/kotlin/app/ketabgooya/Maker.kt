@@ -31,7 +31,6 @@ import app.ketabgooya.book.SpeechText
 import app.ketabgooya.book.SpeechText.persianDigits
 import app.ketabgooya.book.TextFiles
 import app.ketabgooya.book.TurnedLetters
-import app.ketabgooya.voice.Breaths
 import app.ketabgooya.voice.EnglishPhonemizer
 import app.ketabgooya.voice.FrontEnd
 import app.ketabgooya.voice.Narrator
@@ -80,9 +79,8 @@ object Models {
   /** [book]: the one whose words are said as its reader answered. */
   fun voice(context: Context, book: String): Narrator {
     val dir = dir(context)
-    val breaths = File(dir, "breaths.tsv").takeIf { it.exists() }?.useLines { Breaths(it) }
     val names = OneSound(File(context.library.textDir(book), "names.tsv")) { Words.known(context) }
-    return Narrator.open(dir, FrontEnd(Reader(dir, threads), { context.words.sayings(book) }, breaths, names) { EnglishPhonemizer.loadFromAssets(context) }, threads)
+    return Narrator.open(dir, FrontEnd(Reader(dir, threads), { context.words.sayings(book) }, names) { EnglishPhonemizer.loadFromAssets(context) }, threads)
   }
 }
 

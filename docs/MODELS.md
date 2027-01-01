@@ -13,6 +13,7 @@ place yet, so they are not in that list: ask the maintainer.
 | **put the gaps between words right** | ours, 4.1 M parameters, taught on MIZAN (CC BY 4.0) and web stories | `gaps.onnx` | 4.8 MB | ours |
 | **drop headers, numbers, notes** | **ours, 18,369 parameters** | `cleaner.bin` | 73 KB | Apache-2.0 |
 | **vowels, ezafes, doubled letters** | **ours, 134 M parameters on FaBERT** | `reader.onnx`, `reader_tokens.txt` | 147 MB | ours; **[FaBERT](https://huggingface.co/sbunlp/fabert) names no licence** |
+| **where a person would pause** | ours, 1.4 M parameters on top of `reader.onnx`, learned from 640 hours of audiobooks | `breath.onnx` | 5.7 MB | ours; [ParsVoice](https://huggingface.co/datasets/MohammadJRanjbar/ParsVoice), CC BY-NC 4.0 |
 | letters to sounds (iPhone only) | Homo-GE2PE (T5 on bytes) | `g2p_encoder/decoder.onnx` | 33.8 MB | MIT |
 | common words as they are usually said (iPhone only) | a table of 16,980 words, counted in HomoRich | `words.tsv` | 0.4 MB | CC0 |
 | rare words, looked up while reading | 177,000 words with their vowels (`WordLists.kt`; made by ketab-voice, `lists_export.py`) | `reader_words.txt` | 4.3 MB, 1 packed | **Kaamel-Dict GPL**, Wiktionary and Wikipedia names CC BY-SA, own lists |
@@ -113,7 +114,19 @@ Measured on 154 passages of six modern novels that gave no lesson, as the app's 
 14.9 wrong on the four novels used for choosing (the reader before this one 20.3), 16.1 on the two novels that were kept aside (20.5). One in twelve of these cannot be heard.
 What is left: rare words and foreign names (a third), ezafes (a third), and common words with two readings, such as دور.
 
-**On the iPhone** the older model still does this (`Pronouncer.swift`).
+**Where to pause (`Breath.kt`, `breath.onnx`).** The reader has understood the sentence, so its own network is asked where a person would pause: a small head on its vectors of
+each word's end and the next word's beginning, the mark between them, and how many words ago the last mark was. Where the chance is a half or more and nothing is written, the voice
+gets a comma; where it is under a tenth, the checker closes a pause that the voice makes. Never after an ezafe.
+It learned from 5.6 million places in 1,809 audiobooks (ParsVoice, 640 hours, silences of 0.2 s and more). On 51 audiobooks that it never heard (263,131 places; their text has no marks):
+
+| | pauses among the places it is surest of (average precision) | says "under 5 %": paused there | says "over 50 %": paused there |
+|---|---|---|---|
+| the table of neighbouring words that was here before | 0.23 | 11.1 % | |
+| **the head** | **0.57** | **1.7 %** | **65 %** |
+
+On the first pages of a printed novel, a language model that saw the text and the measured silences, but none of this, marked 16 pauses of the voice as being in a wrong place and 22 as missing: 15 of the 16 have a chance under 9 in 100, 11 of the 22 one of a half or more.
+
+**On the iPhone** the older model still does this (`Pronouncer.swift`), and a table of neighbouring words says where to pause (`Breaths.swift`, `breaths.tsv`).
 
 ### The older model (`Pronouncer.swift`)
 
@@ -146,7 +159,7 @@ to say exactly the vowels and ezafes that the reader found. The website and the 
 5. With `ear.onnx` beside it, the voice hears itself (`Ear.kt`). The network writes down the sounds of the sentence; a word is wrong when another vowel, a missing or an extra ezafe fits them clearly better
    than what should be said. Only that word is said again: its place (from the letters' places in what was heard, one frame more on each side) is emptied and filled in 2 rounds, with 3 seconds of the
    sentence in view on each side. At most twice; the take with the least wrong stays. A foreign word or a name that the reader got wrong is *not* caught: the checker only knows what the voice was told.
-   It also hears where the voice stops in the middle of what belongs together (سیب ‖ زمینی): a quarter of a second or more after a word where fewer than 5 of 100 narrators would pause (`breaths.tsv`). That happens 5 to 10 times in
+   It also hears where the voice stops in the middle of what belongs together (سیب ‖ زمینی): a fifth of a second or more after a word where fewer than one person in ten would pause (`breath.onnx`). That happens 5 to 10 times in
    1,000 words. Then only the joint is said again, the last sounds of the one word and the first of the next, in the time that they need; 95 of 100 such pauses go away.
 
 Of 1,000 words of four novels, given the right vowels, the voice says 5.9 wrongly, with the checker 2.4; two people reading a magazine aloud: 4.9 (counted when this network and a second one both hear it, three takes; as this one also chooses, the 2.4 may be up to 1 too low).
@@ -166,8 +179,8 @@ The files (905 MB, or 450 MB in 4 bits; the sound half 87 MB) have no public pla
 a language model whose "words" are 80 ms pieces of sound, each a list of 32 numbers.
 
 1. The model first "hears" a short recording (`voice_f.bin`); what it remembers of it is kept, and gives the voice.
-2. It gets a clause in phonemes: the words from one comma, or one breath, to the next. `Breaths.kt` says where a narrator would take a breath though no comma is written
-   (see below). Only a clause of more than 80 tokens (about 15 seconds) is cut further by `Phrases.kt`, where a reader could breathe, such as before *va*,
+2. It gets a clause in phonemes: the words from one comma, or one breath, to the next. `Breath.kt` says where a person would take a breath though no comma is written
+   (chapter 4). Only a clause of more than 80 tokens (about 15 seconds) is cut further by `Phrases.kt`, where a reader could breathe, such as before *va*,
    not after an ezafe or between *goft* and *ke*. Very short clauses are joined.
 3. `pocket_flow.onnx` makes one piece after the other, each from all before it and a little noise, until it says that the clause is over.
 4. `pocket_decoder.onnx` turns the pieces into 24 kHz sound, which is brought to one loudness and saved as AAC, 64 kbit/s, about 28 MB an hour.
@@ -175,23 +188,6 @@ a language model whose "words" are 80 ms pieces of sound, each a list of 32 numb
 5. `Silence.kt` cuts the silence around each phrase, and any over 0.2 s inside it. The app sets the pauses itself: 0.26 s after a comma or at a breath, about 0.5 s after a sentence and 1 s after a paragraph. The audiobooks
    of 1,312 narrators were measured for this: 0.5 to 0.9 s from one reading to the next, 0.63 in the middle.
 6. A phrase that takes a third longer than its letters should is made again, up to three times, and the shortest is kept: then the voice has said something that is not in the text.
-
-**Where to breathe (`Breaths.kt`, `breaths.tsv`, 153 kB).** A narrator pauses at four commas in five, and about as often again where nothing is written, mostly before
-*va*, *ke* and *tA* when a new clause starts. The table gives every gap between two words a chance of a pause from the words around it, their endings, and how far the
-last pause and the end of the sentence are; the app takes a breath where the chance is at least a half. It was fitted on the pauses that a narrator made in 86 uncut
-readings of magazine articles (75,241 gaps, 9,882 pauses, half of them with no mark; the recordings are not ours and are not given out, the table holds only weights of
-words and endings). Tested on readers it was not fitted on, two pauses in three that it adds are the narrator's own. The app used to cut every clause into pieces of up to
-17 tokens instead, because the voice was taught on short pieces; each cut was heard as a small pause, often in a wrong place. On 23 paragraphs of three readings kept apart
-(956 gaps, 134 pauses of the narrator), said by the app's own code:
-
-| | pauses in the narrator's places | narrator's pauses found | gaps with a pause where he made none |
-|---|---|---|---|
-| pieces of up to 17 tokens, as before | 59 % | 85 % | 7.4 % |
-| whole clauses | 63 % | 77 % | 5.6 % |
-| **whole clauses, with breaths** | 63 % | 81 % | 5.9 % |
-| the narrator against his own text | 83 % | 92 % | 2.4 % |
-
-Not yet heard on a phone, and magazine articles are not novels.
 
 **The recording matters more than any setting**, because the voice copies everything in it. `voice_f.bin` is our own: the published voice says one calm sentence
 (مادر از آن‌ها پرسید چه کسی حاضر است به جزیره برود.), and the

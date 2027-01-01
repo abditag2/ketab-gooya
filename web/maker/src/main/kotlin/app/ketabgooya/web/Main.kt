@@ -10,7 +10,6 @@ import app.ketabgooya.book.PdfBook
 import app.ketabgooya.book.SpeechText
 import app.ketabgooya.book.TextFiles
 import app.ketabgooya.book.TurnedLetters
-import app.ketabgooya.voice.Breaths
 import app.ketabgooya.voice.EnglishPhonemizer
 import app.ketabgooya.voice.FrontEnd
 import app.ketabgooya.voice.Narrator
@@ -69,9 +68,8 @@ private fun make(kind: String, source: File, folder: File, assets: File, threads
   val pdf = if (kind == "pdf") PdfBook(source, text, models) else null
   var reader: BookModels? = null
   val front by lazy {
-    val breaths = File(models, "breaths.tsv").useLines { Breaths(it) }
     val names = OneSound(File(text, "names.tsv")) { File(assets, "known_words.txt").useLines { it.toHashSet() } }
-    FrontEnd(Reader(models, threads), { emptyMap() }, breaths, names) { EnglishPhonemizer.loadFromAssets(Context(Assets(assets))) }
+    FrontEnd(Reader(models, threads), { emptyMap() }, names) { EnglishPhonemizer.loadFromAssets(Context(Assets(assets))) }
   }
   val voice by lazy { Narrator.open(models, front, threads) }
   var pages = 0  // of a PDF; 0: not known yet

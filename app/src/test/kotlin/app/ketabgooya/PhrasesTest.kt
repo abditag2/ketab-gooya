@@ -15,6 +15,12 @@ class PhrasesTest {
 
   @Test fun aClauseIsSaidInOneGo() = assertEquals(listOf("man raftam va ?u ?Amad"), Phrases.cut("man raftam va ?u ?Amad", letters))
 
+  @Test fun aClauseIsCutAtItsBreaths() {
+    assertEquals(listOf("qatAr be ?istgAh resid", "va mosAferAn piyAde Sodand"), Phrases.breaths("qatAr be ?istgAh resid/ va mosAferAn piyAde Sodand", letters))
+    assertEquals(listOf("man raftam"), Phrases.breaths("man/ raftam", letters))  // a word alone is too short for the voice
+    assertEquals(listOf("man raftam va ?u ?Amad"), Phrases.breaths("man raftam va ?u ?Amad", letters))
+  }
+
   @Test fun veryLongClausesAreCutWhereAReaderBreathes() {
     val parts = Phrases.cut("man bA hame-ye dustAn-e qadimi-ye pedar be xAne-ye bozorg-e ?u raftam va ?u bA bacehA-ye kucak-e hamsAye be bAzAr-e Soluq-e Sahr ?Amad", letters)
     assertEquals(parts.toString(), 2, parts.size)

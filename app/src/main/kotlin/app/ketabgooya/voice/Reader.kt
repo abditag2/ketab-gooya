@@ -1,5 +1,6 @@
 package app.ketabgooya.voice
 
+import ai.onnxruntime.OnnxTensor
 import app.ketabgooya.voice.Onnx.tensor
 import app.ketabgooya.voice.Onnx.toFloats
 import java.io.File
@@ -11,25 +12,34 @@ import kotlin.math.exp
  * twice, and the vowel after it. The phonemes are `a A e o i u S C j Z q x ?`; an ezafe is `-e` or `-ye`.
  */
 class Reader(dir: File, threads: Int) : AutoCloseable {
-  /** A written word and how it is said. */
-  data class Word(val written: String, val said: String)
+  /** A written word, how it is said, and the chance that a person pauses after it ([Breath]); null: nobody knows. */
+  data class Word(val written: String, val said: String, val pause: Double? = null)
+
+  /** A text as it is read: the sign of each of its characters, and the chance of a pause at the places where words end. */
+  private class Read(val text: String, val signs: IntArray, val pauses: Map<Int, Double>)
 
   private val model = Onnx.session(File(dir, "reader.onnx"), threads)
   private val pieces = WordPieces(File(dir, "reader_tokens.txt"))
   private val lists = WordLists(File(dir, "reader_words.txt"))
+  private val breath = File(dir, "breath.onnx").takeIf { it.exists() }?.let { Breath(it, threads) }
+  @Volatile private var last: Pair<List<Any>, Read>? = null  // a sentence is asked for more than once: for the voice and for the one who checks it
 
   /**
    * The clauses of [printed], which has gone through [StandardText]. [before] and [after] are what stands around it in the paragraph. The words in [known]
    * are said with those signs ([Readings.settle]).
    */
   fun clauses(printed: String, before: String = "", after: String = "", known: Map<String, List<Int>> = emptyMap()): List<List<Word>> {
-    val (text, signs) = settled(printed, before, after, known)
+    val read = settled(printed, before, after, known)
+    val (text, signs) = read.text to read.signs
     val out = mutableListOf(mutableListOf<Word>())
     var from = 0
     for (i in 0..text.length) {
       if (i < text.length && text[i] !in ENDS) continue
       val at = (from until i).filter { text[it] in SOUNDS }
-      if (at.isNotEmpty()) out.last() += Word(text.substring(from, i), said(at.map { text[it] }, at.map { signs[it] }))
+      if (at.isNotEmpty()) {
+        val said = said(at.map { text[it] }, at.map { signs[it] })
+        out.last() += Word(text.substring(from, i), said, if (EZAFE.containsMatchIn(said)) 0.0 else read.pauses[i])
+      }
       // an ezafe leads on into what an opening mark begins: تحقیرِ «تجارت» is said in one go
       if (i < text.length && text[i] != ' ' && out.last().isNotEmpty() && !(text[i] in OPENING && EZAFE.containsMatchIn(out.last().last().said))) out += mutableListOf<Word>()
       from = i + 1
@@ -37,15 +47,21 @@ class Reader(dir: File, threads: Int) : AutoCloseable {
     return out.filter { it.isNotEmpty() }
   }
 
-  /** [printed] with its vowels, doubled letters and ezafes written in ([Marks]), and all its punctuation. The same reading as [clauses]. */
+  /**
+   * [printed] with its vowels, doubled letters and ezafes written in ([Marks]), and all its punctuation. The same reading as [clauses]. Where most people would pause
+   * though nothing is printed there, it gets a comma.
+   */
   fun marked(printed: String, before: String = "", after: String = "", known: Map<String, List<Int>> = emptyMap()): String {
-    val (text, signs) = settled(printed, before, after, known)
+    val read = settled(printed, before, after, known)
+    val (text, signs) = read.text to read.signs
     val out = StringBuilder()
     var from = 0
     for (i in 0..text.length) {
       if (i < text.length && text[i] !in ENDS) continue
       val mark = text.substring(i).trimStart().firstOrNull()?.let { it in ENDS && it !in OPENING } ?: (after.trimStart().firstOrNull()?.let { it in ENDS } ?: true)
-      out.append(Marks.write(text.substring(from, i), (from until i).filter { text[it] in SOUNDS }.map { signs[it] }, ezafe = !mark))
+      val at = (from until i).filter { text[it] in SOUNDS }
+      out.append(Marks.write(text.substring(from, i), at.map { signs[it] }, ezafe = !mark))
+      if (!mark && i < text.length && (read.pauses[i] ?: 0.0) >= Breath.SURE && !EZAFE.containsMatchIn(said(at.map { text[it] }, at.map { signs[it] }))) out.append('،')
       if (i < text.length) out.append(text[i])
       from = i + 1
     }
@@ -53,7 +69,9 @@ class Reader(dir: File, threads: Int) : AutoCloseable {
   }
 
   /** The text as it is read, and the sign of each of its characters. */
-  private fun settled(printed: String, before: String, after: String, known: Map<String, List<Int>>): Pair<String, IntArray> {
+  private fun settled(printed: String, before: String, after: String, known: Map<String, List<Int>>): Read {
+    val asked = listOf(printed, before, after, known)
+    last?.let { (key, read) -> if (key == asked) return read }
     val text = lists.apart(printed, known.keys)
     val start = if (before.isEmpty()) "" else "$before "
     val whole = start + text + if (after.isEmpty()) "" else " $after"
@@ -63,7 +81,8 @@ class Reader(dir: File, threads: Int) : AutoCloseable {
       val reading = known[name(whole, at)] ?: continue
       Readings.settle(reading, Readings.joined(whole, at.last())) { k, s -> odds[at[k] * SIGNS + s] }.forEachIndexed { k, s -> signs[at[k]] = s }
     }
-    return text to signs.copyOfRange(start.length, start.length + text.length)
+    val pauses = breath?.pauses(whole, ::run).orEmpty().filterKeys { it > start.length && it <= start.length + text.length }.mapKeys { it.key - start.length }
+    return Read(text, signs.copyOfRange(start.length, start.length + text.length), pauses).also { last = asked to it }
   }
 
   /** The likeliest sign of every character; rare words are looked up in the [lists]. */
@@ -115,7 +134,10 @@ class Reader(dir: File, threads: Int) : AutoCloseable {
   private fun name(text: String, at: List<Int>) = Readings.letters(text.substring(at.first(), at.last() + 1))
 
   /** For every character the odds of its signs, as logarithms. */
-  private fun odds(text: String): FloatArray {
+  private fun odds(text: String): FloatArray = run(text, "odds") { it.toFloats() }
+
+  /** What the network gives for [text] under the name [what]. */
+  private fun <T> run(text: String, what: String, use: (OnnxTensor) -> T): T {
     val bytes = ArrayList<Long>()
     val letter = ArrayList<Long>()
     text.forEachIndexed { i, c ->
@@ -127,13 +149,16 @@ class Reader(dir: File, threads: Int) : AutoCloseable {
     val (ids, piece) = pieces.of(text)
     val feed = mapOf("bytes" to bytes.toLongArray(), "letter" to letter.toLongArray(), "pieces" to ids, "piece" to piece).mapValues { (_, v) -> Onnx.longs(v, 1, v.size.toLong()) }
     try {
-      return model.run(feed).use { it.tensor("odds").toFloats() }
+      return model.run(feed, setOf(what)).use { use(it.tensor(what)) }
     } finally {
       feed.values.forEach { it.close() }
     }
   }
 
-  override fun close() = model.close()
+  override fun close() {
+    breath?.close()
+    model.close()
+  }
 
   companion object {
     const val SIGNS = 24
