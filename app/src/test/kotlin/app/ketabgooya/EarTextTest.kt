@@ -32,8 +32,15 @@ class EarTextTest {
     assertEquals(0, wrong("rAyegAn", "rA?egAn"))
   }
 
+  @Test fun aPauseWhereNobodyWouldMakeOne() {
+    assertEquals(0, wrong("sib zamini", "sib+", "zamini"))
+    assertEquals(1, wrong("sib____ zamini", "sib+", "zamini"))
+    assertEquals(0, wrong("sib____ zamini", "sib", "zamini"))  // here a narrator might
+    assertEquals(2, wrong("seb____ zamini", "sib+", "zamini"))
+  }
+
   @Test fun whereAWordIsSaid() {
-    assertEquals(listOf(Ear.Place(0, 9), Ear.Place(6, 14)), heard("ketAb xub").places(listOf("ketAb", "xub")))
+    assertEquals(listOf(Ear.Place(0, 9), Ear.Place(6, 14)), heard("ketAb xub").let { it.places(it.spans(listOf("ketAb", "xub"))) })
   }
 
   /** Sounds that can be read off the speech: each frame is as loud as its number. */
@@ -43,8 +50,8 @@ class EarTextTest {
   private val long = List(8) { IntArray(90) { it } }.let { Take(it, speech(it, 0, 90)) }
   private val noEzafe = Ear.Heard(listOf(Ear.Slip(1, 2, 1.5)), listOf(Ear.Place(0, 30), Ear.Place(30, 60), Ear.Place(60, 90)))
 
-  private fun mended(hear: (FloatArray, List<String>, IntRange) -> Ear.Heard, fill: (List<IntArray>, String) -> List<IntArray>) =
-    Ear.mended(long, noEzafe, listOf("yek", "ketAb-e", "xub"), listOf("یِک", "کِتابِ", "خوب"), -1, fill, ::speech, hear)
+  private fun mended(hear: (FloatArray, List<String>, IntRange) -> Ear.Heard, first: Ear.Heard = noEzafe, fill: (List<IntArray>, String) -> List<IntArray>) =
+    Ear.mended(long, first, listOf("yek", "ketAb-e", "xub"), listOf("یِک", "کِتابِ", "خوب"), -1, fill, ::speech, hear)
 
   /** Only the place of the wrong word is said again, two frames longer; the speech is that of the whole new sentence. */
   @Test fun onlyTheWrongWordAgain() {
@@ -60,6 +67,17 @@ class EarTextTest {
     }
     assertEquals(right, out.sounds[7].toList())
     assertEquals(speech(out.sounds, 0, 92).toList(), out.speech.toList())
+  }
+
+  /** Of a pause between two words only the joint is said again, in the time that it needs. */
+  @Test fun aPauseIsClosed() {
+    val pause = Ear.Heard(listOf(Ear.Slip(1, -10, 1.0, Ear.Place(52, 68))), noEzafe.places)
+    val out = mended({ x, _, _ -> if (x.any { it == 100f }) Ear.Heard(emptyList(), emptyList()) else pause }, pause) { part, text ->
+      assertEquals("یِک کِتابِ خوب", text)
+      part.map { l -> IntArray(l.size) { if (l[it] < 0) 100 else l[it] } }
+    }
+    assertEquals((0..51).toList() + List(6) { 100 } + (68..89), out.sounds[0].toList())
+    assertEquals(speech(out.sounds, 0, 80).toList(), out.speech.toList())
   }
 
   @Test fun whatIsNotBetterIsNotKept() {

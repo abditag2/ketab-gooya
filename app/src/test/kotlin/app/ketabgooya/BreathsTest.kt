@@ -28,6 +28,12 @@ class BreathsTest {
     assertEquals(listOf(setOf(words.indexOf("رسید"))), breaths.after(listOf(words)))
   }
 
+  @Test fun noBreathInTheMiddleOfAPhrase() {
+    val words = "قطار با نیم ساعت تأخیر به ایستگاه رسید و مسافران خسته یکی‌یکی از پله‌های آن پایین آمدند".split(' ')
+    val never = breaths.never(listOf(words)).single().map { words[it] }
+    assertEquals(listOf("با", "به", "و", "از"), listOf("با", "به", "رسید", "و", "از").filter { it in never })
+  }
+
   @Test fun aClauseIsCutAtItsBreaths() {
     assertEquals(listOf("qatAr be ?istgAh resid", "va mosAferAn piyAde Sodand"), Phrases.breaths("qatAr be ?istgAh resid/ va mosAferAn piyAde Sodand", letters))
     assertEquals(listOf("man raftam"), Phrases.breaths("man/ raftam", letters))  // a word alone is too short for the voice
