@@ -30,7 +30,8 @@ class Reader(dir: File, threads: Int) : AutoCloseable {
       if (i < text.length && text[i] !in ENDS) continue
       val at = (from until i).filter { text[it] in SOUNDS }
       if (at.isNotEmpty()) out.last() += Word(text.substring(from, i), said(at.map { text[it] }, at.map { signs[it] }))
-      if (i < text.length && text[i] != ' ' && out.last().isNotEmpty()) out += mutableListOf<Word>()
+      // an ezafe leads on into what an opening mark begins: تحقیرِ «تجارت» is said in one go
+      if (i < text.length && text[i] != ' ' && out.last().isNotEmpty() && !(text[i] in OPENING && EZAFE.containsMatchIn(out.last().last().said))) out += mutableListOf<Word>()
       from = i + 1
     }
     return out.filter { it.isNotEmpty() }
@@ -43,7 +44,7 @@ class Reader(dir: File, threads: Int) : AutoCloseable {
     var from = 0
     for (i in 0..text.length) {
       if (i < text.length && text[i] !in ENDS) continue
-      val mark = text.substring(i).trimStart().firstOrNull()?.let { it in ENDS && it !in "«(-" } ?: (after.trimStart().firstOrNull()?.let { it in ENDS } ?: true)
+      val mark = text.substring(i).trimStart().firstOrNull()?.let { it in ENDS && it !in OPENING } ?: (after.trimStart().firstOrNull()?.let { it in ENDS } ?: true)
       out.append(Marks.write(text.substring(from, i), (from until i).filter { text[it] in SOUNDS }.map { signs[it] }, ezafe = !mark))
       if (i < text.length) out.append(text[i])
       from = i + 1
@@ -133,6 +134,8 @@ class Reader(dir: File, threads: Int) : AutoCloseable {
   companion object {
     const val SIGNS = 24
     private const val ENDS = " .،؛:!؟…«»()-"
+    private const val OPENING = "«(-"
+    private val EZAFE = Regex("-y?e$")
     val VOWELS = listOf("", "A", "a", "e", "i", "o", "u", "ye")
     private const val HAM = "ه\u200cم"
     private const val YE = 7  // an ezafe whose ye is not written: خانه (xAne-ye)

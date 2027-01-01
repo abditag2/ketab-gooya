@@ -47,6 +47,7 @@ class ReaderTest {
     assertEquals(listOf("pedarbozorgaS sAl-e piS mord", "?An mard kolAh dASt"), said("پدربزرگش سال پیش مرد.", "آن مرد کلاه داشت."))
     assertEquals(listOf("gol-e sorx rA be man dAd | va raft", "kafShAyaS por ?az gel bud"), said("گل سرخ را به من داد، و رفت.", "کفش‌هایش پر از گل بود."))
     assertEquals(listOf("bannA divAr rA xarAb kard"), said("بنا دیوار را خراب کرد."))
+    assertEquals(listOf("ketAb-e buf-e kur | rA xAndam", "goft | biyA"), said("کتاب «بوف کور» را خواندم.", "گفت: «بیا.»"))  // an ezafe reaches over the quotation mark
   }
 
   /** An answer to "how is this said?" is what the voice gets, in every sentence and with the ezafe of that sentence. */
