@@ -11,7 +11,7 @@ place yet, so they are not in that list: ask the maintainer.
 | read small English | PaddleOCR PP-OCRv5 English | `ocr_english.onnx` | 7.9 MB | Apache-2.0 |
 | pair the halves of a couplet | Ketab OCR couplets | `ocr_couplets.onnx` | 7.7 MB | Apache-2.0 |
 | **drop headers, numbers, notes** | **ours, 18,369 parameters** | `cleaner.bin` | 73 KB | Apache-2.0 |
-| **vowels, ezafes, doubled letters** | **ours, 134 M parameters on FaBERT** | `reader.onnx`, `reader_tokens.txt` | 147 MB | ours; **[FaBERT](https://huggingface.co/sbunlp/fabert) names no licence**: ask its authors before a release |
+| **vowels, ezafes, doubled letters** | **ours, 134 M parameters on FaBERT** | `reader.onnx`, `reader_tokens.txt` | 147 MB | ours; **[FaBERT](https://huggingface.co/sbunlp/fabert) names no licence** |
 | letters to sounds (iPhone only) | Homo-GE2PE (T5 on bytes) | `g2p_encoder/decoder.onnx` | 33.8 MB | MIT |
 | common words as they are usually said (iPhone only) | a table of 16,980 words, counted in HomoRich | `words.tsv` | 0.4 MB | CC0 |
 | rare words, looked up while reading | 177,000 words with their vowels (`WordLists.kt`; made by ketab-voice, `lists_export.py`) | `reader_words.txt` | 4.3 MB, 1 packed | **Kaamel-Dict GPL**, Wiktionary and Wikipedia names CC BY-SA, own lists |
