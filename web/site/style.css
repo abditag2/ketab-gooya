@@ -81,13 +81,17 @@ i.round::before, .big::before { content: ""; width: 22px; height: 26px; margin-l
 #shelf i { display: block; margin-bottom: 3px }
 #shelf i::after, #door::after, #window::after, #cover::after, .step::after { content: ""; position: absolute; inset: 100% 0 auto; height: 3px; border-image: linear-gradient(var(--edge) 0 0) fill 0 / 0 / 0 100vw }
 #shelf i::before, #window::before { content: ""; position: absolute; top: calc(100% + 3px); inset-inline: -7%; height: 6rem; background: radial-gradient(ellipse 50% 100% at 50% 0, var(--glass, #0000), #0000); opacity: calc(var(--lit, 0) * .35); pointer-events: none }
-#shelf b { position: relative; margin-top: .6rem; padding-left: 40px; font-size: min(1.13rem, 6.2vw) }
+#shelf b { position: relative; margin-top: .6rem; font-size: min(1.13rem, 6.2vw) }
 #shelf span { position: relative; display: block; font-size: 1rem; line-height: 1.55; color: var(--dim) }
-#shelf .dots { position: absolute; inset-inline-end: 0; top: calc(140cqw - 1px); width: 48px; height: 48px; min-height: 0; display: grid; place-items: center; color: var(--dim) }
+.dots, #shelf .dots { position: relative; flex: none; display: grid; place-items: center; width: 42px; height: 42px; min-height: 0; padding: 0; color: var(--lamp); background: var(--panel); border: 1px solid var(--edge); border-radius: 50% }
+#shelf a :is(b, span) { padding-left: 50px }  /* room for the dots */
+#shelf .dots { position: absolute; inset-inline-end: 0; top: calc(140cqw + 9px) }
+.dots::after { content: ""; position: absolute; inset: -5px }  /* a finger is wider than the circle */
 .dots svg { width: 24px; fill: currentColor }
+@media (hover: hover) { .dots:hover, #shelf .dots:hover { color: var(--night); background: var(--lamp) } }
 .frame { fill: none; stroke: #a9c2c0; stroke-opacity: .55; stroke-width: 6.5 }
 .failed .frame { stroke-dasharray: 14 12 }
-.failed svg { filter: saturate(.25) }
+.failed i svg { filter: saturate(.25) }
 #shelf .failed span { color: var(--bad) }
 .textonly [stroke="#ffb648"] { stroke: #f3ead6; stroke-opacity: .75 }
 #shelf .soon span { color: var(--lamp) }

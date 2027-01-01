@@ -257,8 +257,9 @@ function item(b, words = stateOf(b), light = lightOf(b), href = "#" + b.id) {
   const dots = document.createElement("button");
   dots.type = "button";
   dots.className = "dots";
+  dots.title = "عوض کردن اسم، دانلود، پاک کردن";
   dots.setAttribute("aria-label", `کارهای «${b.title}»`);
-  dots.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+  dots.innerHTML = $("more").innerHTML;
   dots.addEventListener("click", () => {
     const e = entry(b.id) || b;  // the server may have said more since this was drawn
     if (e.trashed) trashed(e); else more(e);
@@ -402,10 +403,10 @@ const downloads = (b) => [
 function more(b) {
   const unheard = making(b) && !b.ready;
   choose(b.title, [
-    ...downloads(b),
-    ...(b.state === "failed" && !b.ready ? [] : [{ name: "فرستادن لینک برای دیگران", note: `هر کی لینک رو داشته باشه می‌تونه گوش کنه.${b.own ? " فقط شما می‌تونید پاکش کنید." : ""}`, act: () => keep(b) }]),
     ...(own(b) ? [{ name: "عوض کردن اسم", act: () => rename(b) }] : []),
-    { name: "اندازه‌ی حروف", act: letters },
+    ...(b.state === "failed" && !b.ready ? [] : [{ name: "فرستادن لینک برای دیگران", note: `هر کی لینک رو داشته باشه می‌تونه گوش کنه.${b.own ? " فقط شما می‌تونید پاکش کنید." : ""}`, act: () => keep(b) }]),
+    ...downloads(b),
+    ...(id === b.id ? [{ name: "اندازه‌ی حروف", act: letters }] : []),  // the shelf has it above
     own(b) ? { name: unheard ? "نمی‌خوام، نسازش" : "پاک کردن کتاب", bad: true, act: () => (unheard ? cancel(b) : sure(b)) }
       : { name: "از فهرستم بردار", note: "فقط از این‌جا می‌ره. برای بقیه می‌مونه.", act: () => remove(b) },
   ], making(b) ? "صداش رو وقتی کل کتاب آماده شد می‌تونید دانلود کنید."
