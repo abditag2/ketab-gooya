@@ -136,7 +136,7 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
     update(book) { it.copy(stage = Stage.MAKING) }
     val source = library.source(book)
     val draft = Draft(File(library.textDir(book.id), "chapters.json"))
-    val pdf = if (book.kind == "pdf") PdfBook(source, library.textDir(book.id)) else null
+    val pdf = if (book.kind == "pdf") PdfBook(source, library.textDir(book.id), Models.dir(applicationContext)) else null
     var models: BookModels? = null
     var voice: Narrator? = null
     var read = if (draft.complete) 1f else 0f  // share of the pages
@@ -220,6 +220,7 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
       update(book) { it.copy(stage = Stage.DONE, progress = 1f) }
     } finally {
       models?.close()
+      pdf?.close()
       left = null
       speaker = null
       voice?.close()

@@ -66,7 +66,7 @@ private fun make(kind: String, source: File, folder: File, assets: File, threads
   val text = File(folder, "text").apply { mkdirs() }
   val audio = File(folder, "audio").apply { mkdirs() }
   val draft = Draft(File(text, "chapters.json"))
-  val pdf = if (kind == "pdf") PdfBook(source, text) else null
+  val pdf = if (kind == "pdf") PdfBook(source, text, models) else null
   var reader: BookModels? = null
   val front by lazy {
     val breaths = File(models, "breaths.tsv").useLines { Breaths(it) }

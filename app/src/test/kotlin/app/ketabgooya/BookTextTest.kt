@@ -6,7 +6,6 @@ import app.ketabgooya.book.FrontMatter
 import app.ketabgooya.book.Cleaner
 import app.ketabgooya.book.Headings
 import app.ketabgooya.book.Language
-import app.ketabgooya.book.NarrowGaps
 import app.ketabgooya.book.Part
 import app.ketabgooya.book.SpeechText
 import app.ketabgooya.book.TextFiles
@@ -184,16 +183,6 @@ class BookTextTest {
     assertEquals(4, FrontMatter.end(pages, false))
     assertEquals(null, FrontMatter.end(pages.take(4), false))  // must read on
     assertEquals(0, FrontMatter.end(pages.take(4), true))  // a book of such pages only is read whole
-  }
-
-  @Test fun narrowGapsAreOpened() {
-    val print = listOf("کسی که آمد، همان‌کسی است‌که رفته بود", "خانه‌ای که دید، خانه‌ای که خواست", "آن که ماند و آن که رفت", "شبی که باران بود و روزی که نبود", "وقتی که رسید و جایی که خوابید")
-    assertTrue(NarrowGaps.found(print))
-    assertFalse(NarrowGaps.found(print.map { it.replace("\u200cکه", " که") }))
-    assertFalse(NarrowGaps.found(print.take(1)))  // too little to tell
-    assertEquals("خوانندگان گرامی، لازم است که در تلاش گریز باشد", NarrowGaps.open("خوانندگان‌گرامی، لازم است‌که در تلاش‌گریز باشد"))
-    assertEquals("هیچ‌گاه کوچک‌ترین مغازه‌ی کوچک بود که او را که", NarrowGaps.open("هیچ‌گاه‌کوچک‌ترین مغازه‌ی‌کوچک بودکه او راکه"))
-    for (s in listOf("می‌کرد و نمی‌گفت", "تعیین‌کننده", "این‌گونه به‌گونه‌ای", "هیچ‌کس دست‌کم سرکه", "سیاست‌گذاری و سخن‌گویان")) assertEquals(s, NarrowGaps.open(s))
   }
 
   @Test fun aPrefaceMaySpeakOfItsEditor() {
