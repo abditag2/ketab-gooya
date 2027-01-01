@@ -51,10 +51,22 @@ object Readings {
   private fun ezafe(sign: Int): Int? = if (sign >= SAID && sign % 8 == 0) sign + E else if (sign in listOf(LONG_A, E, O, I)) YE else null
 
   /** The odds of the word's letters at one place, without the ezafe. [joined]: an ending follows after a half space, and the last vowel is a part of it. */
-  fun bare(word: String, odds: List<DoubleArray>, joined: Boolean): List<DoubleArray> = odds.mapIndexed { k, p ->
-    if (k < odds.lastIndex) p else DoubleArray(p.size).also { sum ->
-      p.forEachIndexed { s, x -> sum[bare(word[k], s).let { if (joined && it >= SAID) it - it % 8 else it }] += x }
+  fun bare(word: String, odds: List<DoubleArray>, joined: Boolean): List<DoubleArray> {
+    val out = odds.mapIndexed { k, p ->
+      if (k < odds.lastIndex) p.copyOf() else DoubleArray(p.size).also { sum ->
+        p.forEachIndexed { s, x -> sum[bare(word[k], s).let { if (joined && it >= SAID) it - it % 8 else it }] += x }
+      }
     }
+    // mAri-ye: before an ezafe the last ی is a y, and its i stands with the letter before it. Without the ezafe the ی is the i
+    if (word.length > 1 && word.last() == 'ی') {
+      val (before, last) = out.takeLast(2)
+      if (before.indices.maxBy { before[it] } % 8 == I && last.indices.maxBy { last[it] } == SAID) {
+        for (s in before.indices) if (s % 8 == I) { before[s - I] += before[s]; before[s] = 0.0 }
+        last[I] += last[SAID]
+        last[SAID] = 0.0
+      }
+    }
+    return out
   }
 
   /** The likely ways to say [word], the likeliest first, from the average odds of its letters. One alone: the reader is sure. */

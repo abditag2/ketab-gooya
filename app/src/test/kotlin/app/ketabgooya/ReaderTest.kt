@@ -1,5 +1,6 @@
 package app.ketabgooya
 
+import app.ketabgooya.book.OneSound
 import app.ketabgooya.book.RareWords
 import app.ketabgooya.voice.EnglishPhonemizer
 import app.ketabgooya.voice.FrontEnd
@@ -65,6 +66,28 @@ class ReaderTest {
       for (t in texts) assertTrue("$t: ${said(t)}", "xAne" in said(t))
       assertTrue(said("کولبه‌ی چوبی"), "xAneye" in said("کولبه‌ی چوبی").replace("-", ""))
     }
+  }
+
+  /** A name that the reader does not know sounds the same in the whole book, also after the work was stopped; what a person says about it goes before. */
+  @Test fun oneNameHasOneSound() {
+    assumeTrue(File(dir, "reader.onnx").exists())
+    val known = File("src/main/assets/known_words.txt").readLines().toHashSet()
+    val file = File.createTempFile("names", ".tsv").apply { delete(); deleteOnExit() }
+    val book = listOf(
+      "سنوبال نقشه‌ها را کشید.", "ناپلئون و سنوبال در هیچ کاری توافق نداشتند.", "حیوانات دور سنوبال جمع شدند.", "آن شب سنوبال از مزرعه گریخت.", "«کار سنوبال است!»",
+      "از آن پس هر چه خراب می‌شد به گردن سنوبال می‌افتاد.", "سنوبال، رفیق قدیمی، دیگر برنگشت.",
+    )
+    fun sounds(names: OneSound?, answers: Map<String, Saying> = emptyMap()) = FrontEnd(Reader(dir, 2), { answers }, null, names) { EnglishPhonemizer(emptyMap()) }.use { f ->
+      if (names != null) f.meet(book)
+      val name = Regex("s[^ ]*b[Aa]l")
+      book.map { t -> f.clauses(t).joinToString(" ").let { name.find(it)?.value ?: it } }
+    }
+    println("alone: ${sounds(null)}")
+    val together = sounds(OneSound(file) { known })
+    println("together: $together")
+    assertEquals(together.toString(), 1, together.distinct().size)
+    assertEquals(together, sounds(OneSound(file) { emptySet() }))  // from the file
+    assertEquals(listOf("sanobal"), sounds(OneSound(file) { known }, mapOf("سنوبال" to Readings.written("سنوبال", "سَنُوبَل")!!)).distinct().map { it.replace("?", "") })
   }
 
   @Test fun rareWordsAreReadAtTheirPlaces() {

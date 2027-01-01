@@ -4,6 +4,9 @@ import java.io.File
 
 /** Whoever reads the book aloud, as 24 kHz mono samples. */
 interface Narrator : AutoCloseable {
+  /** What prepares the text for this voice. */
+  val front: FrontEnd
+
   /** Says one utterance. [before] and [after]: what stands around it in its paragraph. */
   fun speak(text: String, before: String = "", after: String = ""): FloatArray
 

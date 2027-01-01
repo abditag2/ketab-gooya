@@ -1,7 +1,9 @@
 package app.ketabgooya.voice
 
+import app.ketabgooya.book.OneSound
+
 /** Text to clauses in phonemes. Foreign words are said in Persian sounds, as a Persian reader says them. */
-class FrontEnd(private val reader: Reader, private val corrections: () -> Map<String, Saying>, private val breaths: Breaths? = null, english: () -> EnglishPhonemizer) : AutoCloseable {
+class FrontEnd(private val reader: Reader, private val corrections: () -> Map<String, Saying>, private val breaths: Breaths? = null, private val names: OneSound? = null, english: () -> EnglishPhonemizer) : AutoCloseable {
   private val english by lazy(english)  // most books never need its big dictionary
 
   /** What people said about words, of two kinds: another spelling for whatever is printed, and how a Persian word is read, sign by sign. */
@@ -22,7 +24,10 @@ class FrontEnd(private val reader: Reader, private val corrections: () -> Map<St
   private fun corrected(text: String) = rules.spellings.on(text)
   private fun standard(text: String) = rules.asHeard.on(StandardText.of(text))
 
-  private fun refresh() = corrections().let { if (it != rules.from) rules = Rules(it) }  // an answer given while the book is being made holds from the next sentence on
+  private fun refresh() = (names?.sayings.orEmpty() + corrections()).let { if (it != rules.from) rules = Rules(it) }  // an answer given while the book is being made holds from the next sentence on
+
+  /** To be told before a chapter is said: [text] is all that was read of the book so far. Its names get their sound, unless [go] says that it has to stop. */
+  fun meet(text: List<String>, go: () -> Boolean = { true }) { names?.meet(text, reader, go) }
 
   /** [text] for a voice that reads letters ([BigVoice]): with its vowels and ezafes written in. Foreign words stay as they are. */
   fun marked(text: String, before: String = "", after: String = ""): String {

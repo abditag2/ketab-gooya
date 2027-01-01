@@ -12,7 +12,7 @@ Persian leaves most vowels out, and no dictionary knows the names in a novel. Th
 - **What an answer does.** It becomes a `Saying`, the letters with their signs, beside the reader's own corrections, for this book only. The vowels inside the word are fixed; the ezafe is still decided in every sentence.
   It is heard from the next sentence that is made; finished chapters stay as they are. A correction from the settings goes before it.
 - **The button that says a reading** uses the voice that is making a book at that moment, between two of its sentences. When none is loaded there is no button. A word alone is not always said cleanly.
-- `BookWords.ONE_READING` (off) would give a rare word that nobody answered its average reading in the whole book, instead of deciding in each sentence. Nobody has listened to that yet.
+- A rare word that nobody answered is not left to each sentence either: a few of its places decide together how it is said in the whole book (`OneSound.kt`, see [MODELS.md](MODELS.md)).
 
 ## 2. Sending them (built, not in use)
 

@@ -98,6 +98,9 @@ class Reader(dir: File, threads: Int) : AutoCloseable {
   /** The ways to say [word] that the lists have, without the ezafe; [signs]: the likeliest ones, which give the endings. */
   fun listed(word: String, signs: List<Int>): List<List<Int>> = lists.options(word, signs.toIntArray()).map { f -> f.mapIndexed { i, s -> if (i == f.lastIndex) Readings.bare(word[i], s) else s } }.distinct()
 
+  /** How often [word] stood in the lessons. */
+  fun lessons(word: String) = lists.times(word)
+
   /** Whether [word] is two words that have lost the space between them. */
   fun isJoined(word: String) = lists.apart(word) != word
 

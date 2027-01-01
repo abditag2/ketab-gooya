@@ -90,8 +90,12 @@ A word from fewer than 5 lessons is read as the list has it; from fewer than 100
 several readings, and it decides the ezafe and the endings. Words that have lost the space between them (common in PDF books) are parted first, if both parts are well known, and so are numbers
 in one piece (سیونهم). Before that, `TurnedLetters.kt` puts right what many PDF fonts turn round, ال for لا (حاال, الغر): 12 of 1,000 words in eight books taken out of their PDFs.
 
+**One name, one sound.** The reader decides in every sentence anew, so a name that it does not know sounded so here and otherwise there: سنوبال in *Animal Farm* had five sounds. Now the first
+time that a rare word stands three times in what was read of a book, up to three of its places decide together, and so it stays to the end (`OneSound.kt`; kept in `names.tsv` beside the book's text).
+What the person answered or corrected goes before.
+
 Measured on 154 passages of six modern novels that gave no lesson, as the app's own program reads them, against readings that two judges wrote without seeing the reader's: of 1,000 words
-17.0 wrong on the four novels used for choosing (the reader before this one 21.9), 17.6 on the two novels that were kept aside (20.5). One in twelve of these cannot be heard.
+14.9 wrong on the four novels used for choosing (the reader before this one 20.3), 16.1 on the two novels that were kept aside (20.5). One in twelve of these cannot be heard.
 What is left: rare words and foreign names (a third), ezafes (a third), and common words with two readings, such as دور.
 
 **On the iPhone** the older model still does this (`Pronouncer.swift`).

@@ -17,7 +17,7 @@ import kotlin.math.min
  * vowels and ezafes that [Marks] writes into the text. It begins with silence of the right length and fills it in a few rounds, the surest sounds first.
  * With `ear.onnx` in the same folder it listens to every sentence ([Ear]) and says the words again that came out wrong.
  */
-class BigVoice(dir: File, private val front: FrontEnd, threads: Int) : Narrator {
+class BigVoice(dir: File, override val front: FrontEnd, threads: Int) : Narrator {
   private val net = Onnx.session(File(dir, "big_voice.onnx"), threads)
   private val sound = Onnx.session(File(dir, "big_sound.onnx"), threads)
   private val pieces = BytePieces(File(dir, "big_tokens.txt"))

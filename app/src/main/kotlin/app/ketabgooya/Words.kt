@@ -44,14 +44,8 @@ data class RareWord(
   val choice get() = answer?.let { a -> readings.indices.find { readings[it].signs == a.signs && a.text == word } }
 
   companion object {
-    /** How a word can be read, by the average of its places. Null if the reader does not find it there. */
-    fun of(f: RareWords.Found, reader: Reader): RareWord? {
-      if (reader.isJoined(f.word)) return null
-      val odds = f.places.mapNotNull { u -> reader.odds(RareWords.read(u), f.word) }
-      if (odds.isEmpty()) return null
-      val mean = List(f.word.length) { k -> DoubleArray(Reader.SIGNS) { s -> odds.sumOf { it[k][s] } / odds.size } }
-      return RareWord(f.word, f.times, RareWords.sentence(f), Readings.checked(f.word, Readings.likely(f.word, mean), reader.listed(f.word, mean.map { p -> p.indices.maxBy { p[it] } })))
-    }
+    /** Null if the reader does not find the word at its places. */
+    fun of(f: RareWords.Found, reader: Reader): RareWord? = RareWords.readings(f, reader)?.let { RareWord(f.word, f.times, RareWords.sentence(f), it) }
   }
 }
 
@@ -62,7 +56,7 @@ data class BookWords(val letters: Int = 0, val hidden: Boolean = false, val word
   val questions get() = if (hidden) emptyList() else asked.filter { it.answer == null && !it.skipped }
 
   /** How the voice shall say the words of this book. */
-  fun sayings(): Map<String, Saying> = words.mapNotNull { w -> (w.answer ?: if (ONE_READING) Saying(w.word, w.readings[0].signs) else null)?.let { w.word to it } }.toMap()
+  fun sayings(): Map<String, Saying> = words.mapNotNull { w -> w.answer?.let { w.word to it } }.toMap()
 
   fun json(): String = JSONObject().put("letters", letters).put("hidden", hidden).put("words", JSONArray(words.map { w ->
     JSONObject().put("word", w.word).put("times", w.times).put("sentence", w.sentence).put("skipped", w.skipped).put("taken", w.taken).put("written", w.written)
@@ -73,9 +67,6 @@ data class BookWords(val letters: Int = 0, val hidden: Boolean = false, val word
   companion object {
     private const val MOST = 15
     private const val SURE = 0.95
-
-    /** Not used yet: rare words that nobody answered are said the same way everywhere, by the average of their places. Whether that helps is being measured. */
-    private const val ONE_READING = false
 
     fun of(json: String): BookWords = JSONObject(json).run {
       BookWords(getInt("letters"), getBoolean("hidden"), objects(getJSONArray("words")).map { w ->
@@ -140,6 +131,9 @@ class Words(private val context: Context) {
   fun sayings(id: String): Map<String, Saying> = of(id).value.sayings() + context.library.corrections.value.mapValues { Saying(it.value) }
 
   companion object {
+    /** The words that the vowel reader met often enough in its lessons. */
+    fun known(context: Context): Set<String> = context.assets.open("known_words.txt").bufferedReader().useLines { it.toHashSet() }
+
     /** Looks for rare words in what was read of the book so far, in work of its own. Again when twice as much is there, and when all is. */
     fun scan(context: Context, id: String, draft: Draft) {
       val now = context.words.of(id).value
@@ -172,8 +166,7 @@ class Words(private val context: Context) {
       val start = System.nanoTime()
       val chapters = Draft(File(context.library.textDir(id), "chapters.json")).chapters
       if (chapters.sumOf { it.letters } <= context.words.of(id).value.letters) return  // was done just before
-      val known = context.assets.open("known_words.txt").bufferedReader().useLines { it.toHashSet() }
-      val found = RareWords.find(chapters.flatMap { it.paragraphs }, known, CANDIDATES)
+      val found = RareWords.find(chapters.flatMap { it.paragraphs }, known(context), CANDIDATES)
       val had = context.words.of(id).value.words.map { it.word } + context.library.corrections.value.keys
       val fresh = found.filter { it.word !in had }
       if (fresh.isNotEmpty() && shortOfMemory()) return

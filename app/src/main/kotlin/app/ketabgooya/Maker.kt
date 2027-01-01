@@ -25,6 +25,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import app.ketabgooya.book.Chapter
 import app.ketabgooya.book.Draft
+import app.ketabgooya.book.OneSound
 import app.ketabgooya.book.PdfBook
 import app.ketabgooya.book.SpeechText
 import app.ketabgooya.book.SpeechText.persianDigits
@@ -80,7 +81,8 @@ object Models {
   fun voice(context: Context, book: String): Narrator {
     val dir = dir(context)
     val breaths = File(dir, "breaths.tsv").takeIf { it.exists() }?.useLines { Breaths(it) }
-    return Narrator.open(dir, FrontEnd(Reader(dir, threads), { context.words.sayings(book) }, breaths) { EnglishPhonemizer.loadFromAssets(context) }, threads)
+    val names = OneSound(File(context.library.textDir(book), "names.tsv")) { Words.known(context) }
+    return Narrator.open(dir, FrontEnd(Reader(dir, threads), { context.words.sayings(book) }, breaths, names) { EnglishPhonemizer.loadFromAssets(context) }, threads)
   }
 }
 
@@ -179,6 +181,7 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
           if (known?.ready != true || !library.audio(book.id, next).exists()) {
             update(book) { b -> b.copy(chapters = b.chapters.take(next) + AudioChapter(chapter.title, 0.0, false)) }
             val v = voice ?: Models.voice(applicationContext, book.id).also { voice = it; speaker = it }
+            v.front.meet(draft.spoken.flatMap { it.paragraphs }) { running(book) }
             val seconds = speak(book, draft, next, chapter, v) {
               progress(spoken + it * chapter.letters)
               if (since == 0L) { since = SystemClock.elapsedRealtime(); until = spoken + it * chapter.letters }

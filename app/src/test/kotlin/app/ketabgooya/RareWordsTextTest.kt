@@ -60,6 +60,14 @@ class RareWordsTextTest {
     assertEquals(known, Readings.settle(known, false) { _, _ -> 0f })
   }
 
+  @Test fun aNameInYeIsTheSameWithAndWithoutItsEzafe() {
+    fun odds(vararg signs: Int) = signs.map { s -> DoubleArray(24) { if (it == s) 1.0 else 0.0 } }
+    fun said(vararg signs: Int) = Readings.bare("مری", odds(*signs), false).map { p -> p.indices.maxBy { p[it] } }
+    assertEquals(listOf(11, 8, 4), said(11, 8, 4))  // meri
+    assertEquals(listOf(11, 8, 4), said(11, 12, 11))  // meri-ye
+    assertEquals(listOf(11, 11, 8), said(11, 11, 11))  // merey-e
+  }
+
   @Test fun aQuestionOnlyWhereListAndReaderDisagree() {
     val likely = listOf(Reading(listOf(14, 8, 3), 0.9), Reading(listOf(11, 8, 3), 0.1))
     assertEquals(listOf(Reading(listOf(14, 8, 3), 1.0)), Readings.checked("سله", likely, listOf(listOf(14, 8, 3))))

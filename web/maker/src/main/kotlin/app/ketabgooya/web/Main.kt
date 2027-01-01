@@ -5,6 +5,7 @@ import android.content.Assets
 import android.content.Context
 import app.ketabgooya.book.Draft
 import app.ketabgooya.book.Epub
+import app.ketabgooya.book.OneSound
 import app.ketabgooya.book.PdfBook
 import app.ketabgooya.book.SpeechText
 import app.ketabgooya.book.TextFiles
@@ -69,7 +70,8 @@ private fun make(kind: String, source: File, folder: File, assets: File, threads
   var reader: BookModels? = null
   val front by lazy {
     val breaths = File(models, "breaths.tsv").useLines { Breaths(it) }
-    FrontEnd(Reader(models, threads), { emptyMap() }, breaths) { EnglishPhonemizer.loadFromAssets(Context(Assets(assets))) }
+    val names = OneSound(File(text, "names.tsv")) { File(assets, "known_words.txt").useLines { it.toHashSet() } }
+    FrontEnd(Reader(models, threads), { emptyMap() }, breaths, names) { EnglishPhonemizer.loadFromAssets(Context(Assets(assets))) }
   }
   val voice by lazy { Narrator.open(models, front, threads) }
   var pages = 0  // of a PDF; 0: not known yet
@@ -89,6 +91,7 @@ private fun make(kind: String, source: File, folder: File, assets: File, threads
         val before = spoken
         val wav = File(audio, "$name.wav")
         val sentences = JSONArray()
+        front.meet(draft.spoken.flatMap { it.paragraphs })
         val seconds = Wav(File(audio, "$name.part")).use { out ->
           out.silence(300)
           val lines = chapter.paragraphs.flatMapIndexed { p, text -> SpeechText.utterances(text).map { p to it } }
