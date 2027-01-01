@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -41,7 +42,7 @@ import app.ketabgooya.R
 fun GuideScreen(onClose: () -> Unit) {
   Scaffold(
     bottomBar = {
-      Box(Modifier.fillMaxWidth().padding(24.dp, 8.dp, 24.dp, 40.dp), Alignment.Center) {
+      Box(Modifier.fillMaxWidth().navigationBarsPadding().padding(24.dp, 8.dp, 24.dp, 16.dp), Alignment.Center) {
         Button(onClose, Modifier.widthIn(max = 420.dp).fillMaxWidth(), contentPadding = PaddingValues(32.dp, 14.dp)) { Text("فهمیدم، برویم", style = MaterialTheme.typography.titleMedium) }
       }
     },
