@@ -7,7 +7,7 @@ place yet, so they are not in that list: ask the maintainer.
 | step | model | file | size | licence |
 |---|---|---|---:|---|
 | find text lines | PaddleOCR PP-OCRv5 mobile detector | `ocr_lines.onnx` | 4.8 MB | Apache-2.0 |
-| read a line | Ketab OCR v10, 5.6 M parameters | `ocr_reader.onnx` | 23.3 MB | Apache-2.0 |
+| read a line | Ketab OCR v11, 5.6 M parameters | `ocr_reader.onnx` | 23.3 MB | Apache-2.0 |
 | read small English | PaddleOCR PP-OCRv5 English | `ocr_english.onnx` | 7.9 MB | Apache-2.0 |
 | pair the halves of a couplet | Ketab OCR couplets | `ocr_couplets.onnx` | 7.7 MB | Apache-2.0 |
 | **drop headers, numbers, notes** | **ours, 18,369 parameters** | `cleaner.bin` | 73 KB | Apache-2.0 |

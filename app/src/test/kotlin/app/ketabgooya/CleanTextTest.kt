@@ -128,6 +128,16 @@ class CleanTextTest {
     assertTrue(t, "دیوار بلند رفت" in t)
   }
 
+  @Test fun aRaisedNumberIsNeverSpoken() {  // no note on the page has this number, and a space stands before it
+    val pages = book(6, "او آهسته به سوی دیوار رفت و بیرون را نگاه کرد.", false, "صبح روز بعد همه چیز عوض شده بود", true).map { p ->
+      Page(p.name, p.width, p.height, p.lines.map { l ->
+        if ("دیوار" !in l.text) l else Line(l.box, "سپاس ۷ و آفرین(۸)بی‌شمار، در سال ۹ و در", "", l.role, l.start, raised = "سپاس ⁷ و آفرین(⁸)بی‌شمار، در سال ۹ و در")
+      }, p.order, emptyList(), emptyList(), rules = p.rules)
+    }
+    val t = heard(pages).joinToString("\n")
+    assertTrue(t, "سپاس و آفرین بی‌شمار، در سال ۹ و در" in t)
+  }
+
   @Test fun aNewParagraphOnANewPageStaysNew() {
     val t = heard(book(6, "و دیگر هیچ نگفت.", true, "صبح روز بعد همه چیز عوض شده بود و مردم", true)).joinToString("\n")
     assertTrue(Regex("نگفت\\. صبح").findAll(t).none())
