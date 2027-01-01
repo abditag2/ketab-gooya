@@ -1,8 +1,7 @@
 """Who may send books: people who sign in with Google. Used by server.py when data/google_client_id.txt is there (../README.md).
 
-people.txt has a line for each person, an e-mail address. Somebody new gets in by giving the family code once, at the first sign-in; then the line
-is written. A line taken out is a person shut out, at once. Google tells the address and nothing else is asked; what is kept is the address, and for
-each browser a hash of the key that it holds, with the day when it ends.
+people.txt has a line for each person who has signed in, an e-mail address. A minus before an address shuts that person out, at once. Google tells the
+address and nothing else is asked; what is kept is the address, and for each browser a hash of the key that it holds, with the day when it ends.
 """
 import hashlib
 import json
@@ -19,6 +18,7 @@ CERTS = os.environ.get("GOOGLE_CERTS", "https://www.googleapis.com/oauth2/v1/cer
 ISSUERS = ("accounts.google.com", "https://accounts.google.com")
 DAYS = 90
 MOST = 500  # browsers that are signed in
+EACH = 10  # of one person
 
 
 class People:
@@ -30,7 +30,7 @@ class People:
         self.certs, self.until = None, 0
 
     def client_id(self):
-        """None: nobody has set up Google, and the family code alone lets in."""
+        """None: nobody has set up Google, and whoever can open the page can send books."""
         try:
             return self.client.read_text().strip() or None
         except OSError:
@@ -56,15 +56,23 @@ class People:
             return None
         return email.lower()
 
-    def known(self, email):
+    def lines(self):
         try:
-            return email in {x.strip().lower() for x in self.people.read_text().splitlines()}
+            return {meant(x) for x in self.people.read_text().splitlines()}
         except OSError:
-            return False
+            return set()
 
-    def add(self, email):
-        with self.lock, open(self.people, "a") as f:
-            f.write(email + "\n")
+    def welcome(self, email):
+        """Somebody new gets a line. False: this person is shut out."""
+        with self.lock:
+            lines = self.lines()
+            if "-" + email in lines:
+                return False
+            if email not in lines:
+                text = self.people.read_text() if lines else ""
+                with open(self.people, "a") as f:
+                    f.write(("" if not text or text.endswith("\n") else "\n") + email + "\n")  # an editor may leave the last line without its end
+        return True
 
     def sessions(self):
         try:
@@ -81,6 +89,8 @@ class People:
         key = secrets.token_urlsafe(32)
         with self.lock:
             s = self.sessions()
+            for old in [k for k, v in s.items() if v[0] == email][: 1 - EACH]:
+                del s[old]
             s[hashed(key)] = [email, time.time() + DAYS * 86400]
             self.save(dict(list(s.items())[-MOST:]))
         return key
@@ -94,7 +104,13 @@ class People:
     def who(self, key):
         with self.lock:
             s = self.sessions().get(hashed(key))
-        return s[0] if s and self.known(s[0]) else None
+        lines = self.lines()
+        return s[0] if s and s[0] in lines and "-" + s[0] not in lines else None
+
+
+def meant(line):
+    """A line of people.txt without blanks and invisible marks, and with a plain minus for any dash: "- somebody@example.com" shuts out too."""
+    return re.sub("^[\u2010-\u2015\u2212]", "-", "".join(c for c in line.lower() if c.isprintable() and not c.isspace()))
 
 
 def hashed(key):

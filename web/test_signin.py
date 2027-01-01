@@ -47,15 +47,14 @@ with tempfile.TemporaryDirectory() as tmp:
     data.mkdir()
     Path(tmp, "certs").write_text(json.dumps({"k": cert}))
     (data / "google_client_id.txt").write_text(SITE + "\n")
-    (data / "codes.txt").write_text("abcd-efgh\n")
     (data / "people.txt").write_text("Friend@example.com\n")
 
     def token(signer=google, **other):
         now = int(time.time())
         return jwt.encode(signer, {"iss": "https://accounts.google.com", "aud": SITE, "sub": "1", "iat": now, "exp": now + 3600, "email": "friend@example.com", "email_verified": True, **other}).decode()
 
-    def enter(t, code=""):
-        return ask("/signin", {"token": t, "code": code})
+    def enter(t):
+        return ask("/signin", {"token": t})
 
     server = subprocess.Popen([sys.executable, HERE / "server/server.py"], env={**os.environ, "DATA": str(data), "PORT": "8767", "GOOGLE_CERTS": Path(tmp, "certs").as_uri()}, stdout=subprocess.DEVNULL)
     try:
@@ -67,21 +66,37 @@ with tempfile.TemporaryDirectory() as tmp:
                 time.sleep(0.2)
         old = int(time.time()) - 7200
         for bad in (token(thief), token(aud="another"), token(iss="https://evil.example"), token(email_verified=False), token(iat=old, exp=old + 3600), token(email="a\nb@c.d"), "x.y.z", ""):
-            assert enter(bad, "abcd-efgh")[0] == 401, bad
-        assert ask("/signin", b"[]")[0] == 400 and ask("/signin", {"token": 1, "code": ""})[0] == 400
+            assert enter(bad)[0] == 401, bad
+        assert ask("/signin", b"[]")[0] == 400 and ask("/signin", {"token": 1})[0] == 400
 
-        assert ask("/may")[0] == 401 and ask("/may", X_Code="abcd-efgh")[0] == 401, "the code alone is not enough"
-        assert ask("/books", b"text", X_Code="abcd-efgh", X_Key="wrong")[0] == 401
+        assert ask("/may")[0] == 401 and ask("/may", X_Key="wrong")[0] == 401
+        assert ask("/books", b"text", X_Key="wrong")[0] == 401
         status, friend = enter(token())
         assert status == 201 and ask("/may", X_Key=friend["key"])[0] == 200
 
         new = token(email="New@Example.com")
-        assert enter(new) == (403, {"error": "new"}) and enter(new, "wrong") == (403, {"error": "code"})
-        status, second = enter(new, "abcd-efgh")
-        assert status == 201 and second["email"] == "new@example.com" and enter(new)[0] == 201, "the code is asked once"
+        status, second = enter(new)
+        assert status == 201 and second["email"] == "new@example.com" and "new@example.com" in (data / "people.txt").read_text(), "whoever signs in is in"
+        assert ask("/signin", {"token": new, "code": ""})[0] == 201, "a page from before, which still sends a password"
+        assert (data / "people.txt").read_text().count("new@") == 1
 
-        (data / "people.txt").write_text("new@example.com\n")
-        assert ask("/may", X_Key=friend["key"])[0] == 401 and ask("/may", X_Key=second["key"])[0] == 200, "a line taken out shuts out"
+        people = data / "people.txt"
+        for shut in ("-friend@example.com\nnew@example.com\n",
+                     "friend@example.com\nnew@example.com\n-friend@example.com\n",
+                     "- friend@example.com\nfriend@example.com\nnew@example.com",
+                     "new@example.com\n \u2013\u200e Friend@Example.com\n"):
+            people.write_text("friend@example.com\n")
+            assert ask("/may", X_Key=friend["key"])[0] == 200
+            people.write_text(shut)
+            assert ask("/may", X_Key=friend["key"])[0] == 401 and enter(token()) == (403, {"error": "shut"}), f"a minus shuts out at once: {shut!r}"
+            assert ask("/may", X_Key=second["key"])[0] == 200
+        people.unlink()
+        assert enter(new)[0] == 201 and people.read_text() == "new@example.com\n", "the first of all"
+        people.write_text("-friend@example.com")
+        assert enter(new)[0] == 201 and people.read_text() == "-friend@example.com\nnew@example.com\n", "somebody new gets a line of their own"
+        keys = [enter(new)[1]["key"] for _ in range(11)]
+        assert [ask("/may", X_Key=k)[0] for k in keys] == [401] + [200] * 10, "nobody can push the others out"
+        second = {"key": keys[-1]}
         assert ask("/signin", method="DELETE", X_Key=second["key"])[0] == 200 and ask("/may", X_Key=second["key"])[0] == 401
         assert second["key"] not in (data / "sessions.json").read_text()
         print("all right")
