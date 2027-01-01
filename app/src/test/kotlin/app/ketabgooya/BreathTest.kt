@@ -35,6 +35,14 @@ class BreathTest {
     assertEquals("کسی که دیروز به خانهی ما آمده بود، برادر بزرگ همسایهی قدیمی مادرم بود.", bare(r.marked("کسی که دیروز به خانه‌ی ما آمده بود برادر بزرگ همسایه‌ی قدیمی مادرم بود.")))
   }
 
+  /** «…» around a name is no reason to stop. */
+  @Test fun quotationMarksAloneAreNoPause() = reader { r ->
+    val s = "شب را در «اشرف» مانده و صبح زود به طرف «ساری» راندیم."
+    assertEquals(1, r.clauses(s).size)
+    assertEquals(2, r.clauses("گفت: «من هم می‌آیم.»").size)
+    assertTrue(r.marked(s), r.marked(s).none { it in "«»" })
+  }
+
   @Test fun theCheckerKnowsWhereNobodyPauses() {
     assumeTrue(File(dir, "reader.onnx").exists() && File(dir, "breath.onnx").exists())
     FrontEnd(Reader(dir, 2), { emptyMap() }) { EnglishPhonemizer(emptyMap()) }.use { f ->

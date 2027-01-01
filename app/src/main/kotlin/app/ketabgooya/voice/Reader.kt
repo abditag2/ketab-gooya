@@ -22,6 +22,7 @@ class Reader(dir: File, threads: Int) : AutoCloseable {
   private val pieces = WordPieces(File(dir, "reader_tokens.txt"))
   private val lists = WordLists(File(dir, "reader_words.txt"))
   private val breath = File(dir, "breath.onnx").takeIf { it.exists() }?.let { Breath(it, threads) }
+  private val silent = if (breath == null) "" else "«»"  // marks that ask for no pause where [breath] tells of every place
   @Volatile private var last: Pair<List<Any>, Read>? = null  // a sentence is asked for more than once: for the voice and for the one who checks it
 
   /**
@@ -41,7 +42,7 @@ class Reader(dir: File, threads: Int) : AutoCloseable {
         out.last() += Word(text.substring(from, i), said, if (EZAFE.containsMatchIn(said)) 0.0 else read.pauses[i])
       }
       // an ezafe leads on into what an opening mark begins: تحقیرِ «تجارت» is said in one go
-      if (i < text.length && text[i] != ' ' && out.last().isNotEmpty() && !(text[i] in OPENING && EZAFE.containsMatchIn(out.last().last().said))) out += mutableListOf<Word>()
+      if (i < text.length && text[i] != ' ' && text[i] !in silent && out.last().isNotEmpty() && !(text[i] in OPENING && EZAFE.containsMatchIn(out.last().last().said))) out += mutableListOf<Word>()
       from = i + 1
     }
     return out.filter { it.isNotEmpty() }
@@ -49,7 +50,7 @@ class Reader(dir: File, threads: Int) : AutoCloseable {
 
   /**
    * [printed] with its vowels, doubled letters and ezafes written in ([Marks]), and all its punctuation. The same reading as [clauses]. Where most people would pause
-   * though nothing is printed there, it gets a comma.
+   * though nothing is printed there, it gets a comma. Quotation marks are left out: the voice never met them in its lessons and stops at them, in «اشرف» too.
    */
   fun marked(printed: String, before: String = "", after: String = "", known: Map<String, List<Int>> = emptyMap()): String {
     val read = settled(printed, before, after, known)
@@ -58,11 +59,12 @@ class Reader(dir: File, threads: Int) : AutoCloseable {
     var from = 0
     for (i in 0..text.length) {
       if (i < text.length && text[i] !in ENDS) continue
-      val mark = text.substring(i).trimStart().firstOrNull()?.let { it in ENDS && it !in OPENING } ?: (after.trimStart().firstOrNull()?.let { it in ENDS } ?: true)
+      fun next(s: String) = s.firstOrNull { it != ' ' && it !in silent }
+      val mark = next(text.substring(i))?.let { it in ENDS && it !in OPENING } ?: (next(after)?.let { it in ENDS } ?: true)
       val at = (from until i).filter { text[it] in SOUNDS }
       out.append(Marks.write(text.substring(from, i), at.map { signs[it] }, ezafe = !mark))
       if (!mark && i < text.length && (read.pauses[i] ?: 0.0) >= Breath.SURE && !EZAFE.containsMatchIn(said(at.map { text[it] }, at.map { signs[it] }))) out.append('،')
-      if (i < text.length) out.append(text[i])
+      if (i < text.length && text[i] !in silent) out.append(text[i])
       from = i + 1
     }
     return out.toString()
