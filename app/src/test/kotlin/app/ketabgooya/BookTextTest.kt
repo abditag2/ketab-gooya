@@ -6,6 +6,7 @@ import app.ketabgooya.book.FrontMatter
 import app.ketabgooya.book.Cleaner
 import app.ketabgooya.book.Headings
 import app.ketabgooya.book.Language
+import app.ketabgooya.book.NarrowGaps
 import app.ketabgooya.book.Part
 import app.ketabgooya.book.SpeechText
 import app.ketabgooya.book.TextFiles
@@ -29,7 +30,9 @@ class BookTextTest {
   @Test fun realNumbersStay() {
     assertEquals("در سال ۱۳۵۷ بود", SpeechText.clean("در سال ۱۳۵۷ بود"))
     assertEquals("جمعیت ۱۲۵۰۰ نفر", SpeechText.clean("جمعیت ۱۲٬۵۰۰ نفر"))
-    assertEquals("صفحه ۱۲ تا ۱۵", SpeechText.clean("ص. ۱۲-۱۵"))
+    assertEquals("صفحه‌ی ۱۲ تا ۱۵", SpeechText.clean("ص. ۱۲-۱۵"))
+    assertEquals("از صفحه‌ی ۵۰ به بعد", SpeechText.clean("از ص ۵۰ به بعد"))
+    assertEquals("شخص ۵۰ ساله", SpeechText.clean("شخص ۵۰ ساله"))
   }
 
   @Test fun persianDatesAreSaid() {
@@ -50,7 +53,7 @@ class BookTextTest {
     val u = SpeechText.utterances(text)
     assertTrue(u.all { it.text.length <= 200 && it.text.last() in "،." })  // cut only where there is a mark
     assertEquals(text.replace(" ", ""), u.joinToString("") { it.text }.replace(" ", ""))
-    assertEquals(750, u.last().pauseMs)
+    assertEquals(SpeechText.PAUSE_PARAGRAPH, u.last().pauseMs)
   }
 
   @Test fun sentencesEndAlsoWithoutASpace() {
@@ -181,6 +184,25 @@ class BookTextTest {
     assertEquals(4, FrontMatter.end(pages, false))
     assertEquals(null, FrontMatter.end(pages.take(4), false))  // must read on
     assertEquals(0, FrontMatter.end(pages.take(4), true))  // a book of such pages only is read whole
+  }
+
+  @Test fun narrowGapsAreOpened() {
+    val print = listOf("کسی که آمد، همان‌کسی است‌که رفته بود", "خانه‌ای که دید، خانه‌ای که خواست", "آن که ماند و آن که رفت", "شبی که باران بود و روزی که نبود", "وقتی که رسید و جایی که خوابید")
+    assertTrue(NarrowGaps.found(print))
+    assertFalse(NarrowGaps.found(print.map { it.replace("\u200cکه", " که") }))
+    assertFalse(NarrowGaps.found(print.take(1)))  // too little to tell
+    assertEquals("خوانندگان گرامی، لازم است که در تلاش گریز باشد", NarrowGaps.open("خوانندگان‌گرامی، لازم است‌که در تلاش‌گریز باشد"))
+    assertEquals("هیچ‌گاه کوچک‌ترین مغازه‌ی کوچک بود که او را که", NarrowGaps.open("هیچ‌گاه‌کوچک‌ترین مغازه‌ی‌کوچک بودکه او راکه"))
+    for (s in listOf("می‌کرد و نمی‌گفت", "تعیین‌کننده", "این‌گونه به‌گونه‌ای", "هیچ‌کس دست‌کم سرکه", "سیاست‌گذاری و سخن‌گویان")) assertEquals(s, NarrowGaps.open(s))
+  }
+
+  @Test fun aPrefaceMaySpeakOfItsEditor() {
+    val preface = listOf(
+      Part.Title("مقدمه‌ی چاپ دوم"),
+      Part.Paragraph("طبیعی است که خامی‌های فراوان در آن بود. فرصت که پیش آمد، دست‌اندرکار پیرایش آن شدم. " + "بسیاری جاها کار از ویراستاری گذشته است و به ترجمه‌ی دوباره دست زده‌ام. به آوردن دو نمونه بسنده می‌کنم. " + "در هر دو نمونه ابتدا ترجمه‌ی قبلی می‌آید و سپس صورت اصلاح‌شده."),
+    )
+    val imprint = listOf(Part.Paragraph("چاپ اول: ۱۳۶۱. چاپ دوم: ۱۳۹۱. شمارگان: ۲۲۰۰ نسخه. حق چاپ محفوظ است. انتشارات نیلوفر، خیابان انقلاب، خیابان دانشگاه، تلفن: ۶۶۴۶۱۱۱۷."))
+    assertEquals(1, FrontMatter.end(listOf(imprint, preface), false))
   }
 
   @Test fun numberedHeadingsAreKnownWithoutLayout() {

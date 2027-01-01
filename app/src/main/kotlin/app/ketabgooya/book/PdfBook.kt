@@ -49,10 +49,12 @@ class PdfBook(private val pdf: File, workDir: File) {
       BookRules.fixBook(pages)
       Cleaner.mark(pages)
       Paragraphs.mend(pages)
-      val blocks = BookRenderer().render(pages)
-      val parts = (draft.nextPage until sure).map { blocks[it - from].mapNotNull(::part) }
+      val narrow = NarrowGaps.found(pages.flatMap { it.lines }.map { it.text })
+      fun parts(first: Int) = BookRenderer().render(pages.drop(first - from)).take(sure - first).map { it.mapNotNull(::part).map { p -> if (narrow) NarrowGaps.open(p) else p } }
+      val parts = parts(from).drop(draft.nextPage - from)
       val start = if (draft.nextPage > 0) 0 else FrontMatter.end(parts, sure == total) ?: continue
-      draft.add(parts.drop(start).flatten(), sure, end == total)
+      // without the imprint: the last paragraph of a page is given to the page after it
+      draft.add((if (start > 0) parts(start) else parts).flatten(), sure, end == total)
     }
     return true
   }

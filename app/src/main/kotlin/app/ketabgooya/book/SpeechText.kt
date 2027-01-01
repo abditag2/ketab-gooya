@@ -8,10 +8,11 @@ object SpeechText {
   private const val MAX_CHARS = 160
   private const val MAX_CLAUSE = 320  // words without any mark between them; the voice finds the places to breathe itself
   private const val AROUND = 160  // letters of the paragraph before and after an utterance; more did not help
-  private const val PAUSE_CLAUSE = 180
-  private const val PAUSE_NONE = 20
-  private const val PAUSE_SENTENCE = 380
-  const val PAUSE_PARAGRAPH = 750
+  // put between two utterances, which bring about 0.25 s of quiet with them: in all 0.55 s after a sentence and 1.1 s after a paragraph, as in audiobooks
+  private const val PAUSE_CLAUSE = 80
+  private const val PAUSE_NONE = 0
+  private const val PAUSE_SENTENCE = 300
+  const val PAUSE_PARAGRAPH = 850
 
   private const val DIGIT = "[0-9۰-۹٠-٩]"
   private const val LETTER = "[\\u0621-\\u064A\\u066E-\\u06D3\\u06FA-\\u06FC]"
@@ -30,7 +31,7 @@ object SpeechText {
   // `نداری.تو هنوز`: many books have no space after the mark. Not after one letter: `م.ا. به‌آذین`, `ه.ش`.
   private val GLUED_END = Regex("(?<=$LETTER[$LETTER\\u200c\\u064B-\\u0652]{0,30}$LETTER[\\u064B-\\u0652]?\\s?(?:[.!?؟…]{1,9}[»\"”)\\]]{0,2}|[»\"”)\\]]{1,2}[.!?؟…]{1,9}|[،؛:]))(?=[«\"“(\\[]?$LETTER)")
   private val SENTENCE_END = Regex("(?<=[!?؟]|(?<![.…])\\.)[»\"”)\\]]*\\s+")
-  private val CLAUSE_END = Regex("(?<=[،؛:;,—…]|\\.\\.)[»\"”)\\]]*\\s+")  // `...` is a breath, not an end: some books have it every few words
+  private val CLAUSE_END = Regex("(?<! و،)(?<=[،؛:;,—…]|\\.\\.)[»\"”)\\]]*\\s+")  // `...` is a breath, not an end: some books have it every few words
   private val MONTHS = listOf(
     "فروردین", "اردیبهشت", "خرداد", "تیر", "مرداد", "شهریور", "مهر", "آبان", "آذر", "دی", "بهمن", "اسفند",
   )
@@ -42,7 +43,7 @@ object SpeechText {
     Regex("(?<!$LETTER)ق\\s?\\.\\s?م(?!$LETTER)\\.?") to "قبل از میلاد",
     Regex("\\(\\s?(ص)\\s?\\)") to "صلی الله علیه و آله",
     Regex("\\(\\s?(ع)\\s?\\)") to "علیه السلام",
-    Regex("(?<!$LETTER)ص\\s?\\.\\s?(?=$DIGIT)") to "صفحه ",
+    Regex("(?<!$LETTER)ص\\s?\\.?\\s?(?=$DIGIT)") to "صفحه‌ی ",
     Regex("(?<!$LETTER)ج\\s?\\.\\s?(?=$DIGIT)") to "جلد ",
     Regex("(?<!$LETTER)دکتر\\s?\\.") to "دکتر",
   )

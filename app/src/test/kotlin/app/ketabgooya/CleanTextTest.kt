@@ -87,6 +87,13 @@ class CleanTextTest {
     assertTrue(talk.all { it.start })
   }
 
+  @Test fun shortQuotationsInARowKeepTheirLinesTogether() {
+    val quotes = listOf(100 to "اگر آیندگان مانند اکنونیان باشند و اگر", 240 to "توفیر داشته باشند نگرانی‌اش بی‌معنی می‌شود.", 100 to "دو، ناپدید شدن آدم‌هایی که", 250 to "نارضایتی حزب را فراهم آورده بودند رایج‌تر بود.", 100 to "پایان")
+      .mapIndexed { i, (x0, t) -> line(t, 300 + 50 * i, x0, 800, true) }
+    Paragraphs.mend(listOf(page(line("متن کتاب", 200), line("که تا لبه می‌رود.", 250), *quotes.toTypedArray())))
+    assertEquals(listOf(true, false, true, false, true), quotes.map { it.start })
+  }
+
   @Test fun twoLinesOfALetterAtTheFootOfAPage() {
     val next = line("سه چهار روزه تمام بشود", 350, 100, 800, true)
     Paragraphs.mend(listOf(page(line("متن کتاب", 200), line("که تا لبه می‌رود.", 250), line("خیال می‌کرد کارش شاید", 300, 100, 800, true), next)))

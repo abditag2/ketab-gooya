@@ -17,6 +17,7 @@ class BigVoiceTest {
     assertEquals("کِنار", Marks.write("کنار", listOf(11, 8, 1, 11), ezafe = false))
     assertEquals("خانه\u200cیِ", Marks.write("خانه", listOf(9, 0, 8, 7)))
     assertEquals("بَنّا", Marks.write("بنا", listOf(10, 16, 1)))
+    assertEquals("حَتّا", Marks.write("حتی", listOf(10, 16, 1)))  // with its ya the voice says "hatti"
     assertEquals("«کِه", Marks.write("«که", listOf(11, 8)))
   }
 

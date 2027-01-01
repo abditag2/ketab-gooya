@@ -126,7 +126,7 @@ class BigVoice(dir: File, override val front: FrontEnd, threads: Int) : Narrator
     private const val TRIES = 5
     private const val ALONE = 2  // of them
     private val HERS = 130.0..250.0  // Hz
-    private const val PAUSE = 60  // hundredths of a second: at a comma it may be silent this long
+    private const val PAUSE = 45  // hundredths of a second: at a comma it may be silent this long; 97 of 100 commas of a narrator are shorter
     private const val HEAD = "<|lang_start|>fa<|lang_end|><|instruct_start|>None<|instruct_end|>"
 
     private fun share(round: Int, rounds: Int) = (round.toDouble() / rounds).let { 0.1 * it / (1 - 0.9 * it) }
