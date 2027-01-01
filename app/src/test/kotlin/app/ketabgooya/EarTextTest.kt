@@ -1,6 +1,7 @@
 package app.ketabgooya
 
 import app.ketabgooya.voice.Ear
+import app.ketabgooya.voice.Take
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -35,17 +36,36 @@ class EarTextTest {
     assertEquals(listOf(Ear.Place(0, 9), Ear.Place(6, 14)), heard("ketAb xub").places(listOf("ketAb", "xub")))
   }
 
-  /** A sentence of three words, 10 frames each: the middle one was said without its ezafe, so only its place is said again, two frames longer. */
+  /** Sounds that can be read off the speech: each frame is as loud as its number. */
+  private fun speech(x: List<IntArray>, from: Int, to: Int) = FloatArray((to - from) * Take.FRAME + if (from == 0) Take.QUIET else 0) { i -> (i + from * Take.FRAME - if (from == 0) Take.QUIET else 0).let { if (it < 0) 0f else x[0][it / Take.FRAME].toFloat() } }
+
+  /** A sentence of three words, 30 frames each; the middle one was said without its ezafe. */
+  private val long = List(8) { IntArray(90) { it } }.let { Take(it, speech(it, 0, 90)) }
+  private val noEzafe = Ear.Heard(listOf(Ear.Slip(1, 2, 1.5)), listOf(Ear.Place(0, 30), Ear.Place(30, 60), Ear.Place(60, 90)))
+
+  private fun mended(hear: (FloatArray, List<String>, IntRange) -> Ear.Heard, fill: (List<IntArray>, String) -> List<IntArray>) =
+    Ear.mended(long, noEzafe, listOf("yek", "ketAb-e", "xub"), listOf("یِک", "کِتابِ", "خوب"), -1, fill, ::speech, hear)
+
+  /** Only the place of the wrong word is said again, two frames longer; the speech is that of the whole new sentence. */
   @Test fun onlyTheWrongWordAgain() {
-    val heard = Ear.Heard(listOf(Ear.Slip(1, 2)), 1.5, listOf(Ear.Place(0, 10), Ear.Place(10, 20), Ear.Place(20, 30)))
-    val x = List(8) { IntArray(30) { it } }
-    val out = Ear.again(x, heard, listOf("یِک", "کِتابِ", "خوب"), -1) { part, text ->
+    val right = (0..28).toList() + List(34) { 100 } + (61..89)
+    val out = mended({ x, words, at ->
+      assertEquals(listOf("yek", "ketAb-e", "xub") to 0..2, words to at)
+      assertEquals(Take.start(92), x.size)
+      if (x.any { it == 100f }) Ear.Heard(emptyList(), emptyList()) else noEzafe
+    }) { part, text ->
       assertEquals("یِک کِتابِ خوب", text)
-      assertEquals((0..8).toList() + List(14) { -1 } + (21..29), part[0].toList())
+      assertEquals(right.map { if (it == 100) -1 else it }, part[0].toList())
       part.map { l -> IntArray(l.size) { if (l[it] < 0) 100 else l[it] } }
     }
-    assertEquals(32, out[7].size)
-    assertEquals((0..8).toList() + List(14) { 100 } + (21..29), out[7].toList())
+    assertEquals(right, out.sounds[7].toList())
+    assertEquals(speech(out.sounds, 0, 92).toList(), out.speech.toList())
+  }
+
+  @Test fun whatIsNotBetterIsNotKept() {
+    var times = 0
+    assertTrue(mended({ _, _, _ -> noEzafe }) { part, _ -> part.also { times++ } } === long)
+    assertEquals(2, times)
   }
 
   @Test fun sixteenThousandSamplesASecond() {
