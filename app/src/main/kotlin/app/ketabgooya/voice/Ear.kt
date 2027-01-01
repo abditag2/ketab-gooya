@@ -18,7 +18,7 @@ import kotlin.math.sqrt
  * ezafe fits what it heard clearly better than what should be said.
  */
 class Ear(file: File, threads: Int) : AutoCloseable {
-  private val net = Onnx.session(file, threads)
+  private val net = Onnx.session(file, threads, keep = false)
 
   /** What is heard of [words] (see [Ear.words]) in [speech]. Only the words [at] are asked whether they were said rightly. */
   fun hear(speech: FloatArray, words: List<String>, at: IntRange = words.indices): Heard {

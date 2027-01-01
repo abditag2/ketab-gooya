@@ -12,8 +12,10 @@ import java.nio.LongBuffer
 internal object Onnx {
   val env: OrtEnvironment = OrtEnvironment.getEnvironment()
 
-  fun session(file: File, threads: Int): OrtSession = OrtSession.SessionOptions().use { o ->
+  /** [keep]: what a run needed stays with the session for the next one, which is faster; a network that now and then gets something long gives it back. */
+  fun session(file: File, threads: Int, keep: Boolean = true): OrtSession = OrtSession.SessionOptions().use { o ->
     o.setIntraOpNumThreads(threads)
+    o.setCPUArenaAllocator(keep)
     env.createSession(file.path, o)
   }
 

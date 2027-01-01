@@ -11,7 +11,7 @@ place yet, so they are not in that list: ask the maintainer.
 | read small English | PaddleOCR PP-OCRv5 English | `ocr_english.onnx` | 7.9 MB | Apache-2.0 |
 | pair the halves of a couplet | Ketab OCR couplets | `ocr_couplets.onnx` | 7.7 MB | Apache-2.0 |
 | **drop headers, numbers, notes** | **ours, 18,369 parameters** | `cleaner.bin` | 73 KB | Apache-2.0 |
-| **vowels, ezafes, doubled letters** | **ours, 133 M parameters on TookaBERT-Base** | `reader.onnx`, `reader_tokens.txt` | 135 MB | Apache-2.0 (TookaBERT) |
+| **vowels, ezafes, doubled letters** | **ours, 134 M parameters on FaBERT** | `reader.onnx`, `reader_tokens.txt` | 147 MB | ours; **[FaBERT](https://huggingface.co/sbunlp/fabert) names no licence**: ask its authors before a release |
 | letters to sounds (iPhone only) | Homo-GE2PE (T5 on bytes) | `g2p_encoder/decoder.onnx` | 33.8 MB | MIT |
 | common words as they are usually said (iPhone only) | a table of 16,980 words, counted in HomoRich | `words.tsv` | 0.4 MB | CC0 |
 | rare words, looked up while reading | 175,000 words with their vowels (`WordLists.kt`; made by ketab-voice, `lists_export.py`) | `reader_words.txt` | 4.3 MB, 1 packed | **Kaamel-Dict GPL**, Wiktionary and Wikipedia names CC BY-SA, own lists |
@@ -81,16 +81,18 @@ come back on nearby pages to be sure: in documents of a few pages one can slip t
 ## 4. Vowels and ezafes (`Reader.kt`, `WordLists.kt`)
 
 Persian does not write most short vowels, doubled letters, nor the ezafe that joins words. Our reader sees the whole paragraph, both as letters and as the word pieces of a Persian
-language model (TookaBERT-Base), and gives every letter one of 24 signs: silent, said or said twice, and the vowel after it. So it can never add, drop or repeat a word.
-It was trained in the private project ketab-voice, on open Persian text whose readings were checked by several language models.
+language model ([FaBERT](https://huggingface.co/sbunlp/fabert), which has read blogs and so knows everyday speech), and gives every letter one of 24 signs: silent, said or said twice, and the vowel after it. So it can never add, drop or repeat a word.
+It was trained in the private project ketab-voice, on open Persian text whose readings were checked by several language models, and on millions of words of stories that four readers marked
+together. In the file only the weights have 8 bits (`MatMulNBits`): the usual 8 bits for everything ruin FaBERT, 133 wrong words of 1,000 instead of 17.
 
 **Rare words are looked up.** No model of this size learns 100,000 rare words by heart. `reader_words.txt` holds 175,000 words: how often the lessons have each, and its known readings.
 A word from fewer than 5 lessons is read as the list has it; from fewer than 100, only if the reader held that reading for possible; else the reader decides. It always chooses among
-several readings, and it decides the ezafe and the endings. Words that have lost the space between them (common in PDF books) are parted first, if both parts are well known.
+several readings, and it decides the ezafe and the endings. Words that have lost the space between them (common in PDF books) are parted first, if both parts are well known, and so are numbers
+in one piece (سیونهم). Before that, `TurnedLetters.kt` puts right what many PDF fonts turn round, ال for لا (حاال, الغر): 12 of 1,000 words in eight books taken out of their PDFs.
 
-Measured on 154 passages of six modern novels that gave no lesson, against readings that two judges wrote without seeing the reader's: of 1,000 words the reader alone read 31 wrong on
-the four novels used for choosing, with the lists 23; on the two novels that were kept aside until the end 27.5 and 22.3. About one in six of these is another good reading.
-What is left: rare words and foreign names (half), ezafes (a quarter), and common words with two readings, such as دور.
+Measured on 154 passages of six modern novels that gave no lesson, as the app's own program reads them, against readings that two judges wrote without seeing the reader's: of 1,000 words
+17.0 wrong on the four novels used for choosing (the reader before this one 21.9), 17.6 on the two novels that were kept aside (20.5). One in twelve of these cannot be heard.
+What is left: rare words and foreign names (a third), ezafes (a third), and common words with two readings, such as دور.
 
 **On the iPhone** the older model still does this (`Pronouncer.swift`).
 
@@ -124,10 +126,10 @@ to say exactly the vowels and ezafes that the reader found. The website and the 
 4. A line under 2 seconds may come out as a rumble or as nothing. `Pitch.kt` listens for a voice at the narrator's height; if there is none it is said again, at last going on from a sentence of hers (`big_lead.txt`).
 5. With `ear.onnx` beside it, the voice hears itself (`Ear.kt`). The network writes down the sounds of the sentence; a word is wrong when another vowel, a missing or an extra ezafe fits them clearly better
    than what should be said. Only that word is said again: its place (from the letters' places in what was heard, one frame more on each side) is emptied and filled in 2 rounds, with 3 seconds of the
-   sentence in view on each side. At most four times; the take with the least wrong stays. A foreign word or a name that the reader got wrong is *not* caught: the checker only knows what the voice was told.
+   sentence in view on each side. At most twice; the take with the least wrong stays. A foreign word or a name that the reader got wrong is *not* caught: the checker only knows what the voice was told.
 
-Of 1,000 words of four novels, given the right vowels, the voice says 5.9 wrongly, with the checker 1.5; two people reading a magazine aloud: 4.9 (counted when this network and a second one both hear it, three takes; as this one also chooses, the 1.5 may be up to 1 too low).
-It adds about an eighth to the voice's own work, and the listening itself: 0.45 seconds for one of speech on a laptop's 4 cores.
+Of 1,000 words of four novels, given the right vowels, the voice says 5.9 wrongly, with the checker 2.4; two people reading a magazine aloud: 4.9 (counted when this network and a second one both hear it, three takes; as this one also chooses, the 2.4 may be up to 1 too low).
+A real listener (Gemini 4 Helium) hears it too: 17 faulty words of 638 instead of 23. A book takes 43 % longer with it. On the phone it works only where there are 6 GB of memory or more (`Maker.kt`): with it the app takes 1.5 GB at work and 1.8 GB at most, without it 1.2.
 
 In 448 words of a novel and a story with 73 ezafes, heard by a speech recogniser that errs in about 2 words of 100: 13 words wrong with this voice, 34 with the older one (the mistakes of the reader are in both).
 The files (905 MB, or 450 MB in 4 bits; the sound half 87 MB) have no public place yet: ask the maintainer.

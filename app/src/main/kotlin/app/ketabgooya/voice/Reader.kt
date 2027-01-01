@@ -14,9 +14,8 @@ class Reader(dir: File, threads: Int) : AutoCloseable {
   /** A written word and how it is said. */
   data class Word(val written: String, val said: String)
 
-  /** One reader, or two that are asked together: they doubt at different places, and the mean of their odds is right more often than either. */
-  private val models = listOf("reader", "reader2").filter { it == "reader" || File(dir, "$it.onnx").exists() }
-    .map { Onnx.session(File(dir, "$it.onnx"), threads) to WordPieces(File(dir, "${it}_tokens.txt")) }
+  private val model = Onnx.session(File(dir, "reader.onnx"), threads)
+  private val pieces = WordPieces(File(dir, "reader_tokens.txt"))
   private val lists = WordLists(File(dir, "reader_words.txt"))
 
   /**
@@ -120,18 +119,16 @@ class Reader(dir: File, threads: Int) : AutoCloseable {
         letter += i.toLong()
       }
     }
-    return models.map { (model, pieces) ->
-      val (ids, piece) = pieces.of(text)
-      val feed = mapOf("bytes" to bytes.toLongArray(), "letter" to letter.toLongArray(), "pieces" to ids, "piece" to piece).mapValues { (_, v) -> Onnx.longs(v, 1, v.size.toLong()) }
-      try {
-        model.run(feed).use { it.tensor("odds").toFloats() }
-      } finally {
-        feed.values.forEach { it.close() }
-      }
-    }.reduce { a, b -> FloatArray(a.size) { (a[it] + b[it]) / 2 } }
+    val (ids, piece) = pieces.of(text)
+    val feed = mapOf("bytes" to bytes.toLongArray(), "letter" to letter.toLongArray(), "pieces" to ids, "piece" to piece).mapValues { (_, v) -> Onnx.longs(v, 1, v.size.toLong()) }
+    try {
+      return model.run(feed).use { it.tensor("odds").toFloats() }
+    } finally {
+      feed.values.forEach { it.close() }
+    }
   }
 
-  override fun close() = models.forEach { (model, _) -> model.close() }
+  override fun close() = model.close()
 
   companion object {
     const val SIGNS = 24
@@ -168,26 +165,19 @@ class Reader(dir: File, threads: Int) : AutoCloseable {
   }
 }
 
-/**
- * The word pieces of the language model inside the reader. TookaBERT's list goes on, after an empty line, with its joints (a BPE): the neighbours that come first there are joined first. FaBERT's
- * has no joints: the longest piece that fits is cut off the word, then off what is left of it.
- */
+/** The word pieces of the language model inside the reader (FaBERT): the longest piece that fits is cut off the word, then off what is left of it. */
 class WordPieces(file: File) {
   private val ids = HashMap<String, Int>(100_000)
-  private val order = HashMap<String, Int>(100_000)
 
   init {
-    file.useLines { lines ->
-      var merges = false
-      for (line in lines) if (line.isEmpty()) merges = true else if (merges) order[line] = order.size else ids[line] = ids.size
-    }
+    file.useLines { lines -> lines.filter { it.isNotEmpty() }.forEach { ids[it] = ids.size } }
   }
 
-  /** The numbers of the pieces of [text], and for every character the piece it is in. */
-  fun of(text: String) = if (order.isEmpty()) cut(text) else joined(text)
-
-  /** Every mark stands alone; inside a word the half space is the letter ڸ, and a piece that does not begin it has ## before it. */
-  private fun cut(text: String): Pair<LongArray, LongArray> {
+  /**
+   * The numbers of the pieces of [text], and for every character the piece it is in. Every mark stands alone; inside a word the half space is the letter ڸ, and a piece that does not begin
+   * the word has ## before it.
+   */
+  fun of(text: String): Pair<LongArray, LongArray> {
     val out = arrayListOf(ids.getValue("[CLS]").toLong())
     val piece = LongArray(text.length)
     var from = 0
@@ -217,46 +207,4 @@ class WordPieces(file: File) {
   private fun part(word: String, a: Int, b: Int) = (if (a > 0) "##" else "") + word.substring(a, b)
 
   private fun isMark(c: Char) = c in '!'..'/' || c in ':'..'@' || c in '['..'`' || c in '{'..'~' || c.category.code.startsWith("P")
-
-  private fun joined(text: String): Pair<LongArray, LongArray> {
-    val out = arrayListOf(START)
-    val piece = LongArray(text.length)
-    var from = 0
-    while (from < text.length) {
-      var to = from + 1
-      while (to < text.length && text[to] != ' ') to++
-      val space = text[from] == ' '
-      val at = ArrayList<Int>()  // the character that each sign of the word comes from; the space before a word is a part of it
-      val signs = ArrayList<String>()
-      if (!space) { signs += SPACE; at += -1 }
-      for (i in from until to) {
-        val s = when (text[i]) { ' ' -> SPACE; '…' -> "..."; 'ؤ' -> "و"; 'أ', 'إ' -> "ا"; else -> text[i].toString() }
-        for (c in s) { signs += c.toString(); at += i }
-      }
-      join(signs)
-      var k = 0
-      for (s in signs) {
-        for (n in s.indices) at[k++].let { if (it >= 0) piece[it] = out.size.toLong() }
-        out += (ids[s] ?: UNKNOWN).toLong()
-      }
-      from = to
-    }
-    out += END
-    return out.toLongArray() to piece
-  }
-
-  private fun join(signs: ArrayList<String>) {
-    while (true) {
-      val best = (0 until signs.lastIndex).minByOrNull { order["${signs[it]} ${signs[it + 1]}"] ?: Int.MAX_VALUE } ?: return
-      if ("${signs[best]} ${signs[best + 1]}" !in order) return
-      signs[best] += signs.removeAt(best + 1)
-    }
-  }
-
-  private companion object {
-    const val SPACE = "▁"
-    const val UNKNOWN = 1
-    const val START = 2L
-    const val END = 3L
-  }
 }

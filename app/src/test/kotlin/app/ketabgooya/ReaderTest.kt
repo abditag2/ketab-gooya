@@ -35,7 +35,7 @@ class ReaderTest {
   /** The pieces of FaBERT, as its own program cuts them. */
   @Test fun theLongestPieceComesFirst() {
     val pieces = listOf("[PAD]", "[UNK]", "[CLS]", "[SEP]", "نمیڸخوام", "نمی", "کتابڸهای", "کتاب", "##ش", "را", "؛", "«", "»", "…", "سالی", "##زب", "##ری")
-    val file = File.createTempFile("pieces", ".txt").apply { writeText(pieces.joinToString("\n") + "\n\n"); deleteOnExit() }
+    val file = File.createTempFile("pieces", ".txt").apply { writeText(pieces.joinToString("\n")); deleteOnExit() }
     val text = "«نمی‌خوام کتاب‌هایش» را؛ سالیزبری ژ…"
     val (ids, piece) = WordPieces(file).of(text)
     assertEquals(listOf("[CLS]", "«", "نمیڸخوام", "کتابڸهای", "##ش", "»", "را", "؛", "سالی", "##زب", "##ری", "[UNK]", "…", "[SEP]"), ids.map { pieces[it.toInt()] })
