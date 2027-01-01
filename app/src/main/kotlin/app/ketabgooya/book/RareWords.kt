@@ -17,6 +17,7 @@ object RareWords {
   private const val AROUND = 100  // letters before and after a sentence that the vowel reader sees too
 
   private val WORD = Regex("[\\u0621-\\u063A\\u0641-\\u0652\\u0670-\\u06D3\\u200c]+")
+  private val PARTS = Regex("\u200c(?:ال.*)?")  // رئیس‌الوزرا is one word: its end alone is no name
   private val VOWELS = '\u064b'..'\u0652'  // a word that has them needs no question
   private val ENDINGS = "هایی هایم هایت هایش هایمان هایتان هایشان های ها ام ات اش ای اند ایم اید مان تان شان ترین ی م ت ش ند ید یم که".split(' ')
   private val BEGINNINGS = listOf("نمی", "می", "بی", "ب", "ن")
@@ -36,7 +37,7 @@ object RareWords {
     val at = LinkedHashMap<String, MutableList<Int>>()
     val rare = HashMap<String, Boolean>()
     paragraphs.forEachIndexed { i, p ->
-      for (m in WORD.findAll(p)) if (Readings.letters(m.value) !in known && m.value.count { it in VOWELS } < 2) for (part in m.value.split('\u200c')) {
+      for (m in WORD.findAll(p)) if (Readings.letters(m.value) !in known && m.value.count { it in VOWELS } < 2) for (part in m.value.split(PARTS)) {
         val w = Readings.letters(part)
         if (rare.getOrPut(w) { w.length in 3..20 && w !in known && w !in ENDINGS && !derived(w, known) }) at.getOrPut(w) { mutableListOf() } += i
       }

@@ -25,6 +25,7 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import app.ketabgooya.book.Chapter
 import app.ketabgooya.book.Draft
+import app.ketabgooya.book.Gaps
 import app.ketabgooya.book.OneSound
 import app.ketabgooya.book.PdfBook
 import app.ketabgooya.book.SpeechText
@@ -201,7 +202,8 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
           continue
         }
         if (pdf == null) {
-          draft.add(TurnedLetters.mend(if (book.kind == "epub") TextFiles.epub(source) else TextFiles.txt(source.readBytes()), Models.dir(applicationContext)), 0, true)
+          val parts = if (book.kind == "epub") TextFiles.epub(source) else TextFiles.txt(source.readBytes())
+          draft.add(Gaps.mend(TurnedLetters.mend(parts, Models.dir(applicationContext)), Models.dir(applicationContext)), 0, true)
         } else {
           val more = pdf.read(draft, { models ?: PdfBook.models(Models.dir(applicationContext), Models.threads).also { models = it } }) { done, total ->
             pages = total

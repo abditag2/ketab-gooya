@@ -1,6 +1,7 @@
 package app.ketabgooya
 
 import app.ketabgooya.book.Gaps
+import app.ketabgooya.book.Part
 import org.junit.Assert.assertEquals
 import org.junit.Assume.assumeTrue
 import org.junit.Test
@@ -38,6 +39,12 @@ class GapsTest {
   @Test fun englishAndNumbersAreLeftAlone() {
     val s = "نوشته بود: in which case it would not listen to him, and it would be different from it. سال ۱۳۶۱ با ۲۵۰ صفحه چاپ شد."
     mend(s to s)
+  }
+
+  @Test fun aBookThatCameAsTextIsMendedToo() {
+    assumeTrue(File("src/main/assets/models/gaps.onnx").exists())
+    val parts = Gaps.mend(listOf(Part.Title("فصل اول"), Part.Paragraph("باو گفتم که بخانه برمیگردم و او هم میخندید.")), File("src/main/assets/models"))
+    assertEquals(listOf("فصل اول", "به او گفتم که به خانه برمی\u200cگردم و او هم می\u200cخندید."), parts.map { it.text })
   }
 
   /** Longer than what the network sees at once. */

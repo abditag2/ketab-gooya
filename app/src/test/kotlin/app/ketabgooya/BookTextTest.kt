@@ -204,6 +204,18 @@ class BookTextTest {
     assertEquals(1, FrontMatter.end(listOf(listOf(Part.Paragraph("چراغ‌های بندر")), page), false))
   }
 
+  @Test fun aListOfChaptersIsNoText() {
+    val list = (1..9).map { Part.Paragraph("فصل $it: روابط آنان با همسایگان و پیامدهای آن برای مردم شهرهای دور ............ ${it * 20}") }
+    val text = listOf(Part.Paragraph("صبح بود. مرد از خانه بیرون آمد. باد می‌آمد. هیچ‌کس در کوچه نبود. ".repeat(8)))
+    assertEquals(1, FrontMatter.end(listOf(list, text), true))
+  }
+
+  @Test fun anOldPageHasFewFullStops() {
+    val old = Part.Paragraph("چونکه نهر بکلی خشک می‌شود آب چاه می‌کشند به چهار ذرع عمق و مردم مطمئن نشوند که خود صاحب آب و ملک‌اند و ولات و شیوخ ".repeat(5))
+    val list = Part.Paragraph((1..20).joinToString(" ") { "فصل سفر به شهری دور ${it * 7}" })
+    assertEquals(1, FrontMatter.end(listOf(listOf(list), listOf(old)), false))
+  }
+
   @Test fun withoutHeadingsTheFirstPartsAreShort() {
     val c = Chapters.of(List(100) { Part.Paragraph("متن ".repeat(100)) })
     assertTrue(c[0].letters <= 6000 && c[1].letters in 6001..12_000 && c[2].letters > 12_000)

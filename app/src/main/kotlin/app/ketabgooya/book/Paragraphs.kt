@@ -20,6 +20,7 @@ object Paragraphs {
       val body = text(p).filter { it.role == Role.BODY }
       partHeadings(body)
       quotations(body)
+      besidePictures(body)
       val first = text(p).firstOrNull() ?: continue  // a page of pictures does not end a sentence
       val last = before?.let { text(it).last() }
       if (last != null && first.role == Role.BODY && last.role == Role.BODY) {
@@ -79,6 +80,24 @@ object Paragraphs {
       // paragraphs of one line, as in talk, stop anywhere; the lines of a quotation all go to its edge
       if (full.dropLast(1).count { it } < 0.6 * (block.size - 1)) continue
       for (i in 1 until block.size) block[i].start = !full[i - 1] || SAID.containsMatchIn(block[i - 1].text)
+    }
+  }
+
+  /** Beside a picture every line stops far from the edge of the page, and all at the same place: there it is full, and the next one goes on, unless it is set in. */
+  private fun besidePictures(l: List<Line>) {
+    if (l.size < 5) return
+    val height = median(l.map { (it.box[3] - it.box[1]).toDouble() })
+    val left = left(l)
+    val right = l.maxOf { it.box[2] }
+    var from = 0
+    while (from < l.size) {
+      var to = from + 1
+      while (to < l.size && abs(l[to].box[0] - l[from].box[0]) < 0.4 * height) to++
+      val block = l.subList(from, to)
+      if (block.size >= 4 && block[0].box[0] - left > 3 * height && right - block.maxOf { it.box[2] } < 0.6 * height) {
+        for (i in from + 1..minOf(to, l.size - 1)) l[i].start = right - l[i].box[2] > 0.6 * height || SAID.containsMatchIn(l[i - 1].text)
+      }
+      from = to
     }
   }
 

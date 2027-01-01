@@ -59,10 +59,7 @@ class PdfBook(private val pdf: File, workDir: File, models: File) : AutoCloseabl
     return true
   }
 
-  private fun mended(p: Part): Part {
-    val g = gaps.value ?: return p
-    return if (p is Part.Title) Part.Title(g.mend(p.text)) else Part.Paragraph(g.mend(p.text))
-  }
+  private fun mended(p: Part): Part = gaps.value?.mend(p) ?: p
 
   override fun close() {
     if (gaps.isInitialized()) gaps.value?.close()

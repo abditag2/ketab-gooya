@@ -39,6 +39,8 @@ class Gaps(file: File, threads: Int) : AutoCloseable {
     return Print(kind.toIntArray(), gap.toIntArray(), at.toIntArray())
   }
 
+  fun mend(p: Part): Part = if (p is Part.Title) Part.Title(mend(p.text)) else Part.Paragraph(mend(p.text))
+
   /** [text] with the gaps between its words put right. */
   fun mend(text: String): String {
     val t = Normalizer.normalize(text, Normalizer.Form.NFC)
@@ -92,17 +94,23 @@ class Gaps(file: File, threads: Int) : AutoCloseable {
 
   override fun close() = net.close()
 
-  private companion object {
-    const val HALF = '\u200c'
-    const val NONE = 0
-    const val HALVED = 1
-    const val SPACE = 2
-    val WRITTEN = listOf("", "\u200c", " ", "ه ")
-    const val WIDTH = 512
-    const val LAP = 96
-    const val SURE = 0.5f
-    val MARKS = '\u064b'..'\u065f'
-    const val UNSEEN = "\u0670\u0640\u200b\u200d\u200e\u200f\u202a\u202b\u202c\u202d\u202e\ufeff"
-    val FOLD = mapOf('ي' to 'ی', 'ى' to 'ی', 'ك' to 'ک', '?' to '؟', ',' to '،', ';' to '؛', '–' to '-', '—' to '-', '“' to '«', '”' to '»', '"' to '«', '[' to '(', ']' to ')')
+  companion object {
+    /** A book that came as text: old ones are typed as they were printed («باو», «میشد»), and in some PDFs turned into text words run together. [models] may lack the network. */
+    fun mend(parts: List<Part>, models: File): List<Part> {
+      val file = File(models, "gaps.onnx")
+      return if (file.exists()) Gaps(file, 2).use { g -> parts.map(g::mend) } else parts
+    }
+
+    private const val HALF = '\u200c'
+    private const val NONE = 0
+    private const val HALVED = 1
+    private const val SPACE = 2
+    private val WRITTEN = listOf("", "\u200c", " ", "ه ")
+    private const val WIDTH = 512
+    private const val LAP = 96
+    private const val SURE = 0.5f
+    private val MARKS = '\u064b'..'\u065f'
+    private const val UNSEEN = "\u0670\u0640\u200b\u200d\u200e\u200f\u202a\u202b\u202c\u202d\u202e\ufeff"
+    private val FOLD = mapOf('ي' to 'ی', 'ى' to 'ی', 'ك' to 'ک', '?' to '؟', ',' to '،', ';' to '؛', '–' to '-', '—' to '-', '“' to '«', '”' to '»', '"' to '«', '[' to '(', ']' to ')')
   }
 }

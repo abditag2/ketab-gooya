@@ -5,6 +5,7 @@ import android.content.Assets
 import android.content.Context
 import app.ketabgooya.book.Draft
 import app.ketabgooya.book.Epub
+import app.ketabgooya.book.Gaps
 import app.ketabgooya.book.OneSound
 import app.ketabgooya.book.PdfBook
 import app.ketabgooya.book.SpeechText
@@ -113,7 +114,7 @@ private fun make(kind: String, source: File, folder: File, assets: File, threads
     }
     if (draft.complete) break
     if (pdf == null) {
-      draft.add(TurnedLetters.mend(if (kind == "epub") TextFiles.epub(source) else TextFiles.txt(source.readBytes()), models), 0, true)
+      draft.add(Gaps.mend(TurnedLetters.mend(if (kind == "epub") TextFiles.epub(source) else TextFiles.txt(source.readBytes()), models), models), 0, true)
       read = 1.0
       known = 1.0
     } else {
