@@ -54,4 +54,25 @@ class WordListsTest {
     for (t in listOf("او و نه من", "کسی و نه چیزی", "سی و نهصد", "تله\u200cها", "تله\u200cای", "تله\u200cموش", "قتله\u200cگاه")) assertArrayEquals(t, IntArray(t.length) { 9 }, mended(t))
     assertArrayEquals(intArrayOf(11, 9, 9), at("تله\u200cفیلم", "تله"))
   }
+
+  /** [signs]: one for each letter, as the reader gave them; what stands between the letters has none. */
+  private fun settled(text: String, vararg signs: Int): List<Int> {
+    val at = text.indices.filter { text[it].isLetter() }
+    return IntArray(text.length).also { s -> at.forEachIndexed { k, i -> s[i] = signs[k] }; Certain.mend(text, s) }.let { s -> at.map { s[it] } }
+  }
+
+  @Test fun noEzafeStandsBeforeAVerb() {
+    assertEquals(listOf(10, 8, 12, 0, 8) + listOf(8, 1), settled("تغییر را", 10, 8, 12, 0, 11, 8, 1))  // taqyir-e rA
+    assertEquals(listOf(12, 9, 12, 8, 4, 13, 6, 8), settled("سیاسی بود", 12, 9, 12, 12, 11, 13, 6, 8).let { it.take(3) + it.drop(3) })  // siyAsiy-e bud
+    assertEquals(listOf(12, 9, 8, 12, 4, 10, 8, 8), settled("کتاب می\u200cکرد", 12, 9, 11, 12, 4, 10, 8, 8))
+    for ((t, s) in listOf("مرد میان" to intArrayOf(10, 8, 11, 12, 9, 0, 8), "مرد بزرگ" to intArrayOf(10, 8, 11, 13, 13, 8, 8), "مرد، را" to intArrayOf(10, 8, 11, 8, 1), "خانه\u200cی که" to intArrayOf(9, 0, 8, 3, 11, 8, 3)))
+      assertEquals(t, s.toList(), settled(t, *s))
+  }
+
+  @Test fun theArticleLosesItsLBeforeLettersOfTheSun() {
+    assertEquals(listOf(10, 8, 13, 0, 0, 18, 17, 0, 8), settled("عبدالرزاق", 10, 8, 13, 0, 8, 10, 17, 0, 8))
+    assertEquals(listOf(5, 0, 18, 12, 0, 8), settled("الرشید", 5, 8, 10, 12, 0, 8))
+    for ((t, s) in listOf("سالروز" to intArrayOf(8, 1, 8, 8, 6, 8), "التماس" to intArrayOf(11, 8, 11, 8, 1, 8), "عبدالکریم" to intArrayOf(10, 8, 13, 0, 8, 10, 12, 0, 8)))
+      assertEquals(t, s.toList(), settled(t, *s))
+  }
 }

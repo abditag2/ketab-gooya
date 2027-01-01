@@ -61,6 +61,8 @@ object StandardText {
   private val wide = Regex("[\\u00a0\\u1680\\u2000-\\u200a\\u202f\\u205f\\u3000\\t\\r\\n\\u000b\\u000c\\u2028\\u2029]+")
   private val softHyphen = Regex("[\\u00ac\\u00ad](?=[\\p{L}\\p{N}_])")  // stands for the half space in many old Word files
   private val unseen = Regex("[\\u0640\\u200b\\u200d-\\u200f\\u202a-\\u202e\\u2060-\\u2069\\ufeff]")
+  private val added = Regex("\\[ ?(?=[^\\[\\]]*$L)([^\\[\\]()«».!؟؛:]{1,40}?) ?\\]")  // `جز او [کسی] آن را`: a word that the translator has added is read with the others
+  private val oldT = Regex("(?<=ا)ة|(?<=(?:صل|زک|حی|مشک))وة")  // ولاة, زکوة: a t, not the silent ه of `خانة تو`
   private val oldYe = Regex("ة(?:\\u0654|(?= (?!ال)))")  // `خونة تو`, as old books print `خونه‌ی تو`; not `دایرة المعارف`
   private val arabicT = Regex("ة(?= ?ال)")
   private val heYe = Regex("[ۀۂ]|[هەہھ]\\u0654")
@@ -78,6 +80,7 @@ object StandardText {
   private val latin = Regex("[A-Za-z][A-Za-z']*(?:-[A-Za-z]+)*[0-9]*")
   private val minus = Regex("(?<![${LETTERS}0-9)]) *-(?=$D)")
   private val whole = Regex("$D+")
+  private val longDash = Regex("(?<=[\\u0620-\\u06d3\\u064b-\\u0652»)])[–—―⸺]+(?=[\\u0620-\\u06d3«(])")  // `چهارم–پنجم`; the short one is a hyphen: علمی-تخیلی
   private val dash = Regex("(?<= |^)ـ+|ـ+(?= |$)|(?<=[اآأإءدذرزژوؤة»)0-9])ـ+")  // `بود ـ مثلا`, `بودـمثلا`: the long dash of print; after the other letters it only stretches a word
   private val stretched = Regex("([$LETTERS])\\1\\1+")  // سلاااام
   private val looseSigns = Regex("(?<![$LETTERS])[$SIGNS]+|(?<=[$SIGNS]{2})[$SIGNS]+")
@@ -145,7 +148,7 @@ object StandardText {
     Regex("(?<=[$LETTERS])-(?=[$LETTERS])") to HALF,  // a hyphen inside a word: علمی-تخیلی
     Regex("([«(]) +") to "$1", Regex(" +([.،؛:!؟…»)])") to "$1",
     Regex("\\.{2,}|…[.…]+") to "…", Regex("[!؟]*؟[!؟]*") to "؟", Regex("([.،؛:!])\\1+") to "$1",
-    Regex("[،؛:]+(?=[.!؟…])|(?<=[.!؟…])[،؛:]+") to "", Regex("[«(][ .،؛:\\-]*[»)]") to " ",
+    Regex("[،؛:]+(?=[.!؟…])|(?<=[.!؟…])[،؛:]+") to "", Regex("[«(][ .،؛:…\\-]*[»)]") to " ",
     Regex("(?<![$LETTERS$SIGNS$HALF])و ?،") to "و",  // «و، بر این اساس، …» is said in one go
     Regex("([.،؛:!؟…»)])(?=[$LETTERS«(])") to "$1 ", Regex("(?<=[$LETTERS$SIGNS])([«(])") to " $1",
     Regex("(?<![$LETTERS$SIGNS$HALF])(ن?می)[ $HALF]+(?=$L)") to "$1$HALF",
@@ -163,7 +166,7 @@ object StandardText {
   }
 
   fun of(text: String): String {
-    var s = url.replace(wide.replace(text, " "), " ")
+    var s = longDash.replace(url.replace(wide.replace(text, " "), " "), " - ")
     s = raised.replace(s, "")
     s = buildString { for (c in s) said[c].let { if (it == null) append(c) else append(" $it ") } }  // before NFKC, which would take ½ apart
     s = Normalizer.normalize(s.replace('…', '\ue000'), Normalizer.Form.NFKC).replace('\ue000', '…')
@@ -172,6 +175,8 @@ object StandardText {
     s = softHyphen.replace(s, HALF)
     s = dash.replace(s, " - ")
     s = unseen.replace(s, "")
+    s = added.replace(s, "$1")
+    s = oldT.replace(s) { if (it.value == "ة") "ت" else "ات" }
     s = oldYe.replace(s, "ه${HALF}ی")
     s = arabicT.replace(s, "ت")
     s = heYe.replace(s, "ه${HALF}ی")

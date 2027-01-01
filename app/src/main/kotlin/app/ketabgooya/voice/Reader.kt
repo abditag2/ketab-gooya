@@ -83,6 +83,7 @@ class Reader(dir: File, threads: Int) : AutoCloseable {
       val reading = known[name(whole, at)] ?: continue
       Readings.settle(reading, Readings.joined(whole, at.last())) { k, s -> odds[at[k] * SIGNS + s] }.forEachIndexed { k, s -> signs[at[k]] = s }
     }
+    Certain.mend(whole, signs)
     val pauses = breath?.pauses(whole, ::run).orEmpty().filterKeys { it > start.length && it <= start.length + text.length }.mapKeys { it.key - start.length }
     return Read(text, signs.copyOfRange(start.length, start.length + text.length), pauses).also { last = asked to it }
   }
@@ -100,7 +101,6 @@ class Reader(dir: File, threads: Int) : AutoCloseable {
         signs[at[at.size - 2]]--  // نوشته‌م is neveStam
       from = to + 1
     }
-    Certain.mend(text, signs)
     return signs
   }
 
