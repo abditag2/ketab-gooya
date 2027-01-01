@@ -16,7 +16,7 @@ class WordLists(file: File) {
 
   /** The signs of [word] (letters only, see [letters]), better than the reader's own [signs] if the lists know better. [odds]: for each letter the logarithms of all signs. */
   fun better(word: String, signs: IntArray, odds: (letter: Int, sign: Int) -> Float): IntArray {
-    val times = find(word)?.first ?: 0
+    val times = times(word)
     if (times >= WELL_KNOWN || word.length < 2 || word.startsWith("می") || word.startsWith("نمی")) return signs  // the reader knows its verbs
     val options = options(word, signs)
     if (options.isEmpty() || options.any { it.contentEquals(signs) }) return signs
@@ -25,12 +25,18 @@ class WordLists(file: File) {
     return if (times < HARDLY_KNOWN || sure(signs) - sure(best) <= POSSIBLE) best else signs
   }
 
+  /** How often the reader's lessons have [word]. */
+  fun times(word: String) = find(word)?.first ?: 0
+
+  /** Is [word] in the lessons or the lists, as it is or with an ending? */
+  fun knows(word: String) = times(word) > 0 || options(word, IntArray(word.length) { 8 }).isNotEmpty()
+
   private val total = ln((find("#")?.first ?: 1).toDouble())
 
   /** [text] with a space or half space where words have lost it (پنجاهونهم): only in a word that nobody knows, and only between words that the reader knows well. Those in [whole] stay. */
   fun apart(text: String, whole: Set<String> = emptySet()): String = text.split(' ').joinToString(" ") { written ->
     val word = String(written.filter(::isLetter).map(::fold).toCharArray())
-    val parts = if (word.length > 5 && word !in whole && HALF !in written && (find(word)?.first ?: 0) == 0 && options(word, IntArray(word.length) { 8 }).isEmpty()) parts(word) else emptyList()
+    val parts = if (word.length < 6 || word in whole || HALF in written || knows(word)) emptyList() else number(word).ifEmpty { parts(word) }
     val cuts = HashMap<Int, String>()
     var at = 0
     for ((a, b) in parts.zipWithNext()) {
@@ -46,11 +52,14 @@ class WordLists(file: File) {
     }
   }
 
+  /** The parts of a number in one piece (سیونهم), or none. */
+  private fun number(word: String) = NUMBER.matchEntire(word)?.groupValues?.let { (_, tens, more, last) -> listOf(tens) + (if (more.isEmpty()) emptyList() else listOf("و", more)) + "و" + last }.orEmpty()
+
   /** The likeliest parts of a joined [word], at most four, or none. */
   private fun parts(word: String): List<String> {
     val known = HashMap<String, Double?>()
     fun worth(part: String) = known.getOrPut(part) {
-      val times = find(part)?.first ?: 0
+      val times = times(part)
       if (if (part in SMALL) part !in ENDS && times < PART else part.length < 3 || times < PART) null
       else ln(max(times, 20).toDouble()) - total - if (part.length > 2) 0 else 2
     }
@@ -135,6 +144,8 @@ class WordLists(file: File) {
     private val SMALL = "ات از اش ام اند ای ایم بر به بی تا تر ته در ده را رو سر سی مو می نمی نه ها های هایی هم و پا که گه ی".split(' ').toSet()  // short words that can be a part
     private val ENDS = "ات اش ام اند ای ایم تر ها های هایی ی".split(' ').toSet()  // never the first part
     private val PREPOSITIONS = setOf("به", "از", "در", "بر", "تا")
+    private val TENS = "بیست|سی|چهل|پنجاه|شصت|هفتاد|هشتاد|نود|صد|دویست|سیصد|چهارصد|پانصد|ششصد|هفتصد|هشتصد|نهصد|هزار"
+    private val NUMBER = Regex("($TENS)(?:و($TENS))?و((?:یک|دو|سه|چهار|پنج|شش|شیش|هفت|هشت|نه|$TENS|سو|ده)(?:م|مین)?)")
     private val BEGINNINGS = listOf("نمی", "می", "ب", "ن")
 
     /** Is [c] a letter as the lists count them? */

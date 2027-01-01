@@ -8,6 +8,7 @@ import app.ketabgooya.book.Epub
 import app.ketabgooya.book.PdfBook
 import app.ketabgooya.book.SpeechText
 import app.ketabgooya.book.TextFiles
+import app.ketabgooya.book.TurnedLetters
 import app.ketabgooya.voice.Breaths
 import app.ketabgooya.voice.EnglishPhonemizer
 import app.ketabgooya.voice.FrontEnd
@@ -111,7 +112,7 @@ private fun make(kind: String, source: File, folder: File, assets: File, threads
     }
     if (draft.complete) break
     if (pdf == null) {
-      draft.add(if (kind == "epub") TextFiles.epub(source) else TextFiles.txt(source.readBytes()), 0, true)
+      draft.add(TurnedLetters.mend(if (kind == "epub") TextFiles.epub(source) else TextFiles.txt(source.readBytes()), models), 0, true)
       read = 1.0
       known = 1.0
     } else {

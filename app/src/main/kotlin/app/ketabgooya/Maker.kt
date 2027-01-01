@@ -29,6 +29,7 @@ import app.ketabgooya.book.PdfBook
 import app.ketabgooya.book.SpeechText
 import app.ketabgooya.book.SpeechText.persianDigits
 import app.ketabgooya.book.TextFiles
+import app.ketabgooya.book.TurnedLetters
 import app.ketabgooya.voice.Breaths
 import app.ketabgooya.voice.EnglishPhonemizer
 import app.ketabgooya.voice.FrontEnd
@@ -196,7 +197,7 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
           continue
         }
         if (pdf == null) {
-          draft.add(if (book.kind == "epub") TextFiles.epub(source) else TextFiles.txt(source.readBytes()), 0, true)
+          draft.add(TurnedLetters.mend(if (book.kind == "epub") TextFiles.epub(source) else TextFiles.txt(source.readBytes()), Models.dir(applicationContext)), 0, true)
         } else {
           val more = pdf.read(draft, { models ?: PdfBook.models(Models.dir(applicationContext), Models.threads).also { models = it } }) { done, total ->
             pages = total
