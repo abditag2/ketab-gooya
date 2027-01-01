@@ -59,11 +59,12 @@
     places = words.map((w) => { const r = w.getBoundingClientRect(); return { x: r.left + r.width / 2 - box.left, y: r.top + r.height / 2 - box.top }; });
     const small = width < 700;
     const gap = small ? 9 : 10;
-    const many = small ? 1 : Math.max(3, Math.ceil(width / 378) | 1);
-    const unit = (small ? Math.min(296, width - 64) : 320) / 8;
-    const wall = small ? 14 : 40;  // from the water to where the curve begins
     const top = text.top - box.top;
     const bottom = text.bottom - box.top;
+    const low = small ? .38 : 1;  // from the water to where the curve begins, in units
+    const unit = Math.max(8, Math.min((small ? Math.min(296, width - 64) : 320) / 8, (top - 10) / (3.71 + low)));  // smaller arches where there is little room above the sentence
+    const wall = low * unit;
+    const many = Math.ceil(width / unit / 9.45) | 1;
     const place = (x, y) => {  // 5: in a lit arch, 6: in its reflection, 0: in the dark
       const up = y <= top ? top - y : y - bottom;
       const drift = y <= top ? 0 : Math.sin(y * .5) * up * .04;  // the water breaks the picture a little
@@ -167,11 +168,11 @@
     said(-1);
     voice.currentTime = 0;
     get("listen").classList.add("on");
-    get("playword").textContent = "بس است";
+    get("playword").textContent = "بسه";
     voice.play().catch(end);
   });
 
-  // ---- three small pictures: a page, a page that turns into sound, sound
+  // ---- three small pictures: a page, a page that turns into sound, sound. Beside each stands the window of the book
 
   const steps = [...document.querySelectorAll("[data-step]")].map((c) => ({ canvas: c, kind: Number(c.dataset.step), paint: c.getContext("2d") }));
 
@@ -279,16 +280,23 @@
     strings.forEach((s, k) => { const far = Math.abs(s.y - y); if (far < 60) pluck(k, e.clientX - canvas.getBoundingClientRect().left, 4 * (1 - far / 60)); });
   });
 
-  let size = 0;
-  new ResizeObserver(() => { if (innerWidth !== size || !strings.length) { size = innerWidth; lay(); } }).observe(get("page"));
+  new ResizeObserver(lay).observe(get("page"));
   document.fonts.ready.then(lay);
 
   window.landing = (show) => {
     if (show === shown) return;
     shown = show;
     get("landing").hidden = !show;
-    if (!show) { voice.pause(); end(); return; }
+    if (!show) {
+      voice.pause();
+      end();
+      said(-1);  // as new, for the next time
+      get("playword").textContent = "گوش کنید";
+      return;
+    }
     lay();
+    const windows = [EMPTY, windowOf("شازده کوچولو", .45), windowOf("شازده کوچولو", 1, true)];
+    document.querySelectorAll(".step i").forEach((i, k) => { i.innerHTML = windows[k]; });
     for (const s of steps) picture(s, 900);
     if (!still) strings.forEach((_, k) => setTimeout(() => pluck(k, width * (.92 - .05 * k), 5), 350 + k * 70));  // the first sound of the page
     wake();

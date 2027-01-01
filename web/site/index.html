@@ -12,13 +12,14 @@
 </head>
 <body>
 <div id="landing" hidden>
-  <header class="bar"><p class="brand"><img src="icon.svg" alt="" width="28" height="28">کتاب گویا</p></header>
+  <header class="bar"><a id="books" href="#" hidden>کتاب‌ها</a><p class="brand"><img src="icon.svg" alt="" width="28" height="28">کتاب گویا</p></header>
   <section class="hero">
     <div class="wide">
-      <h1>کتابتون رو گوش کنید.</h1>
+      <h1 tabindex="-1">کتابتون رو گوش کنید.</h1>
       <div class="lead">
-        <p>کتاب فارسی‌تون رو بفرستید تا فصل‌به‌فصل، با صدایی طبیعی براتون بخونیم.</p>
+        <p>کتاب فارسی‌تون رو بفرستید تا کامپیوتر، با یه صدای طبیعی، رایگان براتون بخوندش.</p>
         <button id="begin" type="button">کتابم رو می‌فرستم</button>
+        <p id="elsewhere" class="small" hidden>قبلاً کتاب فرستادید؟ این صفحه الان داخل یه برنامه‌ی دیگه باز شده. توی Chrome یا Safari بازش کنید تا کتاب‌هاتون رو ببینید.</p>
       </div>
       <div id="page">
         <canvas id="strings" aria-hidden="true"></canvas>
@@ -35,27 +36,29 @@
     <h2>از کاغذ تا صدا</h2>
     <ol>
       <li>
-        <canvas data-step="0" aria-hidden="true"></canvas>
+        <div class="step"><i></i><canvas data-step="0" aria-hidden="true"></canvas></div>
         <h3>بفرستید</h3>
-        <p>PDF، EPUB یا متن ساده، به فارسی. کتاب اسکن‌شده هم می‌شه. کتابی دم دستتون نیست؟ از کتاب‌های نمونه بردارید. دفعه‌ی اول با حساب گوگل وارد بشید.</p>
+        <p>PDF،&rlm; EPUB یا متن ساده، به فارسی. کتاب اسکن‌شده هم می‌شه. کتابی دم دستتون نیست؟ از کتاب‌های نمونه بردارید. دفعه‌ی اول با حساب گوگل وارد بشید.</p>
       </li>
       <li>
-        <canvas data-step="1" aria-hidden="true"></canvas>
+        <div class="step"><i></i><canvas data-step="1" aria-hidden="true"></canvas></div>
         <h3>به کارتون برسید</h3>
-        <p>فصل‌ها یکی‌یکی آماده می‌شن. یه کتاب بلند یه شب تا صبح کار داره، ولی فصل اول زودتر می‌رسه. می‌تونید صفحه رو ببندید و هر وقت خواستید با همین دستگاه برگردید.</p>
+        <p>فصل‌ها یکی‌یکی آماده می‌شن. یه کتاب بلند یه شب تا صبح کار داره، ولی فصل اول زودتر می‌رسه. می‌تونید صفحه رو ببندید و هر وقت خواستید با همین مرورگر برگردید.</p>
       </li>
       <li>
-        <canvas data-step="2" aria-hidden="true"></canvas>
+        <div class="step"><i class="open"></i><canvas data-step="2" aria-hidden="true"></canvas></div>
         <h3>گوش کنید</h3>
         <p>همین‌جا گوش کنید، یا کل کتاب رو دانلود کنید، هم صداش (MP3) هم متنش (EPUB). اگه کلمه‌ای رو غلط خوندیم، روش بزنید و درستش رو بهمون بگید.</p>
       </li>
     </ol>
-    <p class="after">فایل کتاب به محض آماده شدن صدا پاک می‌شه. <span class="keep">صدا و متنش می‌مونه تا خودتون پاکش کنید.</span></p>
+    <p class="after">کتابتون می‌ره روی کامپیوتر صاحب سایت و به محض آماده شدن صدا، از اون‌جا پاک می‌شه؛ فایل خودتون دست نمی‌خوره. <span class="keep">صدا و متنش می‌مونه تا خودتون پاکش کنید.</span></p>
+    <p class="again"><button id="begin2" type="button">کتابم رو می‌فرستم</button></p>
+    <p class="small">قبلاً کتاب فرستادید و این‌جا نمی‌بینیدشون؟ سایت رو با همون مرورگری باز کنید که باهاش فرستادید، نه از داخل تلگرام یا واتساپ.</p>
   </section>
 
   <section class="app wide">
     <h2>برنامه‌ی اندروید</h2>
-    <p>با این برنامه همه‌ی کار روی گوشی خودتون انجام می‌شه و کتاب جایی فرستاده نمی‌شه. اندروید ۱۰ به بالا می‌خواد و حدود ۳۶۰ مگابایته.</p>
+    <p>با این برنامه همه‌ی کار روی گوشی خودتون انجام می‌شه و کتاب جایی فرستاده نمی‌شه. اندروید ۱۰ به بالا می‌خواد و حدود ۳۶۰ مگابایته. توی صفحه‌ای که باز می‌شه، فایلی رو بزنید که آخر اسمش apk داره.</p>
     <p><a class="button quiet" href="https://github.com/abditag2/ketab-gooya/releases/latest" rel="noreferrer">گرفتن برنامه</a></p>
   </section>
 </div>
@@ -63,53 +66,61 @@
 <main id="home" class="wide" hidden>
   <header class="bar">
     <h1 class="brand" tabindex="-1"><img src="icon.svg" alt="" width="28" height="28">کتاب گویا</h1>
-    <span><button id="letters" type="button" class="link" aria-label="اندازه‌ی حروف">آ</button> <button id="account" type="button" class="link" hidden>حساب من</button></span>
+    <span><button id="letters" type="button" class="link" aria-label="اندازه‌ی حروف">آ+</button> <button id="account" type="button" class="link" hidden>حساب من</button></span>
   </header>
   <p class="off" role="status" hidden></p>
   <div id="gone" role="status"></div>
   <button id="resume" type="button" class="resume" hidden></button>
   <ul id="shelf"></ul>
   <p class="middle"><button id="samples" type="button" class="link">کتاب‌های نمونه</button></p>
-  <p id="before" class="small" hidden>قبلاً کتاب فرستادید؟ با همون مرورگر بیایید، یا لینکش رو باز کنید.</p>
-  <p id="here" class="small" hidden>این کتاب‌ها فقط توی همین مرورگر دیده می‌شن. <button id="carry" type="button" class="link">بردن به یه دستگاه دیگه</button></p>
+  <p id="before" class="small" hidden>قبلاً کتاب فرستادید؟ توی همون مرورگری هستن که باهاش فرستادید. اون‌جا، پایین کتاب‌ها، «روی یه دستگاه دیگه هم می‌خوامشون» رو بزنید تا این‌جا هم بیان.</p>
+  <p id="here" class="small" hidden>این فهرست فقط روی همین دستگاه و توی همین مرورگره. <button id="carry" type="button" class="link">روی یه دستگاه دیگه هم می‌خوامشون</button></p>
+  <p class="middle"><a href="#about" class="link">این سایت چیه و چطور کار می‌کنه؟</a></p>
 </main>
 
 <main id="signin" class="narrow" hidden>
   <header class="bar"><a href="#">کتاب‌ها</a></header>
-  <h1 tabindex="-1">خوش اومدید</h1>
-  <p>برای فرستادن کتاب، با حساب گوگل وارد بشید.</p>
+  <p class="off" role="status" hidden></p>
+  <div id="door"></div>
+  <h1 tabindex="-1">به کتاب گویا خوش اومدید</h1>
+  <p id="welcome"></p>
   <div id="inapp" hidden>
-    <p>این صفحه داخل یه برنامه‌ی دیگه باز شده و ورود با گوگل این‌جا کار نمی‌کنه. از منوی بالا، توی Chrome یا Safari بازش کنید.</p>
+    <p>این صفحه داخل یه برنامه‌ی دیگه (مثل تلگرام) باز شده و ورود با گوگل این‌جا کار نمی‌کنه. سه نقطه‌ی بالای صفحه رو بزنید و &#x2068;Open&nbsp;in&nbsp;Chrome&#x2069; یا &#x2068;Open&nbsp;in&nbsp;browser&#x2069; رو انتخاب کنید.</p>
     <p><button id="copy" type="button" class="quiet">کپی کردن آدرس</button></p>
   </div>
   <div id="button"></div>
   <p id="refused" class="bad" role="alert"></p>
+  <button id="retry" type="button" class="quiet" hidden>دوباره امتحان کنید</button>
   <p id="inside">اگه دکمه‌ی گوگل کار نکرد، این صفحه رو توی Chrome یا Safari باز کنید، نه داخل تلگرام یا واتساپ.</p>
-  <p class="small">از گوگل فقط ایمیلتون رو نگه می‌داریم تا دفعه‌ی بعد بشناسیمتون. ایمیل رو کنار کتاب‌ها و کلمه‌هایی که علامت می‌زنید نمی‌نویسیم.</p>
+  <p class="small">از گوگل فقط ایمیلتون رو نگه می‌داریم تا دفعه‌ی بعد بشناسیمتون. جایی نمی‌نویسیم کدوم کتاب رو شما فرستادید یا کدوم کلمه رو علامت زدید.</p>
+  <p class="middle"><a href="#about" class="link">این سایت چیه و چطور کار می‌کنه؟</a></p>
 </main>
 
 <main id="new" class="narrow" hidden>
   <header class="bar"><a href="#">کتاب‌ها</a></header>
+  <h1 class="unseen" tabindex="-1">فرستادن کتاب</h1>
   <form id="send">
     <div class="what">
       <div id="cover"></div>
       <label>اسم کتاب
-        <input id="name" type="text" dir="auto" maxlength="120" autocomplete="off" placeholder="مثلاً: بوف کور">
+        <input id="name" type="text" dir="auto" maxlength="120" autocomplete="off">
       </label>
     </div>
     <p id="which"><span id="size"></span> <button id="other" type="button" class="link">عوض کردن</button></p>
     <h2>قبل از فرستادن</h2>
     <ul class="points">
-      <li>کتاب می‌ره روی کامپیوتر صاحب سایت و همون‌جا خونده می‌شه. بقیه فهرست کتاب‌هاتون رو نمی‌بینن.</li>
-      <li>فایل کتاب به محض آماده شدن صدا پاک می‌شه. <span class="keep">صدا و متنش می‌مونه تا خودتون پاکش کنید.</span></li>
-      <li>فقط اگه خودتون کلمه‌ای رو غلط علامت بزنید، همون یه جمله می‌مونه.</li>
-      <li>فقط کتابی رو بفرستید که اجازه‌ی استفاده ازش رو دارید. نامه و نوشته‌ی خصوصی نفرستید.</li>
+      <li>فقط کتاب فارسی رو می‌خونیم. کتابی رو بفرستید که اجازه‌ی استفاده ازش رو دارید؛ نامه و نوشته‌ی خصوصی نفرستید.</li>
+      <li>کتاب می‌ره روی کامپیوتر صاحب سایت و همون‌جا خونده می‌شه. تا خودتون لینکش رو به کسی ندید، کس دیگه‌ای نمی‌بیندش.</li>
+      <li>فایلی که می‌فرستید، به محض آماده شدن صدا از اون‌جا پاک می‌شه؛ فایل خودتون دست نمی‌خوره. <span class="keep">صدا و متنش می‌مونه تا خودتون پاکش کنید.</span></li>
+      <li>اگه بگید کلمه‌ای رو غلط خوندیم، همون یه جمله، بدون اسم کتاب، پیش صاحب سایت می‌مونه؛ حتی وقتی کتاب رو پاک کنید.</li>
     </ul>
-    <p id="problem" class="bad" role="alert"></p>
-    <button id="go" type="submit" class="full">بفرست</button>
-    <div id="going" hidden>
-      <progress id="sent" max="1" value="0" aria-label="فرستادن"></progress>
-      <p class="between"><span id="howmuch"></span> <button id="stop" type="button" class="link">نفرست</button></p>
+    <div class="foot">
+      <p id="problem" class="bad" role="alert"></p>
+      <button id="go" type="submit" class="full">بفرست</button>
+      <div id="going" hidden>
+        <progress id="sent" max="1" value="0" aria-label="فرستادن"></progress>
+        <p class="between"><span id="howmuch"></span> <button id="stop" type="button" class="link">نفرست</button></p>
+      </div>
     </div>
   </form>
 </main>
@@ -125,7 +136,7 @@
 
     <section id="making" hidden>
       <div id="window"></div>
-      <h1 id="making-title" tabindex="-1"></h1>
+      <h1 id="making-title" dir="auto" tabindex="-1"></h1>
       <p id="state"></p>
       <p id="when"></p>
       <p id="leave"></p>
@@ -137,20 +148,20 @@
     </section>
 
     <section id="player" hidden>
-      <p id="soon" class="between" hidden><span></span> <button type="button" class="link">دانلودش کنید</button></p>
+      <p id="soon" class="between" hidden><span></span> <button type="button" class="link"></button></p>
       <button id="open" type="button" aria-label="پخش"><span id="glass"></span><span id="line"></span></button>
       <p id="aloud" class="unseen" role="status"></p>
       <div class="between doors">
         <button id="read" type="button" class="link">متن کتاب</button>
         <button id="wrong" type="button" class="link">غلط خوند؟</button>
       </div>
-      <h1 id="title" tabindex="-1"></h1>
+      <h1 id="title" dir="auto" tabindex="-1"></h1>
       <p id="chapter"></p>
       <div class="time" dir="ltr"><span id="at"></span><input id="seek" type="range" min="0" max="1" step="1" value="0" aria-label="جای پخش"><span id="long"></span></div>
       <div class="keys" dir="ltr">
-        <button id="back" type="button" class="round" aria-label="ده ثانیه عقب"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8.5 8.5 0 1 1-8 5.6M12 4 8.6 1.2M12 4 8.6 6.8"/></svg><b>۱۰</b></button>
+        <button id="back" type="button" class="round" aria-label="ده ثانیه عقب"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8.5 8.5 0 1 1-8 5.6M12 4l3.2-2.8M12 4l3.2 2.8"/><text x="12" y="15.2">۱۰</text><text x="12" y="27">عقب</text></svg></button>
         <button id="play" type="button" class="round big" aria-label="پخش"></button>
-        <button id="forward" type="button" class="round" aria-label="سی ثانیه جلو"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8.5 8.5 0 1 0 8 5.6M12 4l3.4-2.8M12 4l3.4 2.8"/></svg><b>۳۰</b></button>
+        <button id="forward" type="button" class="round" aria-label="سی ثانیه جلو"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8.5 8.5 0 1 0 8 5.6M12 4 8.8 1.2M12 4 8.8 6.8"/><text x="12" y="15.2">۳۰</text><text x="12" y="27">جلو</text></svg></button>
       </div>
       <div class="tiles">
         <button id="speed" type="button">سرعت<b></b></button>
@@ -167,15 +178,15 @@
   <section id="reading" aria-label="متن کتاب">
     <header class="bar">
       <button id="shut" type="button" class="link">بستن متن</button>
-      <button id="follow" type="button" class="link" hidden>برو همون‌جا که می‌خونه</button>
+      <button id="follow" type="button" class="link" hidden>برو به جای پخش</button>
       <span><button id="smaller" type="button" class="link" aria-label="حروف کوچک‌تر">آ−</button><button id="larger" type="button" class="link" aria-label="حروف بزرگ‌تر">آ+</button></span>
     </header>
-    <p class="small hint">روی هر جمله بزنید تا از همون‌جا بخونه.</p>
+    <p class="small hint">روی هر جمله بزنید تا از همون‌جا بخونه، یا بگید کدوم کلمه‌ش رو غلط خوند.</p>
     <div id="words"></div>
     <div class="keys" dir="ltr">
-      <button id="back2" type="button" class="round" aria-label="ده ثانیه عقب"><b>۱۰</b></button>
+      <button id="back2" type="button" class="round" aria-label="ده ثانیه عقب"><svg viewBox="2.5 2.5 19 19" aria-hidden="true"><text x="12" y="11.6">۱۰</text><text x="12" y="18.2">عقب</text></svg></button>
       <button id="play2" type="button" class="round big" aria-label="پخش"></button>
-      <button id="forward2" type="button" class="round" aria-label="سی ثانیه جلو"><b>۳۰</b></button>
+      <button id="forward2" type="button" class="round" aria-label="سی ثانیه جلو"><svg viewBox="2.5 2.5 19 19" aria-hidden="true"><text x="12" y="11.6">۳۰</text><text x="12" y="18.2">جلو</text></svg></button>
     </div>
   </section>
   <audio id="audio" preload="metadata"></audio>
@@ -195,6 +206,7 @@
     <header><h2 id="mark-title">کدوم کلمه غلط بود؟</h2><button type="button" class="link close" aria-label="بستن">✕</button></header>
     <div id="which-word"></div>
     <p class="between"><button id="hear" type="button" class="link">دوباره گوش می‌کنم</button> <button id="from" type="button" class="link">از این‌جا بخون</button></p>
+    <p class="small">این جمله، بدون اسم کتاب و شما، پیش صاحب سایت می‌مونه تا خوندن بهتر بشه؛ یه هوش مصنوعی (Claude) هم می‌بیندش.</p>
     <fieldset id="kinds" disabled>
       <legend>چه مشکلی داشت؟</legend>
       <label><input type="radio" name="kind" value="wrong" required> تلفظش غلط بود</label>
@@ -205,9 +217,10 @@
         <input id="right" type="text" dir="auto" maxlength="60" autocomplete="off" placeholder="مثلاً: بَنّا">
       </label>
     </fieldset>
-    <p class="small">این کلمه و همین یه جمله، بدون اسم کتاب و اسم شما، پیش صاحب سایت می‌مونه تا خوندن بهتر بشه. برای بررسی، به یه هوش مصنوعی (Claude) هم نشونش می‌دیم.</p>
-    <p id="unsent" class="bad" role="alert"></p>
-    <button id="markit" type="submit" class="full">فرستادن این کلمه</button>
+    <div class="foot">
+      <p id="unsent" class="bad" role="alert"></p>
+      <button id="markit" type="submit" class="full">فرستادن این کلمه</button>
+    </div>
   </form>
 </dialog>
 

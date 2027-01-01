@@ -60,7 +60,15 @@ function windowOf(title, light, sash) {
   return `<svg viewBox="0 0 320 448" aria-hidden="true"><clipPath id="${k}a"><path d="${ARCH}"/></clipPath>
 <clipPath id="${k}p"><rect width="320" height="448"/></clipPath><clipPath id="${k}l"><rect class="light" width="320" height="448" style="transform:translateY(${448 * (1 - light)}px)"/></clipPath>
 ${sash ? `<radialGradient id="${k}g" cx=".5" cy="1" r=".75"><stop stop-color="#5a4a35"/><stop offset=".5" stop-color="#2a4440"/><stop offset="1" stop-color="#0d3641"/></radialGradient>` : ""}
-<g clip-path="url(#${k}a)">${sash ? `<path fill="url(#${k}g)" d="M0,0H320V448H0Z"/><g class="sash">${pane}<path stroke="#ffb648" stroke-width="4" d="M0,448H320"/></g>` : pane}</g><path class="frame" d="${ARCH}"/></svg>`;
+<g clip-path="url(#${k}a)">${sash ? `<path fill="url(#${k}g)" d="M0,0H320V448H0Z"/><g class="sash">${pane}<path stroke="#ffb648" stroke-width="4" d="M0,448H320"/></g>` : pane}<path class="frame" d="${ARCH}"/></g></svg>`;
+}
+
+/** From now on so much of the windows in these places is lit, and the floor below them. */
+function lit(places, light) {
+  for (const e of document.querySelectorAll(`:is(${places}) .light`)) {
+    e.style.transform = `translateY(${448 * (1 - light)}px)`;
+    e.closest("svg").parentNode.style.setProperty("--lit", light);
+  }
 }
 
 /** The empty place for a book. */

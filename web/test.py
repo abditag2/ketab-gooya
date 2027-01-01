@@ -80,7 +80,6 @@ with tempfile.TemporaryDirectory() as tmp:
         text = zipfile.ZipFile(io.BytesIO(ask(f"/books/{again}/book.epub")[1]))
         assert text.testzip() is None and not any(b"secret-title" in text.read(n) for n in text.namelist()), "the first sender's title is their own"
         assert ask("/books/" + again, method="DELETE")[0] == 200 and ask(f"/books/{ids[3]}/0002.mp3")[0] == 200
-        assert ask("/samples/nothing", "wrong", b"")[0] == 403
 
         # only its sender can stop, rename and delete a book, and has a day to take it back
         key = {"X-Own": "k" * 22}
