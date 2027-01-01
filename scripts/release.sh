@@ -41,11 +41,10 @@ cp -n "$models"/* "$copy/$models"/ 2>/dev/null || true  # -n: files that belong 
 cd "$copy"
 scripts/fetch_models.sh
 grep -q appVersion app/build.gradle.kts || stop "this commit is from before scripts/release.sh"
-"${GRADLE:-./gradlew}" --console=plain -q -PappVersion="$version" testDebugUnitTest :app:assembleRelease :app:bundleRelease
+"${GRADLE:-./gradlew}" --console=plain -q -PappVersion="$version" testDebugUnitTest :app:assembleRelease
 
 apk=$out/ketab-gooya.apk  # the same name in every release: the website links to .../releases/latest/download/ketab-gooya.apk, which GitHub always answers with the newest
 cp app/build/outputs/apk/release/app-arm64-v8a-release.apk "$apk"
-cp app/build/outputs/bundle/release/app-release.aab "$out/ketab-gooya-$version.aab"
 sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/Sdk}}; tools=$(ls -d "$sdk"/build-tools/* | sort -V | tail -1)
 [ -n "${JAVA_HOME:-}" ] && PATH=$JAVA_HOME/bin:$PATH
 "$tools/apksigner" verify "$apk" || stop "the APK is not signed"
