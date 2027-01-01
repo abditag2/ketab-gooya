@@ -70,7 +70,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert ask("/signin", b"[]")[0] == 400 and ask("/signin", {"token": 1})[0] == 400
 
         assert ask("/may")[0] == 401 and ask("/may", X_Key="wrong")[0] == 401
-        assert ask("/books", b"text", X_Key="wrong")[0] == 401
+        assert ask("/books", b"text", X_Key="wrong")[0] == 401 and ask("/samples/nothing", b"", X_Key="wrong")[0] == 401
         status, friend = enter(token())
         assert status == 201 and ask("/may", X_Key=friend["key"])[0] == 200
 
