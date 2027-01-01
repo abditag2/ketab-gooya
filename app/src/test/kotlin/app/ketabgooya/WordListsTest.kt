@@ -31,6 +31,12 @@ class WordListsTest {
     assertEquals("قشغپنجره", lists.apart("قشغپنجره"))
   }
 
+  @Test fun numbersInOnePieceAreParted() {
+    assertEquals("بوسه‌ی سی و نهم:", lists.apart("بوسه‌ی سیونهم:"))
+    assertEquals("صد و هشتاد و یکم", lists.apart("صدوهشتادویکم"))
+    assertEquals("قیچیوسه", lists.apart("قیچیوسه"))
+  }
+
   @Test fun unknownAndCommonWordsStay() {
     assertArrayEquals(intArrayOf(9, 9, 9), better("دیر", 9, 9, 9))
     assertArrayEquals(intArrayOf(9, 9, 9), better("قشغ", 9, 9, 9))

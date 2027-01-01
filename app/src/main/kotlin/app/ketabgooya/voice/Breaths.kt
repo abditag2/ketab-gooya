@@ -23,7 +23,12 @@ class Breaths(lines: Sequence<String>) {
    * [clauses]: the written words of one sentence, clause by clause. Gives for each clause the places of the words after
    * which a narrator would pause. Never after the last word of a clause: a mark is there.
    */
-  fun after(clauses: List<List<String>>): List<Set<Int>> {
+  fun after(clauses: List<List<String>>) = places(clauses) { it >= SURE }
+
+  /** The same for the words after which hardly any narrator would. */
+  fun never(clauses: List<List<String>>) = places(clauses) { it < NEVER }
+
+  private fun places(clauses: List<List<String>>, chosen: (Double) -> Boolean): List<Set<Int>> {
     val all = clauses.flatten().map(::plain)
     var first = 0
     return clauses.map { clause ->
@@ -38,7 +43,7 @@ class Breaths(lines: Sequence<String>) {
           weight("end=" + w.takeLast(2)) + weight("nstart=" + n.take(2)) +
           weight("since") * min(i + 1, 30) / 10 + weight("letters") * min(letters, 150) / 50 + weight("until") * min(clause.lastIndex - i, 30) / 10 +
           weight("len") * clause[i].length / 5 + weight("nlen") * clause[i + 1].length / 5
-        1 / (1 + exp(-sum)) >= SURE
+        chosen(1.0 / (1 + exp(-sum)))
       }.toSet()
     }
   }
@@ -47,6 +52,7 @@ class Breaths(lines: Sequence<String>) {
 
   private companion object {
     const val SURE = 0.5  // of the pauses put at this, two in three are the narrator's own
+    const val NEVER = 0.05
     val MARKS = Regex("[\\u064b-\\u0655\\u0670\\u0640]")
 
     fun plain(word: String) = MARKS.replace(word, "")

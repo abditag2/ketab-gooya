@@ -1,11 +1,13 @@
 package app.ketabgooya
 
+import app.ketabgooya.book.OneSound
 import app.ketabgooya.book.RareWords
 import app.ketabgooya.voice.EnglishPhonemizer
 import app.ketabgooya.voice.FrontEnd
 import app.ketabgooya.voice.Reader
 import app.ketabgooya.voice.Readings
 import app.ketabgooya.voice.Saying
+import app.ketabgooya.voice.WordPieces
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -31,10 +33,22 @@ class ReaderTest {
     assertEquals("?o", Reader.said("و".toList(), listOf(13)))
   }
 
+  /** The pieces of FaBERT, as its own program cuts them. */
+  @Test fun theLongestPieceComesFirst() {
+    val pieces = listOf("[PAD]", "[UNK]", "[CLS]", "[SEP]", "نمیڸخوام", "نمی", "کتابڸهای", "کتاب", "##ش", "را", "؛", "«", "»", "…", "سالی", "##زب", "##ری")
+    val file = File.createTempFile("pieces", ".txt").apply { writeText(pieces.joinToString("\n")); deleteOnExit() }
+    val text = "«نمی‌خوام کتاب‌هایش» را؛ سالیزبری ژ…"
+    val (ids, piece) = WordPieces(file).of(text)
+    assertEquals(listOf("[CLS]", "«", "نمیڸخوام", "کتابڸهای", "##ش", "»", "را", "؛", "سالی", "##زب", "##ری", "[UNK]", "…", "[SEP]"), ids.map { pieces[it.toInt()] })
+    assertEquals("کتاب‌های", text.filterIndexed { i, _ -> piece[i] == 3L })
+    assertEquals(" ".repeat(4), text.filterIndexed { i, _ -> piece[i] == 0L })
+  }
+
   @Test fun theSentenceTellsHowToRead() {
     assertEquals(listOf("pedarbozorgaS sAl-e piS mord", "?An mard kolAh dASt"), said("پدربزرگش سال پیش مرد.", "آن مرد کلاه داشت."))
     assertEquals(listOf("gol-e sorx rA be man dAd | va raft", "kafShAyaS por ?az gel bud"), said("گل سرخ را به من داد، و رفت.", "کفش‌هایش پر از گل بود."))
     assertEquals(listOf("bannA divAr rA xarAb kard"), said("بنا دیوار را خراب کرد."))
+    assertEquals(listOf("ketAb-e buf-e kur | rA xAndam", "goft | biyA"), said("کتاب «بوف کور» را خواندم.", "گفت: «بیا.»"))  // an ezafe reaches over the quotation mark
   }
 
   /** An answer to "how is this said?" is what the voice gets, in every sentence and with the ezafe of that sentence. */
@@ -52,6 +66,28 @@ class ReaderTest {
       for (t in texts) assertTrue("$t: ${said(t)}", "xAne" in said(t))
       assertTrue(said("کولبه‌ی چوبی"), "xAneye" in said("کولبه‌ی چوبی").replace("-", ""))
     }
+  }
+
+  /** A name that the reader does not know sounds the same in the whole book, also after the work was stopped; what a person says about it goes before. */
+  @Test fun oneNameHasOneSound() {
+    assumeTrue(File(dir, "reader.onnx").exists())
+    val known = File("src/main/assets/known_words.txt").readLines().toHashSet()
+    val file = File.createTempFile("names", ".tsv").apply { delete(); deleteOnExit() }
+    val book = listOf(
+      "سنوبال نقشه‌ها را کشید.", "ناپلئون و سنوبال در هیچ کاری توافق نداشتند.", "حیوانات دور سنوبال جمع شدند.", "آن شب سنوبال از مزرعه گریخت.", "«کار سنوبال است!»",
+      "از آن پس هر چه خراب می‌شد به گردن سنوبال می‌افتاد.", "سنوبال، رفیق قدیمی، دیگر برنگشت.",
+    )
+    fun sounds(names: OneSound?, answers: Map<String, Saying> = emptyMap()) = FrontEnd(Reader(dir, 2), { answers }, null, names) { EnglishPhonemizer(emptyMap()) }.use { f ->
+      if (names != null) f.meet(book)
+      val name = Regex("s[^ ]*b[Aa]l")
+      book.map { t -> f.clauses(t).joinToString(" ").let { name.find(it)?.value ?: it } }
+    }
+    println("alone: ${sounds(null)}")
+    val together = sounds(OneSound(file) { known })
+    println("together: $together")
+    assertEquals(together.toString(), 1, together.distinct().size)
+    assertEquals(together, sounds(OneSound(file) { emptySet() }))  // from the file
+    assertEquals(listOf("sanobal"), sounds(OneSound(file) { known }, mapOf("سنوبال" to Readings.written("سنوبال", "سَنُوبَل")!!)).distinct().map { it.replace("?", "") })
   }
 
   @Test fun rareWordsAreReadAtTheirPlaces() {

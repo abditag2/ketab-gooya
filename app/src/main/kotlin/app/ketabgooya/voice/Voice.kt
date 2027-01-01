@@ -17,7 +17,7 @@ import kotlin.math.sqrt
  * رویا, the voice of the app: pocket-tts-farsi-v2 (CC BY-NC 4.0, non-commercial), a language model over sound that makes
  * 80 ms at a time.
  */
-class Voice(dir: File, private val front: FrontEnd, threads: Int) : Narrator {
+class Voice(dir: File, override val front: FrontEnd, threads: Int) : Narrator {
   private val flow = Onnx.session(File(dir, "pocket_flow.onnx"), threads)
   private val mimi = Onnx.session(File(dir, "pocket_decoder.onnx"), threads)
   private val embeddings = File(dir, "pocket_text.bin").readBytes().let { ByteBuffer.wrap(it).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer() }

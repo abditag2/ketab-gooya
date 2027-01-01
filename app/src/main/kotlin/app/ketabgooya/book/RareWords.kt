@@ -1,5 +1,7 @@
 package app.ketabgooya.book
 
+import app.ketabgooya.voice.Reader
+import app.ketabgooya.voice.Reading
 import app.ketabgooya.voice.Readings
 import app.ketabgooya.voice.StandardText
 import kotlin.math.abs
@@ -47,6 +49,15 @@ object RareWords {
       val places = some.mapNotNull { i -> SpeechText.utterances(paragraphs[i]).find { place(it.text, word) != null && isPersian(it.text, known) } }.distinctBy { it.text }.take(PLACES)
       if (places.isEmpty()) null else Found(word, all.size, places)
     }.take(most).toList()
+  }
+
+  /** How a word can be read, by the average of its places, the likeliest first. Null if the reader does not find it there, or if it is two words without their space. */
+  fun readings(f: Found, reader: Reader): List<Reading>? {
+    if (reader.isJoined(f.word)) return null
+    val odds = f.places.mapNotNull { u -> reader.odds(read(u), f.word) }
+    if (odds.isEmpty()) return null
+    val mean = List(f.word.length) { k -> DoubleArray(Reader.SIGNS) { s -> odds.sumOf { it[k][s] } / odds.size } }
+    return Readings.checked(f.word, Readings.likely(f.word, mean), reader.listed(f.word, mean.map { p -> p.indices.maxBy { p[it] } }))
   }
 
   /** A place as the vowel reader gets it. */

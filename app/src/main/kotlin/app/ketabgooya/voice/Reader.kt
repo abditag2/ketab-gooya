@@ -30,7 +30,8 @@ class Reader(dir: File, threads: Int) : AutoCloseable {
       if (i < text.length && text[i] !in ENDS) continue
       val at = (from until i).filter { text[it] in SOUNDS }
       if (at.isNotEmpty()) out.last() += Word(text.substring(from, i), said(at.map { text[it] }, at.map { signs[it] }))
-      if (i < text.length && text[i] != ' ' && out.last().isNotEmpty()) out += mutableListOf<Word>()
+      // an ezafe leads on into what an opening mark begins: تحقیرِ «تجارت» is said in one go
+      if (i < text.length && text[i] != ' ' && out.last().isNotEmpty() && !(text[i] in OPENING && EZAFE.containsMatchIn(out.last().last().said))) out += mutableListOf<Word>()
       from = i + 1
     }
     return out.filter { it.isNotEmpty() }
@@ -43,7 +44,7 @@ class Reader(dir: File, threads: Int) : AutoCloseable {
     var from = 0
     for (i in 0..text.length) {
       if (i < text.length && text[i] !in ENDS) continue
-      val mark = text.substring(i).trimStart().firstOrNull()?.let { it in ENDS && it !in "«(-" } ?: (after.trimStart().firstOrNull()?.let { it in ENDS } ?: true)
+      val mark = text.substring(i).trimStart().firstOrNull()?.let { it in ENDS && it !in OPENING } ?: (after.trimStart().firstOrNull()?.let { it in ENDS } ?: true)
       out.append(Marks.write(text.substring(from, i), (from until i).filter { text[it] in SOUNDS }.map { signs[it] }, ezafe = !mark))
       if (i < text.length) out.append(text[i])
       from = i + 1
@@ -97,6 +98,9 @@ class Reader(dir: File, threads: Int) : AutoCloseable {
   /** The ways to say [word] that the lists have, without the ezafe; [signs]: the likeliest ones, which give the endings. */
   fun listed(word: String, signs: List<Int>): List<List<Int>> = lists.options(word, signs.toIntArray()).map { f -> f.mapIndexed { i, s -> if (i == f.lastIndex) Readings.bare(word[i], s) else s } }.distinct()
 
+  /** How often [word] stood in the lessons. */
+  fun lessons(word: String) = lists.times(word)
+
   /** Whether [word] is two words that have lost the space between them. */
   fun isJoined(word: String) = lists.apart(word) != word
 
@@ -133,6 +137,8 @@ class Reader(dir: File, threads: Int) : AutoCloseable {
   companion object {
     const val SIGNS = 24
     private const val ENDS = " .،؛:!؟…«»()-"
+    private const val OPENING = "«(-"
+    private val EZAFE = Regex("-y?e$")
     val VOWELS = listOf("", "A", "a", "e", "i", "o", "u", "ye")
     private const val HAM = "ه\u200cم"
     private const val YE = 7  // an ezafe whose ye is not written: خانه (xAne-ye)
@@ -165,58 +171,46 @@ class Reader(dir: File, threads: Int) : AutoCloseable {
   }
 }
 
-/** The word pieces of the language model inside the reader (TookaBERT, a BPE): the neighbours that come first in its list are joined first. */
+/** The word pieces of the language model inside the reader (FaBERT): the longest piece that fits is cut off the word, then off what is left of it. */
 class WordPieces(file: File) {
   private val ids = HashMap<String, Int>(100_000)
-  private val order = HashMap<String, Int>(100_000)
 
   init {
-    file.useLines { lines ->
-      var merges = false
-      for (line in lines) if (line.isEmpty()) merges = true else if (merges) order[line] = order.size else ids[line] = ids.size
-    }
+    file.useLines { lines -> lines.filter { it.isNotEmpty() }.forEach { ids[it] = ids.size } }
   }
 
-  /** The numbers of the pieces of [text], and for every character the piece it is in. */
+  /**
+   * The numbers of the pieces of [text], and for every character the piece it is in. Every mark stands alone; inside a word the half space is the letter ڸ, and a piece that does not begin
+   * the word has ## before it.
+   */
   fun of(text: String): Pair<LongArray, LongArray> {
-    val out = arrayListOf(START)
+    val out = arrayListOf(ids.getValue("[CLS]").toLong())
     val piece = LongArray(text.length)
     var from = 0
     while (from < text.length) {
       var to = from + 1
-      while (to < text.length && text[to] != ' ') to++
-      val space = text[from] == ' '
-      val at = ArrayList<Int>()  // the character that each sign of the word comes from; the space before a word is a part of it
-      val signs = ArrayList<String>()
-      if (!space) { signs += SPACE; at += -1 }
-      for (i in from until to) {
-        val s = when (text[i]) { ' ' -> SPACE; '…' -> "..."; 'ؤ' -> "و"; 'أ', 'إ' -> "ا"; else -> text[i].toString() }
-        for (c in s) { signs += c.toString(); at += i }
+      if (text[from].isWhitespace()) { from = to; continue }
+      if (!isMark(text[from])) while (to < text.length && !text[to].isWhitespace() && !isMark(text[to])) to++
+      val word = text.substring(from, to).replace('\u200c', 'ڸ')
+      val ends = ArrayList<Int>()
+      while ((ends.lastOrNull() ?: 0) < word.length) {
+        val a = ends.lastOrNull() ?: 0
+        ends += (word.length downTo a + 1).firstOrNull { b -> part(word, a, b) in ids } ?: break
       }
-      join(signs)
-      var k = 0
-      for (s in signs) {
-        for (n in s.indices) at[k++].let { if (it >= 0) piece[it] = out.size.toLong() }
-        out += (ids[s] ?: UNKNOWN).toLong()
+      val whole = ends.lastOrNull() == word.length  // else the list has no piece for some letter, and the word is one unknown piece
+      var a = 0
+      for (b in if (whole) ends else listOf(word.length)) {
+        for (i in a until b) piece[from + i] = out.size.toLong()
+        out += ids.getValue(if (whole) part(word, a, b) else "[UNK]").toLong()
+        a = b
       }
       from = to
     }
-    out += END
+    out += ids.getValue("[SEP]").toLong()
     return out.toLongArray() to piece
   }
 
-  private fun join(signs: ArrayList<String>) {
-    while (true) {
-      val best = (0 until signs.lastIndex).minByOrNull { order["${signs[it]} ${signs[it + 1]}"] ?: Int.MAX_VALUE } ?: return
-      if ("${signs[best]} ${signs[best + 1]}" !in order) return
-      signs[best] += signs.removeAt(best + 1)
-    }
-  }
+  private fun part(word: String, a: Int, b: Int) = (if (a > 0) "##" else "") + word.substring(a, b)
 
-  private companion object {
-    const val SPACE = "▁"
-    const val UNKNOWN = 1
-    const val START = 2L
-    const val END = 3L
-  }
+  private fun isMark(c: Char) = c in '!'..'/' || c in ':'..'@' || c in '['..'`' || c in '{'..'~' || c.category.code.startsWith("P")
 }

@@ -9,13 +9,15 @@ import java.util.Random
 import kotlin.math.ceil
 import kotlin.math.cbrt
 import kotlin.math.ln
+import kotlin.math.max
+import kotlin.math.min
 
 /**
  * The voice that says exactly what is written: OmniVoice (CC BY-NC 4.0, non-commercial), taught on one Persian narrator (Mana-TTS, CC0) to obey the
  * vowels and ezafes that [Marks] writes into the text. It begins with silence of the right length and fills it in a few rounds, the surest sounds first.
  * With `ear.onnx` in the same folder it listens to every sentence ([Ear]) and says the words again that came out wrong.
  */
-class BigVoice(dir: File, private val front: FrontEnd, threads: Int) : Narrator {
+class BigVoice(dir: File, override val front: FrontEnd, threads: Int) : Narrator {
   private val net = Onnx.session(File(dir, "big_voice.onnx"), threads)
   private val sound = Onnx.session(File(dir, "big_sound.onnx"), threads)
   private val pieces = BytePieces(File(dir, "big_tokens.txt"))
@@ -29,13 +31,10 @@ class BigVoice(dir: File, private val front: FrontEnd, threads: Int) : Narrator 
   override fun speak(text: String, before: String, after: String): FloatArray {
     val marked = front.marked(text, before, after)
     val take = say(marked) ?: return FloatArray(0)
-    return finished(if (ear == null) take else checked(take, marked, ear, Ear.words(front.clauses(text, before, after))))
+    return finished(if (ear == null) take else checked(take, marked, ear, Ear.words(front.clauses(text, before, after, together = true))))
   }
 
   override fun word(written: String, signs: List<Int>) = synchronized(alone) { (if (closed) null else say(Marks.write(written, signs)))?.let(::finished) ?: FloatArray(0) }
-
-  /** The same text in the two forms of the voice: its [sounds], 8 layers of numbers, 25 a second, and how they sound. */
-  private class Take(val sounds: List<IntArray>, val speech: FloatArray)
 
   private fun say(marked: String): Take? {
     if (marked.none { it.isLetterOrDigit() }) return null
@@ -57,28 +56,19 @@ class BigVoice(dir: File, private val front: FrontEnd, threads: Int) : Narrator 
     return best
   }
 
-  /** [take], and while the [ear] finds a word wrong, that word said again between what stands around it. */
-  private fun checked(take: Take, marked: String, ear: Ear, words: List<String>): Take {
-    if (words.isEmpty()) return take
-    var best = take
-    var heard = ear.hear(best.speech, words)
-    for (i in 1..MENDS) {
-      if (heard.slips.isEmpty()) break
-      val next = take(Ear.again(best.sounds, heard, marked.split(' '), EMPTY) { x, text -> x.also { fill(it, HEAD, text, room, AGAIN) } })
-      val now = ear.hear(next.speech, words)
-      if (now.wrong < heard.wrong) {
-        best = next
-        heard = now
-      }
-    }
-    return best
-  }
+  /** [take], with every word that the [ear] finds wrong said again between what stands around it. */
+  private fun checked(take: Take, marked: String, ear: Ear, words: List<String>): Take =
+    if (words.isEmpty()) take else Ear.mended(take, ear.hear(take.speech, words), words, marked.split(' '), EMPTY, { x, text -> x.also { fill(it, HEAD, text, room, AGAIN) } }, ::speech, ear::hear)
 
-  private fun take(sounds: List<IntArray>): Take {
-    val n = ROOM + sounds[0].size
-    val flat = LongArray(LAYERS * n) { val k = it % n; (if (k < ROOM) room[it / n][k] else sounds[it / n][k - ROOM]).toLong() }
+  private fun take(sounds: List<IntArray>) = Take(sounds, speech(sounds, 0, sounds[0].size))
+
+  /** How the frames [from] until [to] of [sounds] sound, the same as in the whole sentence. With the first of them comes the quiet before it. */
+  private fun speech(sounds: List<IntArray>, from: Int, to: Int): FloatArray {
+    val first = max(-ROOM, from - Take.WIDE)  // the frames of the quiet room are those before 0
+    val n = min(sounds[0].size, to + Take.WIDE) - first
+    val flat = LongArray(LAYERS * n) { val k = first + it % n; (if (k < 0) room[it / n][ROOM + k] else sounds[it / n][k]).toLong() }
     return Onnx.longs(flat, 1, LAYERS.toLong(), n.toLong()).use { x ->
-      sound.run(mapOf("sound" to x)).use { r -> Take(sounds, (r.get(0) as OnnxTensor).toFloats().let { it.copyOfRange(ROOM * FRAME - KEPT, it.size) }) }
+      sound.run(mapOf("sound" to x)).use { r -> (r.get(0) as OnnxTensor).toFloats().copyOfRange((if (from == 0) -Take.QUIET else from * Take.FRAME) - first * Take.FRAME, (to - first) * Take.FRAME) }
     }
   }
 
@@ -130,10 +120,7 @@ class BigVoice(dir: File, private val front: FrontEnd, threads: Int) : Narrator 
     private const val EMPTY = 1024
     private const val ROUNDS = 8
     private const val AGAIN = 2  // rounds for a word that is said again
-    private const val MENDS = 4  // times
-    private const val FRAME = 960  // samples
     private const val ROOM = 4  // frames of the quiet room before the narrator speaks; with 8 a stray word may come first
-    private const val KEPT = 720  // samples of it that are heard
     private const val PACE = 0.55  // [weight] in a frame of 40 ms, as the narrator read
     private const val SHORT = 50  // frames, 2 seconds: the narrator's lessons had few texts as short
     private const val TRIES = 5
@@ -204,5 +191,16 @@ class BytePieces(file: File) {
       var next = 256
       for (b in 0..255) a[b] = if (b in 33..126 || b in 161..172 || b in 174..255) b.toChar() else (next++).toChar()
     }
+  }
+}
+
+/** A sentence in the two forms of the voice: its [sounds], 8 layers of numbers, 25 frames a second, and how they sound: a moment of quiet, then the frames. */
+internal class Take(val sounds: List<IntArray>, val speech: FloatArray) {
+  companion object {
+    const val FRAME = 960  // samples
+    const val QUIET = 720  // samples
+    const val WIDE = 15  // so many frames to each side change how a frame sounds
+
+    fun start(frame: Int) = QUIET + frame * FRAME
   }
 }

@@ -10,28 +10,32 @@ import kotlin.math.exp
 import kotlin.math.ln1p
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
  * Hears whether a sentence was said as it is written. AvaSanj (Apache-2.0) writes down the single sounds of Persian speech; a word is wrong when another vowel, a missing or an extra
- * ezafe fits what it heard clearly better than what should be said.
+ * ezafe fits what it heard clearly better than what should be said. And it hears where the voice stops in the middle of what belongs together.
  */
 class Ear(file: File, threads: Int) : AutoCloseable {
-  private val net = Onnx.session(file, threads)
+  private val net = Onnx.session(file, threads, keep = false)
 
-  /** What is heard of [words] (see [Ear.words]) in [speech]. */
-  fun hear(speech: FloatArray, words: List<String>): Heard {
+  /** What is heard of [words] (see [Ear.words]) in [speech]. Only the words [at] are asked whether they were said rightly. */
+  fun hear(speech: FloatArray, words: List<String>, at: IntRange = words.indices): Heard {
     val x = even(slower(speech).let { if (it.size > MOST) it.copyOf(MOST) else it })
     val odds = Onnx.floats(x, 1, x.size.toLong()).use { t -> net.run(mapOf("sound" to t)).use { (it.get(0) as OnnxTensor).toFloats() } }
-    return heard(Fit(odds), words)
+    return heard(Fit(odds), words, at)
   }
 
-  /** The words said wrongly; how much is [wrong], 1 to 2 for each of them, less than 1 when there is none; and where every word was said (null: it has no sounds). */
-  class Heard(val slips: List<Slip>, val wrong: Double, val places: List<Place?>)
+  /** The words said wrongly, and where every word was said (null: it has no sounds). */
+  class Heard(val slips: List<Slip>, val places: List<Place?>)
 
-  /** The word [at] was said wrongly. It needs so many frames [more] to be said rightly: an ezafe that was left out takes time. */
-  class Slip(val at: Int, val more: Int)
+  /**
+   * The word [at] was said wrongly, and how clearly so: [bad] is 1 to 2. It needs so many frames [more] to be said rightly: an ezafe that was left out takes time.
+   * With a [joint]: there is a pause after the word where nobody would make one; the joint, and no more, is to be said again.
+   */
+  class Slip(val at: Int, val more: Int, val bad: Double, val joint: Place? = null)
 
   /** Frames of the voice, 40 ms each; the last is not part of it. */
   data class Place(val from: Int, val to: Int)
@@ -60,8 +64,8 @@ class Ear(file: File, threads: Int) : AutoCloseable {
       return end(c[c.size - 1], c.getOrNull(c.size - 2))
     }
 
-    /** Where each of [words] is said: from the last letter of the word before to the first of the next, at most 0.12 s from its own letters. */
-    fun places(words: List<String>): List<Place?> {
+    /** The steps in which the letters of each of [words] are heard; null: it has none. */
+    fun spans(words: List<String>): List<IntRange?> {
       val l = letters(words.joinToString(" "))
       if (l.size >= steps) return words.map { null }
       // The likeliest way through the letters, step by step: how many places forward (0, 1 or 2) each of them came from.
@@ -86,12 +90,16 @@ class Ear(file: File, threads: Int) : AutoCloseable {
       }
       var next = 0
       val own = words.map { w -> letters(w).size.let { n -> (next until next + n).also { next += n + 1 } } }
-      val said = own.filter { !it.isEmpty() }
-      return own.map { o ->
-        val k = said.indexOf(o)
-        if (k < 0) return@map null
-        val a = max(first[o.first] - 6, if (k > 0) end[said[k - 1].last] else 0)
-        val b = min(end[o.last] + 6, if (k < said.lastIndex) first[said[k + 1].first] else steps)
+      return own.map { if (it.isEmpty()) null else first[it.first] until end[it.last] }
+    }
+
+    /** Where the words with these [spans] are said: from the last letter of the word before to the first of the next, at most 0.12 s from its own letters. */
+    fun places(spans: List<IntRange?>): List<Place?> {
+      val said = spans.filterNotNull()
+      return spans.map { l ->
+        val k = said.indexOf(l ?: return@map null)
+        val a = max(l.first - 6, if (k > 0) said[k - 1].last + 1 else 0)
+        val b = min(l.last + 7, if (k < said.lastIndex) said[k + 1].first else steps)
         Place(max(0.0, a / 2.0 - LATE).toInt(), ceil(b / 2.0 - LATE).toInt())
       }
     }
@@ -128,12 +136,20 @@ class Ear(file: File, threads: Int) : AutoCloseable {
     private const val SURE = 1.0  // so much better must a wrong form fit
     private const val MOST = 60 * 16_000
     private const val EZAFE = 2  // frames
-    private const val NEAR = 75  // frames
-    private const val LATE = 0.44  // frames: a step of 20 ms hears a little more than its own time, and speech begins with KEPT samples of quiet
+    private const val TIMES = 2  // so often a word is said again: what is still wrong then is nearly always the ear's own mistake, or what the reader wrote
+    private const val SEEN = 75  // frames around it that the voice sees
+    private const val HEARD = 38  // and that are heard: each time the whole sentence would take three times as long
+    private const val STOP = 13  // steps of 20 ms from the last letter of a word to the first of the next: 4 are usual, and so many are a pause
+    private const val JOINT = 2  // frames on each side of a pause that are said again, and as many are left between the two words
+    private const val LATE = 0.44  // frames: a step of 20 ms hears a little more than its own time, and speech begins with a moment of quiet
     private const val NEVER = -1e30
 
-    /** The words of a text ([FrontEnd.clauses]) as the ear knows them: their sounds, and "-" before an ezafe. */
-    fun words(clauses: List<String>): List<String> = clauses.flatMap { it.split(' ') }.map { w -> w.filter { it.isLetter() || it in "?-" } }.filter { w -> w.any { it.isLetter() } }
+    /** The words of a text ([FrontEnd.clauses]) as the ear knows them: their sounds, "-" before an ezafe, and [FrontEnd.TOGETHER] at the end if the next word belongs to it. */
+    fun words(clauses: List<String>): List<String> = clauses.flatMap { it.split(' ') }.map { w -> w.filter { it.isLetter() || it in KEPT } }.filter { w -> w.any { it.isLetter() } }
+
+    private const val KEPT = "?-${FrontEnd.TOGETHER}"
+
+    private fun sounds(word: String) = word.filter { it.isLetter() || it == '?' }
 
     private fun letters(text: String) = text.mapNotNull { c -> SIGNS.indexOf(c).takeIf { it > 0 } }.toIntArray()
 
@@ -157,50 +173,79 @@ class Ear(file: File, threads: Int) : AutoCloseable {
       return out
     }
 
-    internal fun heard(fit: Fit, words: List<String>): Heard {
-      val said = words.map { it.replace("-", "") }.toMutableList()
+    internal fun heard(fit: Fit, words: List<String>, at: IntRange = words.indices): Heard {
+      val said = words.map(::sounds).toMutableList()
       fun with(i: Int, form: String) = said.indices.joinToString(" ") { if (it == i) form else said[it] }
       repeat(2) {  // first the harmless ways to say each word, all words at once
         val now = fit.start(said.joinToString(" "))
-        val best = words.mapIndexed { i, w -> (alike(w.replace("-", "")) - said[i]).map { it to fit.cost(with(i, it)) }.minByOrNull { it.second }?.takeIf { it.second < now - 0.05 }?.first }
+        val best = words.mapIndexed { i, w -> (alike(sounds(w)) - said[i]).map { it to fit.cost(with(i, it)) }.minByOrNull { it.second }?.takeIf { it.second < now - 0.05 }?.first }
         best.forEachIndexed { i, form -> if (form != null) said[i] = form }
       }
       val now = fit.start(said.joinToString(" "))
       val slips = mutableListOf<Slip>()
-      var wrong = min(now / said.sumOf { it.length }.coerceAtLeast(1), 0.99)
       val heard = said.mapIndexed { i, w ->  // the words as they were said, the wrong ones too
-        val worst = if (w.isEmpty()) null else slips(w, '-' in words[i], i == said.lastIndex).map { (form, more) -> Triple(form, more, now - fit.cost(with(i, form))) }.maxByOrNull { it.third }
+        val worst = if (w.isEmpty() || i !in at) null else slips(w, '-' in words[i], i == said.lastIndex).map { (form, more) -> Triple(form, more, now - fit.cost(with(i, form))) }.maxByOrNull { it.third }
         if (worst == null || worst.third <= SURE) return@mapIndexed w
-        slips += Slip(i, worst.second)
-        wrong += 1 + min(worst.third, 10.0) / 10
+        slips += Slip(i, worst.second, 1 + min(worst.third, 10.0) / 10)
         worst.first
       }
-      return Heard(slips, wrong, if (slips.isEmpty()) emptyList() else fit.places(heard))
+      if (slips.isEmpty() && words.none { it.last() == FrontEnd.TOGETHER }) return Heard(slips, emptyList())
+      val spans = fit.spans(heard)
+      for (i in at) if (words[i].last() == FrontEnd.TOGETHER) {
+        val end = (spans[i] ?: continue).last + 1
+        val next = (spans.getOrNull(i + 1) ?: continue).first
+        if (next - end < STOP) continue
+        val joint = Place((end / 2.0 - LATE).roundToInt() - JOINT, (next / 2.0 - LATE).roundToInt() + JOINT)
+        slips += Slip(i, 3 * JOINT - (joint.to - joint.from), 1.0, joint)
+      }
+      return Heard(slips, if (slips.isEmpty()) emptyList() else fit.places(spans))
     }
 
-    /** The sounds [x] of [words] without the words that were [heard] wrong: [fill] gets a stretch with their places [empty] and the words in it, and gives it back full. */
-    internal fun again(x: List<IntArray>, heard: Heard, words: List<String>, empty: Int, fill: (List<IntArray>, String) -> List<IntArray>): List<IntArray> {
-      var out = x
+    /**
+     * [take] with the [words] that were [heard] wrong and the wrong pauses between them said again, one after the other. [fill] gets a stretch of the sounds with places [empty] and the words in it as they are [written], and
+     * gives it back full. Only what changes is turned into sound ([speech]: the frames from, until), and only the words close to it are heard. What is not better than before is not kept.
+     */
+    internal fun mended(take: Take, heard: Heard, words: List<String>, written: List<String>, empty: Int, fill: (List<IntArray>, String) -> List<IntArray>,
+                        speech: (List<IntArray>, Int, Int) -> FloatArray, hear: (FloatArray, List<String>, IntRange) -> Heard): Take {
+      var best = take
       val places = heard.places.toMutableList()
-      for (slip in heard.slips.sortedByDescending { it.at }) {  // from the end, so that the places before it stay right
-        val place = places[slip.at] ?: continue
-        val size = out[0].size
-        val a = max(0, place.from - 1)
-        val b = min(size, place.to + 1)
+      val bad = DoubleArray(words.size).also { b -> heard.slips.forEach { b[it.at] += it.bad } }
+      for (slip in heard.slips.sortedBy { it.at }.reversed()) {  // from the end, so that the places before it stay right
+        val place = slip.joint ?: places[slip.at]?.let { Place(it.from - 1, it.to + 1) } ?: continue
+        val its = slip.at..(if (slip.joint == null) slip.at else slip.at + 1)
+        val old = best
+        val size = old.sounds[0].size
+        val a = max(0, place.from)
+        val b = min(size, place.to)
         if (a >= b) continue
-        // The voice sees whole words up to three seconds around; or the whole sentence, when its written and its spoken words are not as many.
-        val near = places.indices.filter { i -> i == slip.at || places[i]?.let { it.from >= a - NEAR && it.to <= b + NEAR } == true }
-        val (l, r) = near.first() to near.last()
-        val part = words.size == places.size && places[l]!!.from <= a && places[r]!!.to >= b - 2
-        val from = if (!part || l == 0) 0 else places[l]!!.from
-        val to = if (!part || r == words.lastIndex) size else max(b, places[r]!!.to)
         val long = max(3, b - a + slip.more)
-        val full = fill(out.map { it.copyOfRange(from, a) + IntArray(long) { empty } + it.copyOfRange(b, to) }, (if (part) words.subList(l, r + 1) else words).joinToString(" "))
-        out = out.mapIndexed { i, o -> o.copyOfRange(0, from) + full[i] + o.copyOfRange(to, size) }
         val late = long - (b - a)
-        for (i in slip.at + 1..places.lastIndex) places[i] = places[i]?.let { Place(it.from + late, it.to + late) }
+        // Whole words up to so many frames around it; the whole sentence if it has none.
+        fun around(far: Int): IntRange {
+          val i = places.indices.filter { i -> i in its || places[i]?.let { it.from >= a - far && it.to <= b + far } == true }
+          return if (places[i.first()]!!.from <= a && places[i.last()]!!.to >= b - 2) i.first()..i.last() else places.indices
+        }
+        fun from(w: IntRange) = if (w.first == 0) 0 else places[w.first]!!.from
+        fun to(w: IntRange) = if (w.last == places.lastIndex) size else max(b, places[w.last]!!.to)
+        val seen = if (written.size == places.size) around(SEEN) else places.indices
+        val near = around(HEARD)
+        val close = max(its.first - 1, near.first)..min(its.last + 1, near.last)
+        val (l, r) = max(0, a - Take.WIDE) to min(size, b + Take.WIDE)
+        for (time in 1..TIMES) {
+          val full = fill(old.sounds.map { it.copyOfRange(from(seen), a) + IntArray(long) { empty } + it.copyOfRange(b, to(seen)) }, (if (seen == places.indices) written else written.slice(seen)).joinToString(" "))
+          val sounds = old.sounds.mapIndexed { i, o -> o.copyOfRange(0, from(seen)) + full[i] + o.copyOfRange(to(seen), size) }
+          val next = Take(sounds, old.speech.copyOf(if (l == 0) 0 else Take.start(l)) + speech(sounds, l, r + late) + old.speech.copyOfRange(Take.start(r), old.speech.size))
+          val now = hear(next.speech.copyOfRange(if (near.first == 0) 0 else Take.start(from(near)), Take.start(to(near) + late)), words.slice(near), close.first - near.first..close.last - near.first)
+          val wrong = DoubleArray(words.size).also { w -> now.slips.forEach { w[it.at + near.first] += it.bad } }
+          if (close.sumOf { wrong[it] } < close.sumOf { bad[it] }) {
+            best = next
+            close.forEach { bad[it] = wrong[it] }
+          }
+          if (wrong[slip.at] == 0.0) break
+        }
+        if (best !== old) for (i in slip.at + 1..places.lastIndex) places[i] = places[i]?.let { Place(it.from + late, it.to + late) }
       }
-      return out
+      return best
     }
 
     /** From 24,000 samples a second to 16,000. */

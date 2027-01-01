@@ -25,10 +25,12 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import app.ketabgooya.book.Chapter
 import app.ketabgooya.book.Draft
+import app.ketabgooya.book.OneSound
 import app.ketabgooya.book.PdfBook
 import app.ketabgooya.book.SpeechText
 import app.ketabgooya.book.SpeechText.persianDigits
 import app.ketabgooya.book.TextFiles
+import app.ketabgooya.book.TurnedLetters
 import app.ketabgooya.voice.Breaths
 import app.ketabgooya.voice.EnglishPhonemizer
 import app.ketabgooya.voice.FrontEnd
@@ -47,20 +49,23 @@ import kotlin.math.roundToInt
 
 /** The bundled models as files, which is how ONNX Runtime loads them without filling the Java heap. */
 object Models {
-  const val VERSION = 6  // goes up when the files change
+  const val VERSION = 7  // goes up when the files change
 
   /** The good voice takes about 1 GB of memory at work. A phone that has too little reads with the older, lighter one. */
-  private fun roomy(context: Context) = ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }.totalMem >= 3_400_000_000
+  private const val GOOD_VOICE = 3_400_000_000
+  /** With the checker, which hears every sentence and has wrong words said again, it takes about 1.5 GB. */
+  private const val CHECKER = 5_200_000_000
 
   @Synchronized
   fun dir(context: Context): File {
     val dir = File(context.noBackupFilesDir, "models-$VERSION").apply { mkdirs() }
     dir.parentFile!!.listFiles { f -> f.name.startsWith("models-") && f != dir }?.forEach { it.deleteRecursively() }
     val names = context.assets.list("models").orEmpty()
-    val other = if ("big_voice.onnx" in names && roomy(context)) "pocket_" else "big_"  // the voice that is not used here
+    val memory = ActivityManager.MemoryInfo().also { context.getSystemService(ActivityManager::class.java).getMemoryInfo(it) }.totalMem
+    val other = if ("big_voice.onnx" in names && memory >= GOOD_VOICE) "pocket_" else "big_"  // the voice that is not used here
     for (name in names) {
       val file = File(dir, name)
-      if (name.startsWith(other)) continue
+      if (name.startsWith(other) || name == "ear.onnx" && memory < CHECKER) continue
       if (file.exists()) continue
       val part = File(dir, "$name.part")
       context.assets.open("models/$name").use { i -> part.outputStream().use { i.copyTo(it) } }
@@ -76,7 +81,8 @@ object Models {
   fun voice(context: Context, book: String): Narrator {
     val dir = dir(context)
     val breaths = File(dir, "breaths.tsv").takeIf { it.exists() }?.useLines { Breaths(it) }
-    return Narrator.open(dir, FrontEnd(Reader(dir, threads), { context.words.sayings(book) }, breaths) { EnglishPhonemizer.loadFromAssets(context) }, threads)
+    val names = OneSound(File(context.library.textDir(book), "names.tsv")) { Words.known(context) }
+    return Narrator.open(dir, FrontEnd(Reader(dir, threads), { context.words.sayings(book) }, breaths, names) { EnglishPhonemizer.loadFromAssets(context) }, threads)
   }
 }
 
@@ -175,6 +181,7 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
           if (known?.ready != true || !library.audio(book.id, next).exists()) {
             update(book) { b -> b.copy(chapters = b.chapters.take(next) + AudioChapter(chapter.title, 0.0, false)) }
             val v = voice ?: Models.voice(applicationContext, book.id).also { voice = it; speaker = it }
+            v.front.meet(draft.spoken.flatMap { it.paragraphs }) { running(book) }
             val seconds = speak(book, draft, next, chapter, v) {
               progress(spoken + it * chapter.letters)
               if (since == 0L) { since = SystemClock.elapsedRealtime(); until = spoken + it * chapter.letters }
@@ -196,7 +203,7 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
           continue
         }
         if (pdf == null) {
-          draft.add(if (book.kind == "epub") TextFiles.epub(source) else TextFiles.txt(source.readBytes()), 0, true)
+          draft.add(TurnedLetters.mend(if (book.kind == "epub") TextFiles.epub(source) else TextFiles.txt(source.readBytes()), Models.dir(applicationContext)), 0, true)
         } else {
           val more = pdf.read(draft, { models ?: PdfBook.models(Models.dir(applicationContext), Models.threads).also { models = it } }) { done, total ->
             pages = total
