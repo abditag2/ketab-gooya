@@ -17,6 +17,7 @@ place yet, so they are not in that list: ask the maintainer.
 | rare words, looked up while reading | 175,000 words with their vowels (`WordLists.kt`; made by ketab-voice, `lists_export.py`) | `reader_words.txt` | 4.3 MB, 1 packed | **Kaamel-Dict GPL**, Wiktionary and Wikipedia names CC BY-SA, own lists |
 | words not to ask about | the 23,533 words that stand five times or more in the reader's lessons (`scripts/make_known_words.py`) | `known_words.txt` | 0.3 MB | words only |
 | **the voice** | OmniVoice, 600 M parameters, taught on one Persian narrator | `big_*` | 540 MB (4 bits) | **CC BY-NC 4.0** |
+| **the checker**, only with the voice above, may be left out | [AvaSanj](https://huggingface.co/Reza2kn/AvaSanj-v1), 316 M parameters, writes down the single sounds of Persian speech | `ear.onnx` | 241 MB (4 bits) | Apache-2.0 |
 | the older voice, for phones with little memory | pocket-tts-farsi-v2, 110 M parameters | `pocket_*`, `voice_f.bin` | 114 MB | **CC BY-NC 4.0** |
 
 ## 1. Reading the page (`ocr-core/`)
@@ -121,6 +122,12 @@ to say exactly the vowels and ezafes that the reader found. The website and the 
 2. The length of the sound follows from the letters. It begins as silence, 25 frames a second with 8 layers of sounds each, and is filled in 8 rounds, the surest sounds first (`big_voice.onnx`).
 3. `big_sound.onnx` turns the sounds into 24 kHz sound. What lies below any voice is taken away, silence is cut to 0.6 s at most.
 4. A line under 2 seconds may come out as a rumble or as nothing. `Pitch.kt` listens for a voice at the narrator's height; if there is none it is said again, at last going on from a sentence of hers (`big_lead.txt`).
+5. With `ear.onnx` beside it, the voice hears itself (`Ear.kt`). The network writes down the sounds of the sentence; a word is wrong when another vowel, a missing or an extra ezafe fits them clearly better
+   than what should be said. Only that word is said again: its place (from the letters' places in what was heard, one frame more on each side) is emptied and filled in 2 rounds, with 3 seconds of the
+   sentence in view on each side. At most four times; the take with the least wrong stays. A foreign word or a name that the reader got wrong is *not* caught: the checker only knows what the voice was told.
+
+Of 1,000 words of four novels, given the right vowels, the voice says 5.9 wrongly, with the checker 1.5; two people reading a magazine aloud: 4.9 (counted when this network and a second one both hear it, three takes; as this one also chooses, the 1.5 may be up to 1 too low).
+It adds about an eighth to the voice's own work, and the listening itself: 0.45 seconds for one of speech on a laptop's 4 cores.
 
 In 448 words of a novel and a story with 73 ezafes, heard by a speech recogniser that errs in about 2 words of 100: 13 words wrong with this voice, 34 with the older one (the mistakes of the reader are in both).
 The files (905 MB, or 450 MB in 4 bits; the sound half 87 MB) have no public place yet: ask the maintainer.
