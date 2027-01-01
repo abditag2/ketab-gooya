@@ -36,12 +36,12 @@ class WordLists(file: File) {
   /** [text] with a space or half space where words have lost it (پنجاهونهم): only in a word that nobody knows, and only between words that the reader knows well. Those in [whole] stay. */
   fun apart(text: String, whole: Set<String> = emptySet()): String = text.split(' ').joinToString(" ") { written ->
     val word = String(written.filter(::isLetter).map(::fold).toCharArray())
-    val parts = if (word.length < 6 || word in whole || HALF in written || knows(word)) emptyList() else number(word).ifEmpty { parts(word) }
+    val parts = if (word.length < 5 || word in whole || HALF in written || knows(word)) emptyList() else number(word).ifEmpty { beforeK(word) }.ifEmpty { if (word.length < 6) emptyList() else parts(word) }
     val cuts = HashMap<Int, String>()
     var at = 0
     for ((a, b) in parts.zipWithNext()) {
       at += a.length
-      cuts[at] = if (a == "و" || b == "و" || a in PREPOSITIONS) " " else HALF
+      cuts[at] = if (a == "و" || b == "و" || a in PREPOSITIONS || b[0] in "کگ" && a.last() in OPEN) " " else HALF
     }
     at = 0
     buildString {
@@ -54,6 +54,10 @@ class WordLists(file: File) {
 
   /** The parts of a number in one piece (سیونهم), or none. */
   private fun number(word: String) = NUMBER.matchEntire(word)?.groupValues?.let { (_, tens, more, last) -> listOf(tens) + (if (more.isEmpty()) emptyList() else listOf("و", more)) + "و" + last }.orEmpty()
+
+  /** Two words that have lost the space between them because the long stroke of ک or گ hangs over the letter before: ناظرکبیر, میزکوچکی. */
+  private fun beforeK(word: String): List<String> =
+    (2..word.length - 3).filter { word[it] in "کگ" && word[it - 1] in OPEN }.map { listOf(word.take(it), word.drop(it)) }.firstOrNull { p -> p.all { times(it) >= HUNG } }.orEmpty()
 
   /** The likeliest parts of a joined [word], at most four, or none. */
   private fun parts(word: String): List<String> {
@@ -136,6 +140,8 @@ class WordLists(file: File) {
     private const val HARDLY_KNOWN = 5
     private const val WELL_KNOWN = 100
     private const val PART = 50
+    private const val HUNG = 15
+    private const val OPEN = "اآدذرزژو"  // letters that do not join the next one
     private const val HALF = "\u200c"
     private const val EZAFE = 3
     private const val YE = 7

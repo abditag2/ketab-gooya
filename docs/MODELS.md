@@ -157,7 +157,8 @@ a language model whose "words" are 80 ms pieces of sound, each a list of 32 numb
 3. `pocket_flow.onnx` makes one piece after the other, each from all before it and a little noise, until it says that the clause is over.
 4. `pocket_decoder.onnx` turns the pieces into 24 kHz sound, which is brought to one loudness and saved as AAC, 64 kbit/s, about 28 MB an hour.
 
-5. `Silence.kt` cuts the silence around each phrase, and any over 0.2 s inside it. The app sets the pauses itself: 0.26 s after a comma or at a breath, 0.38 s after a sentence, 0.75 s after a paragraph.
+5. `Silence.kt` cuts the silence around each phrase, and any over 0.2 s inside it. The app sets the pauses itself: 0.26 s after a comma or at a breath, about 0.5 s after a sentence and 1 s after a paragraph. The audiobooks
+   of 1,312 narrators were measured for this: 0.5 to 0.9 s from one reading to the next, 0.63 in the middle.
 6. A phrase that takes a third longer than its letters should is made again, up to three times, and the shortest is kept: then the voice has said something that is not in the text.
 
 **Where to breathe (`Breaths.kt`, `breaths.tsv`, 153 kB).** A narrator pauses at four commas in five, and about as often again where nothing is written, mostly before
