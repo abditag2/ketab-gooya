@@ -6,6 +6,7 @@ import app.ketabgooya.voice.FrontEnd
 import app.ketabgooya.voice.Reader
 import app.ketabgooya.voice.Readings
 import app.ketabgooya.voice.Saying
+import app.ketabgooya.voice.WordPieces
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -29,6 +30,17 @@ class ReaderTest {
     assertEquals("bannA", Reader.said("بنا".toList(), listOf(10, 16, 1)))
     assertEquals("hatman", Reader.said("حتما".toList(), listOf(10, 8, 8, 2)))
     assertEquals("?o", Reader.said("و".toList(), listOf(13)))
+  }
+
+  /** The pieces of FaBERT, as its own program cuts them. */
+  @Test fun theLongestPieceComesFirst() {
+    val pieces = listOf("[PAD]", "[UNK]", "[CLS]", "[SEP]", "نمیڸخوام", "نمی", "کتابڸهای", "کتاب", "##ش", "را", "؛", "«", "»", "…", "سالی", "##زب", "##ری")
+    val file = File.createTempFile("pieces", ".txt").apply { writeText(pieces.joinToString("\n") + "\n\n"); deleteOnExit() }
+    val text = "«نمی‌خوام کتاب‌هایش» را؛ سالیزبری ژ…"
+    val (ids, piece) = WordPieces(file).of(text)
+    assertEquals(listOf("[CLS]", "«", "نمیڸخوام", "کتابڸهای", "##ش", "»", "را", "؛", "سالی", "##زب", "##ری", "[UNK]", "…", "[SEP]"), ids.map { pieces[it.toInt()] })
+    assertEquals("کتاب‌های", text.filterIndexed { i, _ -> piece[i] == 3L })
+    assertEquals(" ".repeat(4), text.filterIndexed { i, _ -> piece[i] == 0L })
   }
 
   @Test fun theSentenceTellsHowToRead() {
