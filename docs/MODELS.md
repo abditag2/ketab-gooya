@@ -39,12 +39,12 @@ every round anew, as old prints, web pages and bad files do. On 28 pages of seve
 
 | words wrong, % | page reader alone | with the gap network |
 |---|---|---|
-| three old prints with narrow gaps | 7.6, 13.1, 32.3 | **1.7, 1.5, 3.5** |
-| a bad photocopy | 25.6 | 16.1 |
-| an annotated edition with many notes and Latin | 17.5 | 10.8 |
-| two modern prints | 0.1, 0.7 | 1.4, 0.7 (other spellings of the same words: `به‌گمانم`, `به گمانم`) |
+| three old prints with narrow gaps | 7.6, 13.1, 32.3 | **2.1, 1.4, 3.8** |
+| a bad photocopy | 25.6 | 15.8 |
+| an annotated edition with many notes and Latin | 17.5 | 10.7 |
+| two modern prints | 0.1, 0.7 | 2.2, 0.7 (other spellings of the same words: `به‌گمانم`, `به گمانم`) |
 
-In a whole novel of today's print it parted about 100 glued words and spoiled 5 of 26,408 (`شبدر` → `شب در`).
+In these pages and a whole novel, 35,000 words, it parted 420 glued words and spoiled 6 good ones (`شبدر` → `شب در`).
 
 ketab-ocr's page-layout model is not used: it is large for a phone, and ready-made layout models found only 39–60% of the lines to drop in our tests.
 
