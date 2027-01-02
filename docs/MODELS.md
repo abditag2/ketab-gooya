@@ -12,7 +12,7 @@ place yet, so they are not in that list: ask the maintainer.
 | pair the halves of a couplet | Ketab OCR couplets | `ocr_couplets.onnx` | 7.7 MB | Apache-2.0 |
 | **put the gaps between words right** | ours, 4.1 M parameters, taught on MIZAN (CC BY 4.0) and web stories | `gaps.onnx` | 4.8 MB | ours |
 | **drop headers, numbers, notes** | **ours, 18,369 parameters** | `cleaner.bin` | 73 KB | Apache-2.0 |
-| **vowels, ezafes, doubled letters** | **ours, 134 M parameters on FaBERT** | `reader.onnx`, `reader_tokens.txt` | 147 MB | ours; **[FaBERT](https://huggingface.co/sbunlp/fabert) names no licence** |
+| **vowels, ezafes, doubled letters** | **ours, 134 M parameters on FaBERT** | `reader.onnx`, `reader_tokens.txt` | 147 MB | ours; **[FaBERT](https://huggingface.co/sbunlp/fabert) names no licence**; [ParsVoice](https://huggingface.co/datasets/MohammadJRanjbar/ParsVoice), CC BY-NC 4.0 |
 | **where a person would pause** | ours, 1.4 M parameters on top of `reader.onnx`, learned from 640 hours of audiobooks | `breath.onnx` | 5.7 MB | ours; [ParsVoice](https://huggingface.co/datasets/MohammadJRanjbar/ParsVoice), CC BY-NC 4.0 |
 | letters to sounds (iPhone only) | Homo-GE2PE (T5 on bytes) | `g2p_encoder/decoder.onnx` | 33.8 MB | MIT |
 | common words as they are usually said (iPhone only) | a table of 16,980 words, counted in HomoRich | `words.tsv` | 0.4 MB | CC0 |
@@ -98,20 +98,21 @@ come back on nearby pages to be sure: in documents of a few pages one can slip t
 
 Persian does not write most short vowels, doubled letters, nor the ezafe that joins words. Our reader sees the whole paragraph, both as letters and as the word pieces of a Persian
 language model ([FaBERT](https://huggingface.co/sbunlp/fabert), which has read blogs and so knows everyday speech), and gives every letter one of 24 signs: silent, said or said twice, and the vowel after it. So it can never add, drop or repeat a word.
-It was trained in the private project ketab-voice, on open Persian text whose readings were checked by several language models, and on millions of words of stories that four readers marked
-together. In the file only the weights have 8 bits (`MatMulNBits`): the usual 8 bits for everything ruin FaBERT, 133 wrong words of 1,000 instead of 17.
+It was trained in the private project ketab-voice: first on open Persian text whose readings were checked by several language models, and on millions of words of stories that four readers marked
+together; then on 640 hours of audiobooks (ParsVoice), where the narrator's voice decides what the reader could not know. Where the two disagreed, and the other places of the same word agreed
+with the narrator, the lesson has what was said, and such places count six times. In the file only the weights have 8 bits (`MatMulNBits`): the usual 8 bits for everything ruin FaBERT, 133 wrong words of 1,000 instead of 17.
 
 **Rare words are looked up.** No model of this size learns 100,000 rare words by heart. `reader_words.txt` holds 177,000 words: how often the lessons have each, and its known readings.
 A word from fewer than 5 lessons is read as the list has it; from fewer than 100, only if the reader held that reading for possible; else the reader decides. It always chooses among
 several readings, and it decides the ezafe and the endings. Words that have lost the space between them (common in PDF books) are parted first, if both parts are well known, and so are numbers
-in one piece (سیونهم). Before that, `TurnedLetters.kt` puts right what many PDF fonts turn round, ال for لا (حاال, الغر): 12 of 1,000 words in eight books taken out of their PDFs.
+in one piece (سیونهم). A word that stands 30 times or more in the lessons is only said in a form that they have. Before that, `TurnedLetters.kt` puts right what many PDF fonts turn round, ال for لا (حاال, الغر): 12 of 1,000 words in eight books taken out of their PDFs.
 
 **One name, one sound.** The reader decides in every sentence anew, so a name that it does not know sounded so here and otherwise there: سنوبال in *Animal Farm* had five sounds. Now the first
 time that a rare word stands three times in what was read of a book, up to three of its places decide together, and so it stays to the end (`OneSound.kt`; kept in `names.tsv` beside the book's text).
 What the person answered or corrected goes before.
 
 Measured on 154 passages of six modern novels that gave no lesson, as the app's own program reads them, against readings that two judges wrote without seeing the reader's: of 1,000 words
-14.9 wrong on the four novels used for choosing (the reader before this one 20.3), 16.1 on the two novels that were kept aside (20.5). One in twelve of these cannot be heard.
+15.6 wrong on the four novels used for choosing (the reader before this one 14.9), 13.4 on the two novels that were kept aside (16.1): this test is too small to tell the two apart. One in twelve of these cannot be heard. The large test does: in 51 audiobooks that never gave a lesson, 152,000 words, this reader agrees with the narrator in 938 words where the one before did not, and the other way round in 163: 5.1 of 1,000 words better (stories 3.2, other books 7.2). In a whole novel about 5 of 1,000 words are still wrong, most of them names and rare words.
 What is left: rare words and foreign names (a third), ezafes (a third), and common words with two readings, such as دور.
 
 **Where to pause (`Breath.kt`, `breath.onnx`).** The reader has understood the sentence, so its own network is asked where a person would pause: a small head on its vectors of
