@@ -21,6 +21,7 @@ object Paragraphs {
       partHeadings(body)
       quotations(body)
       besidePictures(body)
+      foreign(body)
       val first = text(p).firstOrNull() ?: continue  // a page of pictures does not end a sentence
       val last = before?.let { text(it).last() }
       if (last != null && first.role == Role.BODY && last.role == Role.BODY) {
@@ -99,6 +100,12 @@ object Paragraphs {
       }
       from = to
     }
+  }
+
+  /** The lines of an English passage begin at the left and stop anywhere on the right, as the first line of a Persian paragraph does. One that begins with a small letter goes on from the line before. */
+  private fun foreign(l: List<Line>) {
+    fun latin(s: String) = s.any { it in 'a'..'z' } && s.none { it in '\u0620'..'\u06D3' }
+    for ((a, b) in l.zipWithNext()) if (latin(a.text) && latin(b.text) && b.text.trimStart().first() in 'a'..'z' && !ends(a.text)) b.start = false
   }
 
   private fun left(l: List<Line>) = l.map { it.box[0] }.sorted()[l.size / 5]

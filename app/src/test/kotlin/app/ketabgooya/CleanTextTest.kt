@@ -96,6 +96,13 @@ class CleanTextTest {
     assertTrue(below.none { it.start })
   }
 
+  @Test fun anEnglishSentenceIsNotCutAtTheEndOfALine() {
+    val english = listOf("More people who had gone to the edge of the", "village never came back.", "Nobody asked. Then", "Peter wrote a letter")
+      .mapIndexed { i, t -> line(t, 300 + 50 * i, 100, 420 + 9 * t.length, true) }
+    Paragraphs.mend(listOf(page(line("متن کتاب", 200), line("که تا لبه می‌رود:", 250), *english.toTypedArray())))
+    assertEquals(listOf(true, false, true, true), english.map { it.start })
+  }
+
   @Test fun shortQuotationsInARowKeepTheirLinesTogether() {
     val quotes = listOf(100 to "اگر آیندگان مانند اکنونیان باشند و اگر", 240 to "توفیر داشته باشند نگرانی‌اش بی‌معنی می‌شود.", 100 to "دو، ناپدید شدن آدم‌هایی که", 250 to "نارضایتی حزب را فراهم آورده بودند رایج‌تر بود.", 100 to "پایان")
       .mapIndexed { i, (x0, t) -> line(t, 300 + 50 * i, x0, 800, true) }
