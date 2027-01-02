@@ -85,7 +85,37 @@ class Reader(dir: File, threads: Int) : AutoCloseable {
     }
     Certain.mend(whole, signs)
     val pauses = breath?.pauses(whole, ::run).orEmpty().filterKeys { it > start.length && it <= start.length + text.length }.mapKeys { it.key - start.length }
-    return Read(text, signs.copyOfRange(start.length, start.length + text.length), pauses).also { last = asked to it }
+    return spelled(Read(text, signs.copyOfRange(start.length, start.length + text.length), pauses)).also { last = asked to it }
+  }
+
+  /** [read] with the phrases that everybody knows ([SetPhrases]) written as they are said, and no pause inside them. */
+  private fun spelled(read: Read): Read {
+    val text = StringBuilder()
+    val signs = ArrayList<Int>()
+    val pauses = HashMap<Int, Double>()
+    var from = 0
+    fun copy(to: Int) {
+      while (from < to) {
+        read.pauses[from]?.let { pauses[text.length] = it }
+        text.append(read.text[from])
+        signs += read.signs[from++]
+      }
+    }
+    for ((at, said) in SetPhrases.find(read.text)) {
+      copy(at.first)
+      var k = 0
+      for (c in said.text) {
+        if (c == ' ') pauses[text.length] = 0.0
+        text.append(c)
+        signs += if (c in SOUNDS) said.signs[k++] else 0
+      }
+      val last = at.last { read.text[it] in SOUNDS }
+      if (Readings.bare(read.text[last], read.signs[last]) != read.signs[last]) signs[signs.lastIndex] = Readings.ezafe(signs.last()) ?: signs.last()
+      from = at.last + 1
+    }
+    copy(read.text.length)
+    read.pauses[read.text.length]?.let { pauses[text.length] = it }
+    return Read(text.toString(), signs.toIntArray(), pauses)
   }
 
   /** The likeliest sign of every character; rare words are looked up in the [lists]. */

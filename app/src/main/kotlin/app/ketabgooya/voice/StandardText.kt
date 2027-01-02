@@ -63,6 +63,11 @@ object StandardText {
   private val unseen = Regex("[\\u0640\\u200b\\u200d-\\u200f\\u202a-\\u202e\\u2060-\\u2069\\ufeff]")
   private val added = Regex("\\[ ?(?=[^\\[\\]]*$L)([^\\[\\]()«».!؟؛:]{1,40}?) ?\\]")  // `جز او [کسی] آن را`: a word that the translator has added is read with the others
   private val oldT = Regex("(?<=ا)ة|(?<=(?:صل|زک|حی|مشک))وة")  // ولاة, زکوة: a t, not the silent ه of `خانة تو`
+  private val stops = listOf(  // the hamza that many books leave out: without it مومن is read movmen
+    Regex("(?<!$L)((?:نا|امیرال|ام$HALF?ال|ال)?م)و(?=من(?!ت)|دب|ثر|سس|لف|کد|نث|خر(?!ما)|ذن|ید|انست)") to "$1ؤ",
+    Regex("(?<!$L)((?:نا)?مس|ش)وو(?=ل|ن(?:ات)?(?!$L))|(?<!$L)(م?ر)[وؤ]و(?=[سف](?!$L))") to "$1$2ئو", Regex("(?<!$L)روسای(?!$L)") to "رؤسای",
+    Regex("(?<!$L)مؤاخذه") to "مواخذه",  // the one that the reader knows only without
+  )
   private val oldYe = Regex("ة(?:\\u0654|(?= (?!ال)))")  // `خونة تو`, as old books print `خونه‌ی تو`; not `دایرة المعارف`
   private val arabicT = Regex("ة(?= ?ال)")
   private val heYe = Regex("[ۀۂ]|[هەہھ]\\u0654")
@@ -210,6 +215,7 @@ object StandardText {
     s = looseSigns.replace(s, "")
     s = halfAfterMark.replace(halves.replace(s, HALF), " ")
     s = looseHalf.replace(s, "")
+    for ((pattern, to) in stops) s = pattern.replace(s, to)
     while (true) {  // one correction can open the way to the next
       val t = tidy(s)
       if (t == s) return s
