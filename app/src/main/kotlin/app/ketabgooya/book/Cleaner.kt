@@ -37,8 +37,27 @@ object Cleaner {
       }
     }
     runningHeads(pages)
-    for (p in pages) dropNoteNumbers(sorted(p))
+    for (p in pages) {
+      val lines = sorted(p)
+      smallPrint(lines)
+      dropNoteNumbers(lines)
+    }
   }
+
+  /**
+   * Notes the networks miss because they fill half a page: where the text has raised numbers, the notes begin at the line in smaller print that starts with the first of them,
+   * and no line from there on has such a number.
+   */
+  private fun smallPrint(lines: List<Line>) {
+    val from = lines.indexOfLast { it.raised != null } + 1
+    val first = lines.take(from).firstNotNullOfOrNull { l -> raised(l).firstOrNull() } ?: return
+    val start = (from until lines.size).firstOrNull { k -> lead(FLIPPED.replace(lines[k].text.trim(), "$3$2 $1")) == first } ?: return
+    fun size(ls: List<Line>) = median(ls.map { (it.box[3] - it.box[1]).toDouble() })
+    if (size(lines.drop(start)) < 0.9 * size(lines.take(from).filter { it.raised != null })) for (l in lines.drop(start)) if (l.role == Role.BODY) l.role = Role.FOOTNOTE
+  }
+
+  private fun raised(l: Line): List<Int> =
+    l.raised?.let { s -> SMALL.findAll(s).map { m -> m.value.map { DIGITS.indexOf(it) }.joinToString("").toInt() }.toList() }.orEmpty()
 
   /**
    * Headers the networks miss, mostly where a site's stamp stands above them: the first line under the stamp is one if a
@@ -93,17 +112,22 @@ object Cleaner {
   private fun dropNoteNumbers(lines: List<Line>) {
     val notes = lines.filter { it.role == Role.FOOTNOTE }.flatMap { l ->
       listOfNotNull(lead(l.text.trim()), TRAIL.find(l.text.trim())?.value?.let(::number))
-    }.toSet()
+    }.toSet() + lines.flatMap(::raised).let { if (it.isEmpty()) it else it.min()..it.max() }  // one that the reader took for a number of the text stands among them
     for (l in lines) {
       if (l.role == Role.FOOTNOTE || l.role == Role.HEADER) continue
-      val text = POINTER.replace(l.text) { m ->
+      val print = l.raised?.let { s -> RAISED.replace(s) { m -> if (s.getOrNull(m.range.last + 1)?.isLetter() == true) " " else "" } } ?: l.text
+      val text = POINTER.replace(print) { m ->
         val stuck = m.groupValues[2]
-        if (m.groupValues[1].isNotEmpty() || number(stuck.ifEmpty { m.groupValues[3] }) in notes) (if (l.text.getOrNull(m.range.last + 1)?.isLetter() == true) " " else "") else m.value
+        if (m.groupValues[1].isNotEmpty() || number(stuck.ifEmpty { m.groupValues[3] }) in notes) (if (print.getOrNull(m.range.last + 1)?.isLetter() == true) " " else "") else m.value
       }
       if (text != l.text) l.check(text)
     }
   }
 
+  private const val DIGITS = "⁰¹²³⁴⁵⁶⁷⁸⁹"
+  private val SMALL = Regex("[$DIGITS]{1,3}")
+  private val RAISED = "[$DIGITS]+".let { Regex("\\s?(\\($it\\)|\\[$it]|$it)") }
+  private val FLIPPED = Regex("^([A-Za-z]{1,3}) ?([-–—]+) ?([0-9۰-۹٠-٩]{1,3})(?= |$)")  // `۱- c`: before an English letter the number comes out behind it
   private val TRAIL = Regex("(?<![0-9۰-۹٠-٩])[0-9۰-۹٠-٩]{1,2}$")
   private val POINTER = Regex("\\s?(\\[[0-9۰-۹٠-٩]{1,3}])|(?<=[\\p{L}»\"”])([0-9۰-۹٠-٩]{1,2})(?![0-9۰-۹٠-٩])|\\s?\\(([0-9۰-۹٠-٩]{1,2})\\)")
 

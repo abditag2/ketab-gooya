@@ -17,8 +17,9 @@ import java.io.File
  * Reads a PDF by looking at its pages, scanned or not. Persian PDFs often carry a broken text layer (wrong letters,
  * reversed words, lost half-spaces), so the printed page is the only thing worth trusting.
  */
-class PdfBook(private val pdf: File, workDir: File) {
+class PdfBook(private val pdf: File, workDir: File, models: File) : AutoCloseable {
   private val job = BookJob(workDir)
+  private val gaps = lazy { File(models, "gaps.onnx").takeIf { it.exists() }?.let { Gaps(it, 1) } }
   private var sized = false
 
   private fun open() = PdfRenderer(ParcelFileDescriptor.open(pdf, ParcelFileDescriptor.MODE_READ_ONLY))
@@ -49,12 +50,19 @@ class PdfBook(private val pdf: File, workDir: File) {
       BookRules.fixBook(pages)
       Cleaner.mark(pages)
       Paragraphs.mend(pages)
-      val blocks = BookRenderer().render(pages)
-      val parts = (draft.nextPage until sure).map { blocks[it - from].mapNotNull(::part) }
+      fun parts(first: Int) = BookRenderer().render(pages.drop(first - from)).take(sure - first).map { it.mapNotNull(::part) }
+      val parts = parts(from).drop(draft.nextPage - from)
       val start = if (draft.nextPage > 0) 0 else FrontMatter.end(parts, sure == total) ?: continue
-      draft.add(parts.drop(start).flatten(), sure, end == total)
+      // without the imprint: the last paragraph of a page is given to the page after it
+      draft.add((if (start > 0) parts(start) else parts).flatten().map(::mended), sure, end == total)
     }
     return true
+  }
+
+  private fun mended(p: Part): Part = gaps.value?.mend(p) ?: p
+
+  override fun close() {
+    if (gaps.isInitialized()) gaps.value?.close()
   }
 
   companion object {

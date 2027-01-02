@@ -29,6 +29,11 @@ class RareWordsTextTest {
     assertTrue(RareWords.sentence(found[0]).contains("ژوزه"))
   }
 
+  @Test fun theEndOfAnArabicCompoundIsNoName() {
+    val p = "کتاب را خواند و کتاب را رئیس‌الوزرا خواند و کتاب را ژوزه‌ها خواند"
+    assertEquals(listOf("ژوزه"), RareWords.find(listOf(p, p), known, 40).map { it.word })
+  }
+
   @Test fun aLongSentenceIsCutAroundTheWord() {
     val long = List(60) { "کتاب را خواند و" }.joinToString(" ")
     val s = RareWords.sentence(RareWords.find(listOf("$long ژوزه $long", "$long ژوزه $long"), known, 40)[0])

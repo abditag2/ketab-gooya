@@ -20,7 +20,7 @@ object TextFiles {
     return blocks.filter { it.isNotEmpty() }.map { if (isHeading(it)) Part.Title(it) else Part.Paragraph(it) }
   }
 
-  private val HEADING = Regex("^(فصل|بخش|باب|گفتار|مقدمه|پیشگفتار|دیباچه|chapter|part|prologue|epilogue)(\\s|$|:)", RegexOption.IGNORE_CASE)
+  private val HEADING = Regex("^(فصل|بخش|باب|گفتار|(مقدمه|دیباچه)([\u200c ]ی|ٔ)?|پیش[\u200c ]?گفتار|chapter|part|prologue|epilogue)(\\s|$|:)", RegexOption.IGNORE_CASE)
 
   fun isHeading(s: String) = s.length <= 60 && HEADING.containsMatchIn(s) && s.last() !in ".،؛!؟?"
 

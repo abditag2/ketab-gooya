@@ -48,7 +48,7 @@ object Readings {
   }
 
   /** The same with the ezafe, or null when there can be none. */
-  private fun ezafe(sign: Int): Int? = if (sign >= SAID && sign % 8 == 0) sign + E else if (sign in listOf(LONG_A, E, O, I)) YE else null
+  fun ezafe(sign: Int): Int? = if (sign >= SAID && sign % 8 == 0) sign + E else if (sign in listOf(LONG_A, E, O, I)) YE else null
 
   /** The odds of the word's letters at one place, without the ezafe. [joined]: an ending follows after a half space, and the last vowel is a part of it. */
   fun bare(word: String, odds: List<DoubleArray>, joined: Boolean): List<DoubleArray> {

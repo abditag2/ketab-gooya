@@ -20,6 +20,8 @@ object Paragraphs {
       val body = text(p).filter { it.role == Role.BODY }
       partHeadings(body)
       quotations(body)
+      besidePictures(body)
+      foreign(body)
       val first = text(p).firstOrNull() ?: continue  // a page of pictures does not end a sentence
       val last = before?.let { text(it).last() }
       if (last != null && first.role == Role.BODY && last.role == Role.BODY) {
@@ -70,8 +72,9 @@ object Paragraphs {
       val block = l.subList(from, to)
       from = to
       if (right - block[0].box[2] < 0.6 * height) continue
-      // two lines, at the foot of a page: the first goes on if it is full and its sentence is not over
-      if (block.size == 2 && abs(block[0].box[0] - left(l)) < 0.6 * height && !ends(block[0].text)) block[1].start = false
+      // a few lines, or paragraphs of a line or two: one that goes to the edge of the text and whose sentence is not over goes on in the next
+      val edge = if (block.size == 2) left(l) else l.minOf { it.box[0] }
+      for (i in 1 until block.size) if (abs(block[i - 1].box[0] - edge) < 0.6 * height && !ends(block[i - 1].text)) block[i].start = false
       if (block.size < 3) continue
       val left = block.minOf { it.box[0] }
       val full = block.map { it.box[0] - left < 0.6 * height }
@@ -79,6 +82,30 @@ object Paragraphs {
       if (full.dropLast(1).count { it } < 0.6 * (block.size - 1)) continue
       for (i in 1 until block.size) block[i].start = !full[i - 1] || SAID.containsMatchIn(block[i - 1].text)
     }
+  }
+
+  /** Beside a picture every line stops far from the edge of the page, and all at the same place: there it is full, and the next one goes on, unless it is set in. */
+  private fun besidePictures(l: List<Line>) {
+    if (l.size < 5) return
+    val height = median(l.map { (it.box[3] - it.box[1]).toDouble() })
+    val left = left(l)
+    val right = l.maxOf { it.box[2] }
+    var from = 0
+    while (from < l.size) {
+      var to = from + 1
+      while (to < l.size && abs(l[to].box[0] - l[from].box[0]) < 0.4 * height) to++
+      val block = l.subList(from, to)
+      if (block.size >= 4 && block[0].box[0] - left > 3 * height && right - block.maxOf { it.box[2] } < 0.6 * height) {
+        for (i in from + 1..minOf(to, l.size - 1)) l[i].start = right - l[i].box[2] > 0.6 * height || SAID.containsMatchIn(l[i - 1].text)
+      }
+      from = to
+    }
+  }
+
+  /** The lines of an English passage begin at the left and stop anywhere on the right, as the first line of a Persian paragraph does. One that begins with a small letter goes on from the line before. */
+  private fun foreign(l: List<Line>) {
+    fun latin(s: String) = s.any { it in 'a'..'z' } && s.none { it in '\u0620'..'\u06D3' }
+    for ((a, b) in l.zipWithNext()) if (latin(a.text) && latin(b.text) && b.text.trimStart().first() in 'a'..'z' && !ends(a.text)) b.start = false
   }
 
   private fun left(l: List<Line>) = l.map { it.box[0] }.sorted()[l.size / 5]

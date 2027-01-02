@@ -77,7 +77,7 @@ class ReaderTest {
       "سنوبال نقشه‌ها را کشید.", "ناپلئون و سنوبال در هیچ کاری توافق نداشتند.", "حیوانات دور سنوبال جمع شدند.", "آن شب سنوبال از مزرعه گریخت.", "«کار سنوبال است!»",
       "از آن پس هر چه خراب می‌شد به گردن سنوبال می‌افتاد.", "سنوبال، رفیق قدیمی، دیگر برنگشت.",
     )
-    fun sounds(names: OneSound?, answers: Map<String, Saying> = emptyMap()) = FrontEnd(Reader(dir, 2), { answers }, null, names) { EnglishPhonemizer(emptyMap()) }.use { f ->
+    fun sounds(names: OneSound?, answers: Map<String, Saying> = emptyMap()) = FrontEnd(Reader(dir, 2), { answers }, names) { EnglishPhonemizer(emptyMap()) }.use { f ->
       if (names != null) f.meet(book)
       val name = Regex("s[^ ]*b[Aa]l")
       book.map { t -> f.clauses(t).joinToString(" ").let { name.find(it)?.value ?: it } }

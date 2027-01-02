@@ -18,7 +18,10 @@ import java.nio.FloatBuffer
 import java.nio.LongBuffer
 
 /** One image's result: text in logical (reading) order, as printed left to right, and the mean letter confidence. */
-data class Recognition(val text: String, val visual: String, val confidence: Float)
+data class Recognition(
+  val text: String, val visual: String, val confidence: Float,
+  val raised: String? = null,  // the text with its raised numbers (they point to notes) in small digits: کتاب² ; null when it has none
+)
 
 /** One line read from an image, and where it is in that image (pixels). */
 data class ReadLine(val recognition: Recognition, val left: Int, val top: Int, val right: Int, val bottom: Int)
@@ -152,9 +155,10 @@ class KetabOcr(
             val lengths = LongArray(batch.size).also { (result.get(1) as OnnxTensor).longBuffer.get(it) }
             for ((row, i) in batch.withIndex()) {
               val (raw, confidences) = Ctc.decode(values, row * frames * classes, lengths[row].toInt(), classes, alphabet)
-              val visual = raw.trim()
+              val visual = Raised.plain(raw).trim()
               val confidence = if (confidences.isEmpty()) 0f else confidences.average().toFloat()
-              results[i] = Recognition(Bidi.logicalFromVisual(visual).trim(), visual, confidence)
+              val raised = if (Raised.SIGN in raw) Bidi.logicalFromVisual(Raised.small(raw).trim()).trim() else null
+              results[i] = Recognition(Bidi.logicalFromVisual(visual).trim(), visual, confidence, raised)
             }
           }
         }

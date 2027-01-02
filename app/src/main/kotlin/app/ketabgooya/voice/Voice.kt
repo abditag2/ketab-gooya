@@ -44,6 +44,7 @@ class Voice(dir: File, override val front: FrontEnd, threads: Int) : Narrator {
         }
       }
     }
+    if (parts.isNotEmpty()) parts += FloatArray(REST)
     return parts.fold(FloatArray(parts.sumOf { it.size }) to 0) { (out, at), p -> p.copyInto(out, at); out to at + p.size }.first
   }
 
@@ -125,6 +126,7 @@ class Voice(dir: File, override val front: FrontEnd, threads: Int) : Narrator {
 
   companion object {
     const val SAMPLE_RATE = 24_000
+    private const val REST = 2400  // samples of silence at the end, 0.1 s: with the pause that follows as much as the large voice has
     private const val CLAUSE_GAP = 6240  // samples of silence after a comma and at a breath without one: 0.26 s, as narrators pause
     private const val PHRASE_GAP = 480  // and where a long clause had to be cut
     private const val TAIL = 3

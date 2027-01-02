@@ -130,7 +130,7 @@ class Ear(file: File, threads: Int) : AutoCloseable {
   internal companion object {
     private const val SIGNS = "_ ACQSZabcdefghijklmnopqrstuvxyz"  // as the network numbers them; the first is silence
     private const val VOWELS = "Aaeiou"
-    private val TURNS = mapOf('a' to "eoA", 'e' to "aoAi", 'o' to "aeuA", 'A' to "a", 'i' to "e", 'u' to "o")  // what a vowel turns into when a word is said wrongly
+    private val TURNS = mapOf('a' to "eoA", 'e' to "aoAi", 'o' to "aeuA", 'A' to "ai", 'i' to "e", 'u' to "o")  // what a vowel turns into when a word is said wrongly
     private val ALIKE = listOf("?i" to "yi", "?i" to "i", "?e" to "e", "ia" to "i?a", "iye" to "ie", "??" to "?", "oye" to "ove")
     private val TWICE = Regex("([^AaeiouE])\\1")
     private const val SURE = 1.0  // so much better must a wrong form fit
@@ -139,7 +139,7 @@ class Ear(file: File, threads: Int) : AutoCloseable {
     private const val TIMES = 2  // so often a word is said again: what is still wrong then is nearly always the ear's own mistake, or what the reader wrote
     private const val SEEN = 75  // frames around it that the voice sees
     private const val HEARD = 38  // and that are heard: each time the whole sentence would take three times as long
-    private const val STOP = 13  // steps of 20 ms from the last letter of a word to the first of the next: 4 are usual, and so many are a pause
+    private const val STOP = 10  // steps of 20 ms from the last letter of a word to the first of the next: 4 are usual, and so many were called a pause when [Breath] was taught
     private const val JOINT = 2  // frames on each side of a pause that are said again, and as many are left between the two words
     private const val LATE = 0.44  // frames: a step of 20 ms hears a little more than its own time, and speech begins with a moment of quiet
     private const val NEVER = -1e30

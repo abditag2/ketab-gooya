@@ -81,7 +81,8 @@ final class KetabOcr {
       let values = logprobs.floats()
       for (row, i) in batch.enumerated() {
         let (raw, confidences) = Ctc.decode(values, row * frames * classes, min(frames, Int(lengths[row])), classes, alphabet)
-        let visual = raw.trim()
+        // the reader writes a private sign before a raised number, and ي for a last ye with two dots
+        let visual = raw.replacingOccurrences(of: "\u{e0f1}", with: "").replacingOccurrences(of: "ي", with: "ی").trim()
         let sum = confidences.reduce(0.0) { $0 + Double($1) }
         let confidence = confidences.isEmpty ? Float(0) : Float(sum / Double(confidences.count))
         results[i] = Recognition(text: Bidi.logicalFromVisual(visual).trim(), visual: visual, confidence: confidence)

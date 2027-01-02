@@ -25,13 +25,13 @@ import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import app.ketabgooya.book.Chapter
 import app.ketabgooya.book.Draft
+import app.ketabgooya.book.Gaps
 import app.ketabgooya.book.OneSound
 import app.ketabgooya.book.PdfBook
 import app.ketabgooya.book.SpeechText
 import app.ketabgooya.book.SpeechText.persianDigits
 import app.ketabgooya.book.TextFiles
 import app.ketabgooya.book.TurnedLetters
-import app.ketabgooya.voice.Breaths
 import app.ketabgooya.voice.EnglishPhonemizer
 import app.ketabgooya.voice.FrontEnd
 import app.ketabgooya.voice.Narrator
@@ -49,7 +49,7 @@ import kotlin.math.roundToInt
 
 /** The bundled models as files, which is how ONNX Runtime loads them without filling the Java heap. */
 object Models {
-  const val VERSION = 7  // goes up when the files change
+  const val VERSION = 9  // goes up when the files change
 
   /** The good voice takes about 1 GB of memory at work. A phone that has too little reads with the older, lighter one. */
   private const val GOOD_VOICE = 3_400_000_000
@@ -80,9 +80,8 @@ object Models {
   /** [book]: the one whose words are said as its reader answered. */
   fun voice(context: Context, book: String): Narrator {
     val dir = dir(context)
-    val breaths = File(dir, "breaths.tsv").takeIf { it.exists() }?.useLines { Breaths(it) }
     val names = OneSound(File(context.library.textDir(book), "names.tsv")) { Words.known(context) }
-    return Narrator.open(dir, FrontEnd(Reader(dir, threads), { context.words.sayings(book) }, breaths, names) { EnglishPhonemizer.loadFromAssets(context) }, threads)
+    return Narrator.open(dir, FrontEnd(Reader(dir, threads), { context.words.sayings(book) }, names) { EnglishPhonemizer.loadFromAssets(context) }, threads)
   }
 }
 
@@ -136,7 +135,7 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
     update(book) { it.copy(stage = Stage.MAKING) }
     val source = library.source(book)
     val draft = Draft(File(library.textDir(book.id), "chapters.json"))
-    val pdf = if (book.kind == "pdf") PdfBook(source, library.textDir(book.id)) else null
+    val pdf = if (book.kind == "pdf") PdfBook(source, library.textDir(book.id), Models.dir(applicationContext)) else null
     var models: BookModels? = null
     var voice: Narrator? = null
     var read = if (draft.complete) 1f else 0f  // share of the pages
@@ -203,7 +202,8 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
           continue
         }
         if (pdf == null) {
-          draft.add(TurnedLetters.mend(if (book.kind == "epub") TextFiles.epub(source) else TextFiles.txt(source.readBytes()), Models.dir(applicationContext)), 0, true)
+          val parts = if (book.kind == "epub") TextFiles.epub(source) else TextFiles.txt(source.readBytes())
+          draft.add(Gaps.mend(TurnedLetters.mend(parts, Models.dir(applicationContext)), Models.dir(applicationContext)), 0, true)
         } else {
           val more = pdf.read(draft, { models ?: PdfBook.models(Models.dir(applicationContext), Models.threads).also { models = it } }) { done, total ->
             pages = total
@@ -220,6 +220,7 @@ class Maker(context: Context, params: WorkerParameters) : CoroutineWorker(contex
       update(book) { it.copy(stage = Stage.DONE, progress = 1f) }
     } finally {
       models?.close()
+      pdf?.close()
       left = null
       speaker = null
       voice?.close()

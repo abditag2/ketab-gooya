@@ -3,7 +3,7 @@ package app.ketabgooya.voice
 import app.ketabgooya.book.OneSound
 
 /** Text to clauses in phonemes. Foreign words are said in Persian sounds, as a Persian reader says them. */
-class FrontEnd(private val reader: Reader, private val corrections: () -> Map<String, Saying>, private val breaths: Breaths? = null, private val names: OneSound? = null, english: () -> EnglishPhonemizer) : AutoCloseable {
+class FrontEnd(private val reader: Reader, private val corrections: () -> Map<String, Saying>, private val names: OneSound? = null, english: () -> EnglishPhonemizer) : AutoCloseable {
   private val english by lazy(english)  // most books never need its big dictionary
 
   /** What people said about words, of two kinds: another spelling for whatever is printed, and how a Persian word is read, sign by sign. */
@@ -63,10 +63,12 @@ class FrontEnd(private val reader: Reader, private val corrections: () -> Map<St
   /** A word that ends in [BREATH] is one after which a narrator would pause though no comma is printed. */
   private fun persian(text: String, before: String, after: String, together: Boolean): List<String> {
     val clauses = reader.clauses(standard(text), standard(before), standard(after), rules.signs)
-    val written = clauses.map { c -> c.map { it.written } }
-    val pauses = breaths?.after(written)
-    val none = if (together) breaths?.never(written) else null
-    return clauses.mapIndexed { k, words -> words.mapIndexed { i, w -> if (pauses != null && i in pauses[k]) w.said + BREATH else if (none != null && i in none[k]) w.said + TOGETHER else w.said }.joinToString(" ").let { if (k < clauses.lastIndex || text.last() in MARKS) it.replace(LAST_EZAFE, "") else it } }
+    return clauses.mapIndexed { k, words ->
+      words.mapIndexed { i, w ->
+        val pause = w.pause.takeIf { i < words.lastIndex }  // after the last word of a clause there is a mark
+        w.said + if (pause == null) "" else if (pause >= Breath.SURE) BREATH else if (together && pause < Breath.NEVER) TOGETHER else ""
+      }.joinToString(" ").let { if (k < clauses.lastIndex || text.last() in MARKS) it.replace(LAST_EZAFE, "") else it }
+    }
   }
 
   override fun close() = reader.close()
