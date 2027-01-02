@@ -49,7 +49,7 @@ import kotlin.math.roundToInt
 
 /** The bundled models as files, which is how ONNX Runtime loads them without filling the Java heap. */
 object Models {
-  const val VERSION = 7  // goes up when the files change
+  const val VERSION = 8  // goes up when the files change
 
   /** The good voice takes about 1 GB of memory at work. A phone that has too little reads with the older, lighter one. */
   private const val GOOD_VOICE = 3_400_000_000
