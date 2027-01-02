@@ -79,6 +79,7 @@ class Reader(dir: File, threads: Int) : AutoCloseable {
         signs[at[at.size - 2]]--  // نوشته‌م is neveStam
       from = to + 1
     }
+    Certain.mend(text, signs)
     return signs
   }
 

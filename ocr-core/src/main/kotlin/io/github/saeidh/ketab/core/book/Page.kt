@@ -49,12 +49,15 @@ class Line(
   val reader: String = "ketab",  // "english" when the English reader's text was kept
   val confidence: Double? = null,  // how sure the reader was; null in pages saved before 0.3 (not in the reference)
   checked: Boolean = false,  // the user looked at the line, and corrected it or not
+  raised: String? = null,  // the text with the numbers of notes in small digits, when it has any
 ) {
   var text = text
     private set
   var visual = visual
     private set
   var checked = checked
+    private set
+  var raised = raised
     private set
 
   /** The user should look at this line: the reader was unsure, and it goes into the running text. */
@@ -65,6 +68,7 @@ class Line(
     checked = true
     if (correction == text) return
     text = correction
+    raised = null
     visual = if (reader == "english") correction else Bidi.visualLabel(correction)
   }
 
@@ -116,6 +120,7 @@ class Page(
       JSONObject().put("box", ints(l.box)).put("text", l.text).put("visual", l.visual).put("role", l.role.value)
         .put("start", l.start).put("reader", l.reader)
         .apply { if (l.confidence != null) put("confidence", l.confidence) }.apply { if (l.checked) put("checked", true) }
+        .apply { if (l.raised != null) put("raised", l.raised) }
     }))
     put("order", JSONArray(order))
     put("pairs", JSONArray(pairs.map { JSONArray(listOf(it.first, it.second)) }))
@@ -154,7 +159,7 @@ class Page(
           Line(
             intArray(x.getJSONArray("box")), x.getString("text"), x.getString("visual"), Role.of(x.getString("role")),
             x.getBoolean("start"), x.optString("reader", "ketab"),
-            if (x.has("confidence")) x.getDouble("confidence") else null, x.optBoolean("checked"),
+            if (x.has("confidence")) x.getDouble("confidence") else null, x.optBoolean("checked"), if (x.has("raised")) x.getString("raised") else null,
           )
         },
         order = intArray(d.getJSONArray("order")).toList(),

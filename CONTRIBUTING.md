@@ -28,7 +28,8 @@ Merging and releasing are separate. Pull requests never change a version number 
     scripts/release.sh 0.2.0 3f2a91c           # the same, then a draft release on GitHub
 
 The script takes only a commit of `main` whose checks passed. It tests and signs exactly that commit in a clean copy; the notes are the titles of the
-pull requests merged since the last release. The files are in `build/release/0.2.0/`, with the bundle (`.aab`) for Google Play. Go through [docs/TESTING.md](docs/TESTING.md) with that APK, then press *Publish* on the draft: that makes the tag.
+pull requests merged since the last release. The files are in `build/release/0.2.0/`. (No bundle for Google Play: with the models inside it would be far over the size Play takes.) Go through [docs/TESTING.md](docs/TESTING.md) with that APK, then press *Publish* on the draft: that makes the tag.
+The APK is called `ketab-gooya.apk` in every release, so that the website's button always gives the newest one.
 What each version brought is on the [releases page](../../releases); there is no changelog file.
 
 The key file has two lines, `storeFile=` and `password=`. It is **not** in the repository. Without the same key, phones refuse the update, so keep a safe copy of it.

@@ -29,7 +29,9 @@ class BookTextTest {
   @Test fun realNumbersStay() {
     assertEquals("در سال ۱۳۵۷ بود", SpeechText.clean("در سال ۱۳۵۷ بود"))
     assertEquals("جمعیت ۱۲۵۰۰ نفر", SpeechText.clean("جمعیت ۱۲٬۵۰۰ نفر"))
-    assertEquals("صفحه ۱۲ تا ۱۵", SpeechText.clean("ص. ۱۲-۱۵"))
+    assertEquals("صفحه‌ی ۱۲ تا ۱۵", SpeechText.clean("ص. ۱۲-۱۵"))
+    assertEquals("از صفحه‌ی ۵۰ به بعد", SpeechText.clean("از ص ۵۰ به بعد"))
+    assertEquals("شخص ۵۰ ساله", SpeechText.clean("شخص ۵۰ ساله"))
   }
 
   @Test fun persianDatesAreSaid() {
@@ -50,7 +52,7 @@ class BookTextTest {
     val u = SpeechText.utterances(text)
     assertTrue(u.all { it.text.length <= 200 && it.text.last() in "،." })  // cut only where there is a mark
     assertEquals(text.replace(" ", ""), u.joinToString("") { it.text }.replace(" ", ""))
-    assertEquals(750, u.last().pauseMs)
+    assertEquals(SpeechText.PAUSE_PARAGRAPH, u.last().pauseMs)
   }
 
   @Test fun sentencesEndAlsoWithoutASpace() {
@@ -181,6 +183,15 @@ class BookTextTest {
     assertEquals(4, FrontMatter.end(pages, false))
     assertEquals(null, FrontMatter.end(pages.take(4), false))  // must read on
     assertEquals(0, FrontMatter.end(pages.take(4), true))  // a book of such pages only is read whole
+  }
+
+  @Test fun aPrefaceMaySpeakOfItsEditor() {
+    val preface = listOf(
+      Part.Title("مقدمه‌ی چاپ دوم"),
+      Part.Paragraph("طبیعی است که خامی‌های فراوان در آن بود. فرصت که پیش آمد، دست‌اندرکار پیرایش آن شدم. " + "بسیاری جاها کار از ویراستاری گذشته است و به ترجمه‌ی دوباره دست زده‌ام. به آوردن دو نمونه بسنده می‌کنم. " + "در هر دو نمونه ابتدا ترجمه‌ی قبلی می‌آید و سپس صورت اصلاح‌شده."),
+    )
+    val imprint = listOf(Part.Paragraph("چاپ اول: ۱۳۶۱. چاپ دوم: ۱۳۹۱. شمارگان: ۲۲۰۰ نسخه. حق چاپ محفوظ است. انتشارات نیلوفر، خیابان انقلاب، خیابان دانشگاه، تلفن: ۶۶۴۶۱۱۱۷."))
+    assertEquals(1, FrontMatter.end(listOf(imprint, preface), false))
   }
 
   @Test fun numberedHeadingsAreKnownWithoutLayout() {

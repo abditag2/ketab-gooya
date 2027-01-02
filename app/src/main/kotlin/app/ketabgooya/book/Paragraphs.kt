@@ -70,8 +70,9 @@ object Paragraphs {
       val block = l.subList(from, to)
       from = to
       if (right - block[0].box[2] < 0.6 * height) continue
-      // two lines, at the foot of a page: the first goes on if it is full and its sentence is not over
-      if (block.size == 2 && abs(block[0].box[0] - left(l)) < 0.6 * height && !ends(block[0].text)) block[1].start = false
+      // a few lines, or paragraphs of a line or two: one that goes to the edge of the text and whose sentence is not over goes on in the next
+      val edge = if (block.size == 2) left(l) else l.minOf { it.box[0] }
+      for (i in 1 until block.size) if (abs(block[i - 1].box[0] - edge) < 0.6 * height && !ends(block[i - 1].text)) block[i].start = false
       if (block.size < 3) continue
       val left = block.minOf { it.box[0] }
       val full = block.map { it.box[0] - left < 0.6 * height }

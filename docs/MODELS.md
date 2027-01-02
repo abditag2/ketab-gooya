@@ -1,17 +1,18 @@
 # The models
 
 Everything runs on the phone's processor with [ONNX Runtime](https://onnxruntime.ai) 1.32, except the clean-up network, which is plain Kotlin.
-`scripts/models.txt` pins each file to one revision and SHA-256. Together: about 830 MB in the Android app, most of it the new voice. `reader.onnx`, `reader_tokens.txt`, `reader_words.txt` and the `big_*` files have no public
+`scripts/models.txt` pins each file to one revision and SHA-256. Together: about 1.1 GB in the Android app, most of it the new voice. `gaps.onnx`, `reader.onnx`, `reader_tokens.txt`, `reader_words.txt` and the `big_*` files have no public
 place yet, so they are not in that list: ask the maintainer.
 
 | step | model | file | size | licence |
 |---|---|---|---:|---|
 | find text lines | PaddleOCR PP-OCRv5 mobile detector | `ocr_lines.onnx` | 4.8 MB | Apache-2.0 |
-| read a line | Ketab OCR v10, 5.6 M parameters | `ocr_reader.onnx` | 23.3 MB | Apache-2.0 |
+| read a line | Ketab OCR v11, 5.6 M parameters | `ocr_reader.onnx` | 23.3 MB | Apache-2.0 |
 | read small English | PaddleOCR PP-OCRv5 English | `ocr_english.onnx` | 7.9 MB | Apache-2.0 |
 | pair the halves of a couplet | Ketab OCR couplets | `ocr_couplets.onnx` | 7.7 MB | Apache-2.0 |
+| **put the gaps between words right** | ours, 4.1 M parameters, taught on MIZAN (CC BY 4.0) and web stories | `gaps.onnx` | 4.8 MB | ours |
 | **drop headers, numbers, notes** | **ours, 18,369 parameters** | `cleaner.bin` | 73 KB | Apache-2.0 |
-| **vowels, ezafes, doubled letters** | **ours, 134 M parameters on FaBERT** | `reader.onnx`, `reader_tokens.txt` | 147 MB | ours; **[FaBERT](https://huggingface.co/sbunlp/fabert) names no licence**: ask its authors before a release |
+| **vowels, ezafes, doubled letters** | **ours, 134 M parameters on FaBERT** | `reader.onnx`, `reader_tokens.txt` | 147 MB | ours; **[FaBERT](https://huggingface.co/sbunlp/fabert) names no licence** |
 | letters to sounds (iPhone only) | Homo-GE2PE (T5 on bytes) | `g2p_encoder/decoder.onnx` | 33.8 MB | MIT |
 | common words as they are usually said (iPhone only) | a table of 16,980 words, counted in HomoRich | `words.tsv` | 0.4 MB | CC0 |
 | rare words, looked up while reading | 177,000 words with their vowels (`WordLists.kt`; made by ketab-voice, `lists_export.py`) | `reader_words.txt` | 4.3 MB, 1 packed | **Kaamel-Dict GPL**, Wiktionary and Wikipedia names CC BY-SA, own lists |
@@ -26,9 +27,23 @@ place yet, so they are not in that list: ask the maintainer.
 letters, reversed words and lost half-spaces.
 
 - **Lines**: `x [1,3,H,W]` → probability map; its regions become boxes.
-- **Reader**: `image [n,1,48,W]` (ink 1 on 0) and `widths` → `logprobs [n,W/4,182]`, read with CTC in visual order, then put into logical order (`Bidi`).
+- **Reader**: `image [n,1,48,W]` (ink 1 on 0) and `widths` → `logprobs [n,W/4,252]`, read with CTC in visual order, then put into logical order (`Bidi`).
 - **Couplets**: 59 facts per line and 10 per pair of lines → which line is the other half of a verse.
 - `PrintedLines` finds free-standing printed lines, such as the one above footnotes, also when faint or tilted (image operations, no model).
+
+**The gaps between words (`Gaps.kt`, `gaps.onnx`).** Many older books leave hardly any room between the words. The page reader then gets every letter and loses the gaps (`درسال`, `آمدو`) or makes
+half spaces of them (`یک‌طرف‌و`), and a glued word is read aloud as nonsense. This network sees the letters of a whole paragraph and the gaps as they were read, and says what belongs after each letter: nothing,
+a half space, a space, or a lost *he* and a space (old books print `بشاه` for `به شاه`). It learned this from 1.3 million clean sentences of translated novels and web stories whose gaps were spoiled on purpose, in
+every round anew, as old prints, web pages and bad files do. On 28 pages of seven real books, typed by eye:
+
+| words wrong, % | page reader alone | with the gap network |
+|---|---|---|
+| three old prints with narrow gaps | 7.6, 13.1, 32.3 | **2.1, 1.4, 3.8** |
+| a bad photocopy | 25.6 | 15.8 |
+| an annotated edition with many notes and Latin | 17.5 | 10.7 |
+| two modern prints | 0.1, 0.7 | 2.2, 0.7 (other spellings of the same words: `به‌گمانم`, `به گمانم`) |
+
+In these pages and a whole novel, 35,000 words, it parted 420 glued words and spoiled 6 good ones (`شبدر` → `شب در`).
 
 ketab-ocr's page-layout model is not used: it is large for a phone, and ready-made layout models found only 39–60% of the lines to drop in our tests.
 
@@ -157,7 +172,8 @@ a language model whose "words" are 80 ms pieces of sound, each a list of 32 numb
 3. `pocket_flow.onnx` makes one piece after the other, each from all before it and a little noise, until it says that the clause is over.
 4. `pocket_decoder.onnx` turns the pieces into 24 kHz sound, which is brought to one loudness and saved as AAC, 64 kbit/s, about 28 MB an hour.
 
-5. `Silence.kt` cuts the silence around each phrase, and any over 0.2 s inside it. The app sets the pauses itself: 0.26 s after a comma or at a breath, 0.38 s after a sentence, 0.75 s after a paragraph.
+5. `Silence.kt` cuts the silence around each phrase, and any over 0.2 s inside it. The app sets the pauses itself: 0.26 s after a comma or at a breath, about 0.5 s after a sentence and 1 s after a paragraph. The audiobooks
+   of 1,312 narrators were measured for this: 0.5 to 0.9 s from one reading to the next, 0.63 in the middle.
 6. A phrase that takes a third longer than its letters should is made again, up to three times, and the shortest is kept: then the voice has said something that is not in the text.
 
 **Where to breathe (`Breaths.kt`, `breaths.tsv`, 153 kB).** A narrator pauses at four commas in five, and about as often again where nothing is written, mostly before

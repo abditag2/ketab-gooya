@@ -17,7 +17,7 @@ listen as soon as the first chapter is ready. No account, no cost, and no intern
 
 ## Install
 
-Download the APK from [the latest release](../../releases/latest) to an Android phone (Android 10 or newer, 64-bit ARM, about 0.9 GB) and open it.
+Download [the newest APK](../../releases/latest/download/ketab-gooya.apk) to an Android phone (Android 10 or newer, 64-bit ARM, about 1.2 GB) and open it.
 Android asks once whether to allow installing from your browser or file manager.
 
 ## What it does
@@ -90,7 +90,7 @@ The code is under the [Apache License 2.0](LICENSE), like ketab-ocr. It stands o
 | Text preparation and English dictionary: [tiny-ava](https://github.com/mallahyari/tiny-ava) (Mehdi Allahyari) | Apache-2.0 |
 | The voice: [OmniVoice](https://huggingface.co/k2-fsa/OmniVoice), taught on [Mana-TTS](https://huggingface.co/datasets/MahtaFetrat/Mana-TTS) (CC0) | **CC BY-NC 4.0: the app may not be sold while it holds this voice** |
 | The older voice, for phones with little memory and the iPhone: [pocket-tts-farsi-v2](https://huggingface.co/mehdi-hf/pocket-tts-farsi-v2) | **CC BY-NC 4.0** |
-| The reader of vowels and ezafes: ours, on [FaBERT](https://huggingface.co/sbunlp/fabert) | **none named: its authors must be asked before a release** |
+| The reader of vowels and ezafes: ours, on [FaBERT](https://huggingface.co/sbunlp/fabert) | **none named by its authors** |
 | Rare words: [Kaamel-Dict](https://huggingface.co/datasets/MahtaFetrat/KaamelDict); Wiktionary and names of the Persian Wikipedia | **GPL**; CC BY-SA |
 | [Homo-GE2PE](https://huggingface.co/MahtaFetrat/Homo-GE2PE-Persian), on the iPhone | MIT |
 | [Vazirmatn](https://github.com/rastikerdar/vazirmatn) | OFL 1.1 |

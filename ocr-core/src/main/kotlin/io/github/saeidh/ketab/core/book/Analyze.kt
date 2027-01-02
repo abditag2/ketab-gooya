@@ -84,6 +84,7 @@ object Analyze {
     val confidences: List<Float>,  // how sure the reader was of each line
     val english: Set<Int>,  // lines read by the English reader
     val regions: List<Region>,
+    val raised: List<String?> = texts.map { null },  // the lines that have numbers of notes, with these in small digits
   )
 
   /** [gray]: the page as an 8-bit Mat. */
@@ -103,10 +104,10 @@ object Analyze {
       boxes = joined
       read = read(models, gray, boxes)
     }
-    return Detections(boxes, read.texts, read.visuals, read.confidences, read.english, regions)
+    return Detections(boxes, read.texts, read.visuals, read.confidences, read.english, regions, read.raised)
   }
 
-  private class Read(val texts: List<String>, val visuals: List<String>, val confidences: List<Float>, val english: Set<Int>)
+  private class Read(val texts: List<String>, val visuals: List<String>, val confidences: List<Float>, val english: Set<Int>, val raised: List<String?>)
 
   private fun read(models: BookModels, gray: Mat, boxes: List<Box>): Read {
     val crops = boxes.map { lineCrop(gray, it) }
@@ -129,7 +130,7 @@ object Analyze {
       }
     }
     crops.forEach { it.release() }
-    return Read(texts, visuals, confidences, english)
+    return Read(texts, visuals, confidences, english, reads.mapIndexed { i, r -> r.raised.takeIf { i !in english } })
   }
 
   /** The line with a margin: 0.3 line heights left and right, 0.1 above and below; past the image's edge the margin
@@ -185,6 +186,7 @@ object Analyze {
         start = i in layout.starts,
         reader = if (i in det.english) "english" else "ketab",
         confidence = det.confidences[i].toDouble(),
+        raised = det.raised[i],
       )
     }
     val (assets, crops) = assets(name, mat, width, height, regions, det.boxes, det.texts, texty, tables)

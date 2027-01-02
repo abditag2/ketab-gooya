@@ -9,6 +9,7 @@ object FrontMatter {
     RegexOption.IGNORE_CASE,
   )
   private val SENTENCE_END = Regex("[.!؟?…:]")
+  private const val FAR_APART = 120  // letters for each word of an imprint; a preface that speaks of its editor once has more
 
   /** The first page of [pages] (each its parts) that belongs to the book proper, or null when more pages are needed to tell. */
   fun end(pages: List<List<Part>>, all: Boolean): Int? {
@@ -18,7 +19,7 @@ object FrontMatter {
 
   private fun isBook(page: List<Part>): Boolean {
     val letters = page.sumOf { it.text.length }
-    val imprint = page.filter { IMPRINT.containsMatchIn(it.text) }.sumOf { it.text.length }
+    val imprint = page.filter { IMPRINT.findAll(it.text).count() * FAR_APART >= it.text.length }.sumOf { it.text.length }
     if (imprint > letters / 5) return false
     if (page.any { it is Part.Title && TextFiles.isHeading(it.text.trim()) } && letters > 100) return true
     return letters >= 400 && page.sumOf { SENTENCE_END.findAll(it.text).count() } >= 4

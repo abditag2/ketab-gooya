@@ -9,9 +9,11 @@ import kotlin.math.tan
 object Silence {
   private const val FRAME = 240  // samples: 10 ms
   private const val QUIET = 0.012  // speech is levelled to about 0.11
-  private const val NOTHING = 0.0015  // the end of a soft `t` is this quiet; the voice's silence is about 0.0001
+  private const val NOTHING = 0.0015  // the end of a soft `t` is this quiet; the silence of the light voice is about 0.0001
   private const val BEFORE = 3  // frames kept around the speech
   private const val AFTER = 5
+  private const val SOFT_START = 12  // no sound begins or ends more softly for longer than this; the room of the large voice is as loud as a soft `t`, 0.3 s of it
+  private const val SOFT_END = 18
   private const val INSIDE = 20
 
   /** [inside]: the longest silence that is left between two sounds, in frames. */
@@ -22,15 +24,24 @@ object Silence {
       for (i in f * FRAME until end) sum += x[i] * x[i]
       sqrt(sum / (end - f * FRAME))
     }
-    val first = level.indexOfFirst { it > NOTHING }
-    if (first < 0) return x
-    val last = level.indexOfLast { it > NOTHING }
+    val heard = level.indexOfFirst { it > NOTHING }
+    if (heard < 0) return x
+    val first = maxOf(heard, level.indexOfFirst { it > QUIET } - SOFT_START)
+    val last = level.indexOfLast { it > NOTHING }.let { l -> level.indexOfLast { it > QUIET }.let { if (it < 0) l else min(l, it + SOFT_END) } }
     val keep = ArrayList<Int>()
-    var quiet = 0
-    for (f in maxOf(0, first - BEFORE)..min(level.lastIndex, last + AFTER)) {
-      quiet = if (level[f] > QUIET) 0 else quiet + 1
-      if (quiet <= inside) keep += f
+    val quiet = ArrayList<Int>()
+    fun rest() {  // a long silence is cut in its middle: the next sound may begin softly
+      val start = min(SOFT_START, inside / 2)
+      keep += if (quiet.size <= inside) quiet else quiet.take(inside - start) + quiet.takeLast(start)
+      quiet.clear()
     }
+    for (f in maxOf(0, first - BEFORE)..min(level.lastIndex, last + AFTER)) {
+      if (level[f] <= QUIET) quiet += f else {
+        rest()
+        keep += f
+      }
+    }
+    rest()
     val out = FloatArray(keep.sumOf { min(x.size, (it + 1) * FRAME) - it * FRAME })
     var at = 0
     for (f in keep) {

@@ -130,7 +130,7 @@ class Ear(file: File, threads: Int) : AutoCloseable {
   internal companion object {
     private const val SIGNS = "_ ACQSZabcdefghijklmnopqrstuvxyz"  // as the network numbers them; the first is silence
     private const val VOWELS = "Aaeiou"
-    private val TURNS = mapOf('a' to "eoA", 'e' to "aoAi", 'o' to "aeuA", 'A' to "a", 'i' to "e", 'u' to "o")  // what a vowel turns into when a word is said wrongly
+    private val TURNS = mapOf('a' to "eoA", 'e' to "aoAi", 'o' to "aeuA", 'A' to "ai", 'i' to "e", 'u' to "o")  // what a vowel turns into when a word is said wrongly
     private val ALIKE = listOf("?i" to "yi", "?i" to "i", "?e" to "e", "ia" to "i?a", "iye" to "ie", "??" to "?", "oye" to "ove")
     private val TWICE = Regex("([^AaeiouE])\\1")
     private const val SURE = 1.0  // so much better must a wrong form fit

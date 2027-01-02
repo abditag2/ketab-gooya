@@ -87,6 +87,13 @@ class CleanTextTest {
     assertTrue(talk.all { it.start })
   }
 
+  @Test fun shortQuotationsInARowKeepTheirLinesTogether() {
+    val quotes = listOf(100 to "اگر آیندگان مانند اکنونیان باشند و اگر", 240 to "توفیر داشته باشند نگرانی‌اش بی‌معنی می‌شود.", 100 to "دو، ناپدید شدن آدم‌هایی که", 250 to "نارضایتی حزب را فراهم آورده بودند رایج‌تر بود.", 100 to "پایان")
+      .mapIndexed { i, (x0, t) -> line(t, 300 + 50 * i, x0, 800, true) }
+    Paragraphs.mend(listOf(page(line("متن کتاب", 200), line("که تا لبه می‌رود.", 250), *quotes.toTypedArray())))
+    assertEquals(listOf(true, false, true, false, true), quotes.map { it.start })
+  }
+
   @Test fun twoLinesOfALetterAtTheFootOfAPage() {
     val next = line("سه چهار روزه تمام بشود", 350, 100, 800, true)
     Paragraphs.mend(listOf(page(line("متن کتاب", 200), line("که تا لبه می‌رود.", 250), line("خیال می‌کرد کارش شاید", 300, 100, 800, true), next)))
@@ -119,6 +126,16 @@ class CleanTextTest {
   @Test fun aNoteNumberBetweenTwoWordsLeavesASpace() {
     val t = heard(book(6, "او آهسته به سوی دیوار۱بلند", false, "رفت و بیرون را نگاه کرد", false)).joinToString("\n")
     assertTrue(t, "دیوار بلند رفت" in t)
+  }
+
+  @Test fun aRaisedNumberIsNeverSpoken() {  // no note on the page has this number, and a space stands before it
+    val pages = book(6, "او آهسته به سوی دیوار رفت و بیرون را نگاه کرد.", false, "صبح روز بعد همه چیز عوض شده بود", true).map { p ->
+      Page(p.name, p.width, p.height, p.lines.map { l ->
+        if ("دیوار" !in l.text) l else Line(l.box, "سپاس ۷ و آفرین(۸)بی‌شمار، در سال ۹ و در", "", l.role, l.start, raised = "سپاس ⁷ و آفرین(⁸)بی‌شمار، در سال ۹ و در")
+      }, p.order, emptyList(), emptyList(), rules = p.rules)
+    }
+    val t = heard(pages).joinToString("\n")
+    assertTrue(t, "سپاس و آفرین بی‌شمار، در سال ۹ و در" in t)
   }
 
   @Test fun aNewParagraphOnANewPageStaysNew() {

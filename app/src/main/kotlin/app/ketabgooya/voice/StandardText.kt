@@ -35,7 +35,7 @@ object StandardText {
   private val short = listOf(
     Regex("(?<!$L)ه ?\\. ?ش(?!$L)\\.?") to " هجری شمسی ", Regex("(?<!$L)ه ?\\. ?ق(?!$L)\\.?") to " هجری قمری ",
     Regex("(?<=$D) ?ه[ .]{0,4}ق(?!$L)\\.?") to " هجری قمری ", Regex("(?<=$D) ?ه[ .]{0,4}ش(?!$L)\\.?") to " هجری شمسی ",
-    Regex("(?<!$L)ق ?\\. ?م(?!$L)\\.?") to " قبل از میلاد ", Regex("(?<!$L)ص ?\\. ?(?=$D)") to " صفحه ",
+    Regex("(?<!$L)ق ?\\. ?م(?!$L)\\.?") to " قبل از میلاد ", Regex("(?<!$L)ص ?\\.? ?(?=$D)") to " صفحه‌ی ",
     Regex("(?<!$L)ج ?\\. ?(?=$D)") to " جلد ", Regex("(?<!$L)دکتر ?\\.") to " دکتر ",
   )
 
@@ -78,6 +78,7 @@ object StandardText {
   private val latin = Regex("[A-Za-z][A-Za-z']*(?:-[A-Za-z]+)*[0-9]*")
   private val minus = Regex("(?<![${LETTERS}0-9)]) *-(?=$D)")
   private val whole = Regex("$D+")
+  private val dash = Regex("(?<= |^)ـ+|ـ+(?= |$)|(?<=[اآأإءدذرزژوؤة»)0-9])ـ+")  // `بود ـ مثلا`, `بودـمثلا`: the long dash of print; after the other letters it only stretches a word
   private val stretched = Regex("([$LETTERS])\\1\\1+")  // سلاااام
   private val looseSigns = Regex("(?<![$LETTERS])[$SIGNS]+|(?<=[$SIGNS]{2})[$SIGNS]+")
   private val halves = Regex("$HALF+")
@@ -134,16 +135,22 @@ object StandardText {
     return " ${if (open) "ا" else ""}$out $figures "
   }
 
+  private const val TENS = "بیست|سی|چهل|پنجاه|شصت|هفتاد|هشتاد|نود|صد|دویست|سیصد|چهارصد|پانصد|ششصد|هفتصد|هشتصد|نهصد|هزار|میلیون"
+  private const val ONES = "یک|دو|سه|سو|چهار|پنج|شش|هفت|هشت|نه|ده|یازده|دوازده|سیزده|چهارده|پانزده|شانزده|هفده|هجده|نوزده|نیم"
+
   private val tidying = listOf(
     Regex("\\( ?ع ?\\)") to " علیه السلام ", Regex("\\( ?ص ?\\)") to " صلی الله علیه و آله ",
     Regex("^[ \\-]+(?=$L|«)") to "",  // `ـ سلام`, `- سلام` in the talk of novels
-    Regex(" -+ *|-{2,}| *-+ ") to " - ",
+    Regex(" -+ *|-{2,}| *-+ ") to "، ", Regex("(?<=[:؛«(]) ?،") to "",  // the voice has hardly met dashes
     Regex("(?<=[$LETTERS])-(?=[$LETTERS])") to HALF,  // a hyphen inside a word: علمی-تخیلی
     Regex("([«(]) +") to "$1", Regex(" +([.،؛:!؟…»)])") to "$1",
     Regex("\\.{2,}|…[.…]+") to "…", Regex("[!؟]*؟[!؟]*") to "؟", Regex("([.،؛:!])\\1+") to "$1",
     Regex("[،؛:]+(?=[.!؟…])|(?<=[.!؟…])[،؛:]+") to "", Regex("[«(][ .،؛:\\-]*[»)]") to " ",
+    Regex("(?<![$LETTERS$SIGNS$HALF])و ?،") to "و",  // «و، بر این اساس، …» is said in one go
     Regex("([.،؛:!؟…»)])(?=[$LETTERS«(])") to "$1 ", Regex("(?<=[$LETTERS$SIGNS])([«(])") to " $1",
-    Regex("(?<![$LETTERS$SIGNS$HALF])(ن?می)[ $HALF]+(?=$L)") to "$1$HALF", Regex(" {2,}") to " ",
+    Regex("(?<![$LETTERS$SIGNS$HALF])(ن?می)[ $HALF]+(?=$L)") to "$1$HALF",
+    Regex("(?<![$LETTERS$SIGNS])($TENS)(?:${HALF}و$HALF?|و$HALF)(?=(?:$TENS|$ONES)(?:م|مین)?(?![$LETTERS$SIGNS]))") to "$1 و ",  // سی‌ونه‌ساله: the reader knows numbers word by word
+    Regex(" {2,}") to " ",
   )
   private val opening = Regex("^[ .،؛:»)\\-]+(?=[^ ])")
 
@@ -163,6 +170,7 @@ object StandardText {
     s = PersianTextNormalizer.toAsciiDigits(s)
     s = wide.replace(s, " ")
     s = softHyphen.replace(s, HALF)
+    s = dash.replace(s, " - ")
     s = unseen.replace(s, "")
     s = oldYe.replace(s, "ه${HALF}ی")
     s = arabicT.replace(s, "ت")

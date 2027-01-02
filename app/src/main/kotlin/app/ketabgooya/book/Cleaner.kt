@@ -96,14 +96,16 @@ object Cleaner {
     }.toSet()
     for (l in lines) {
       if (l.role == Role.FOOTNOTE || l.role == Role.HEADER) continue
-      val text = POINTER.replace(l.text) { m ->
+      val print = l.raised?.let { s -> RAISED.replace(s) { m -> if (s.getOrNull(m.range.last + 1)?.isLetter() == true) " " else "" } } ?: l.text
+      val text = POINTER.replace(print) { m ->
         val stuck = m.groupValues[2]
-        if (m.groupValues[1].isNotEmpty() || number(stuck.ifEmpty { m.groupValues[3] }) in notes) (if (l.text.getOrNull(m.range.last + 1)?.isLetter() == true) " " else "") else m.value
+        if (m.groupValues[1].isNotEmpty() || number(stuck.ifEmpty { m.groupValues[3] }) in notes) (if (print.getOrNull(m.range.last + 1)?.isLetter() == true) " " else "") else m.value
       }
       if (text != l.text) l.check(text)
     }
   }
 
+  private val RAISED = "[⁰¹²³⁴-⁹]+".let { Regex("\\s?(\\($it\\)|\\[$it]|$it)") }
   private val TRAIL = Regex("(?<![0-9۰-۹٠-٩])[0-9۰-۹٠-٩]{1,2}$")
   private val POINTER = Regex("\\s?(\\[[0-9۰-۹٠-٩]{1,3}])|(?<=[\\p{L}»\"”])([0-9۰-۹٠-٩]{1,2})(?![0-9۰-۹٠-٩])|\\s?\\(([0-9۰-۹٠-٩]{1,2})\\)")
 

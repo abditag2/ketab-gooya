@@ -1,7 +1,7 @@
 package app.ketabgooya.voice
 
 /** Writes how a word is said into the word itself, with the marks that Persian has for it: کتابِ, بَنّا, خانه‌یِ. The voice [BigVoice] was taught to say what they say (`marks.py`).
- * What such marks leave open is written as people write it, or the voice guesses wrong: مَثَلاً and not مَثَلاَ, تَأکید and not تَاکید, بِلَخَره and not باِلاَخَره (tanvin was wrong in 29 of 100 words, now in 2). */
+ * What such marks leave open is written as people write it, or the voice guesses wrong: حَتّا and not حَتّی, مَثَلاً and not مَثَلاَ, تَأکید and not تَاکید, بِلَخَره and not باِلاَخَره (tanvin was wrong in 29 of 100 words, now in 2). */
 object Marks {
   private const val SHADDA = '\u0651'
   private const val KASRA = '\u0650'
@@ -39,7 +39,8 @@ object Marks {
       val silentHe = c == 'ه' && l.times == 0
       val printedTanvin = word.getOrNull(i + 1) == TANVIN || c == 'ا' && word.getOrNull(i - 1) == TANVIN
       if (k == last && k > 1 && c == 'ا' && l.vowel == A && !printedTanvin) return out.append(c).append(TANVIN).append(word, i + 1, word.length).toString()
-      out.append(if (!printedTanvin && word.getOrNull(i - 1) != HALF_SPACE && isStop(letters, k)) 'أ' else c)
+      val longA = c == 'ی' && l.times == 0 && l.vowel == LONG_A && (k == last || word.getOrNull(i + 1) == HALF_SPACE)  // حتی, موسی, علی‌رغم
+      out.append(if (longA) 'ا' else if (!printedTanvin && word.getOrNull(i - 1) != HALF_SPACE && isStop(letters, k)) 'أ' else c)
       if (l.times == 2) out.append(SHADDA)
       if (k == last && (l.vowel == 7 || l.vowel == 3 && !silentHe && name !in OWN_E)) {
         if (ezafe) out.append(if (silentHe) "\u200cی$KASRA" else "$KASRA")
