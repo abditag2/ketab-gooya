@@ -8,14 +8,24 @@ import kotlin.math.max
  * How rare words are said: a dictionary, Wiktionary, and names and words that somebody has read (ketab-voice, `lists_export.py`).
  * No model learns 100,000 rare words by heart, so [Reader] looks them up. It still chooses among the forms that exist, and decides the ezafe.
  *
- * A line of the file is `word TAB times TAB forms`, sorted by its bytes: how often the reader's lessons have the word, and its forms with one letter for
- * each sign, `a` for 0. The first line (`#`) has the number of all words in the lessons.
+ * A line of the file is `word TAB times TAB forms TAB seen`, sorted by its bytes: how often the reader's lessons have the word, and its forms with one letter for
+ * each sign, `a` for 0. Words with 30 lessons and more have a fourth part: the other forms that the lessons have of them, `-` if there are none.
+ * The first line (`#`) has the number of all words in the lessons.
  */
 class WordLists(file: File) {
   private val bytes = file.readBytes()
 
   /** The signs of [word] (letters only, see [letters]), better than the reader's own [signs] if the lists know better. [odds]: for each letter the logarithms of all signs. */
   fun better(word: String, signs: IntArray, odds: (letter: Int, sign: Int) -> Float): IntArray {
+    val chosen = looked(word, signs, odds)
+    val seen = find(word)?.seen?.takeIf { it.isNotEmpty() && word.length > 1 } ?: return chosen
+    // Of a word that it has read thirty times the reader may say what it has read only: never midAnd for midAnad.
+    val forms = fitted(seen, word, chosen, last = true)
+    val plain = chosen.copyOf().also { if (word.last() == 'ی' && it.last() % 8 in EZAFES && it[it.size - 2] % 8 == I) it[it.size - 2] -= I }  // the i of xubi-ye may stand before the ye
+    return if (forms.any { it.contentEquals(chosen) || it.contentEquals(plain) }) chosen else forms.maxBy { form -> form.indices.sumOf { odds(it, form[it]).toDouble() } }
+  }
+
+  private fun looked(word: String, signs: IntArray, odds: (letter: Int, sign: Int) -> Float): IntArray {
     val times = times(word)
     if (times >= WELL_KNOWN || word.length < 2 || word.startsWith("می") || word.startsWith("نمی")) return signs  // the reader knows its verbs
     val options = options(word, signs)
@@ -26,12 +36,12 @@ class WordLists(file: File) {
   }
 
   /** How often the reader's lessons have [word]. */
-  fun times(word: String) = find(word)?.first ?: 0
+  fun times(word: String) = find(word)?.times ?: 0
 
   /** Is [word] in the lessons or the lists, as it is or with an ending? */
   fun knows(word: String) = times(word) > 0 || options(word, IntArray(word.length) { 8 }).isNotEmpty()
 
-  private val total = ln((find("#")?.first ?: 1).toDouble())
+  private val total = ln((find("#")?.times ?: 1).toDouble())
 
   /** [text] with a space or half space where words have lost it (پنجاهونهم): only in a word that nobody knows, and only between words that the reader knows well. Those in [whole] stay. */
   fun apart(text: String, whole: Set<String> = emptySet()): String = text.split(' ').joinToString(" ") { written ->
@@ -104,7 +114,9 @@ class WordLists(file: File) {
   }
 
   /** The listed forms of [word] with the ending the reader gave it: its ezafe, or the vowel before an ending (ketAb-aS). */
-  private fun fitted(word: String, signs: IntArray, last: Boolean) = find(word)?.second.orEmpty().map { form ->
+  private fun fitted(word: String, signs: IntArray, last: Boolean) = fitted(find(word)?.forms.orEmpty(), word, signs, last)
+
+  private fun fitted(forms: List<IntArray>, word: String, signs: IntArray, last: Boolean) = forms.map { form ->
     val end = signs.last() % 8
     val mine = form.last()
     if (if (last) end == EZAFE || end == YE else end != 0 && mine % 8 == 0)
@@ -112,8 +124,10 @@ class WordLists(file: File) {
     form
   }
 
-  /** How often the lessons have [word], and its forms. */
-  private fun find(word: String): Pair<Int, List<IntArray>>? {
+  /** [forms]: those that the lists allow. [seen]: all that the lessons have, if the word has enough of them. */
+  private class Entry(val times: Int, val forms: List<IntArray>, val seen: List<IntArray>)
+
+  private fun find(word: String): Entry? {
     val key = "$word\t".toByteArray()
     var low = 0
     var high = bytes.size
@@ -127,8 +141,9 @@ class WordLists(file: File) {
         order < 0 -> high = start
         order > 0 -> low = end + 1
         else -> {
-          val (times, forms) = String(bytes, start + key.size, end - start - key.size).split('\t')
-          return times.toInt() to forms.split(' ').filter { it.isNotEmpty() }.map { f -> IntArray(f.length) { f[it] - 'a' } }
+          val parts = String(bytes, start + key.size, end - start - key.size).split('\t')
+          val (forms, more) = List(2) { parts.getOrElse(it + 1) { "" }.split(' ').filter { f -> f.isNotEmpty() && f != "-" }.map { f -> IntArray(f.length) { i -> f[i] - 'a' } } }
+          return Entry(parts[0].toInt(), forms, if (parts.size > 2) forms + more else emptyList())
         }
       }
     }
@@ -145,6 +160,8 @@ class WordLists(file: File) {
     private const val HALF = "\u200c"
     private const val EZAFE = 3
     private const val YE = 7
+    private val EZAFES = setOf(EZAFE, YE)
+    private const val I = 4
     private const val NEW_LINE = '\n'.code.toByte()
     private val ENDINGS = "هایشان هایمان هایتان هایش هایم هایت هایی های ها شان مان تان ترین تر اش ام ات ای ش م ت ی".split(' ')
     private val SMALL = "ات از اش ام اند ای ایم بر به بی تا تر ته در ده را رو سر سی مو می نمی نه ها های هایی هم و پا که گه ی".split(' ').toSet()  // short words that can be a part

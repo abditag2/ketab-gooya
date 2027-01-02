@@ -11,7 +11,7 @@ class WordListsTest {
   private val lists = File.createTempFile("words", ".txt").run {
     deleteOnExit()
     // sorted by bytes: دیر is left to the reader, فرخ is rare, کرم has two forms
-    writeText("#\t10000\t\nبود\t500\t\nدیر\t100\tiai\nفرخ\t0\tksi\nپنجره\t60\t\nکرم\t0\tkki lii\nکوچک\t40\t\n")
+    writeText("#\t10000\t\nبود\t500\t\nدیر\t100\tiai\nفرخ\t0\tksi\nپنجره\t60\t\nکرم\t0\tkki lii\nکوچک\t40\t\nگفت\t900\t\tnii iii\nگوشی\t300\tigie\t-\n")
     WordLists(this)
   }
 
@@ -40,6 +40,14 @@ class WordListsTest {
     assertEquals("قیچیوسه", lists.apart("قیچیوسه"))
   }
 
+  @Test fun aWellKnownWordIsSaidAsTheLessonsHaveIt() {
+    val odds = { letter: Int, sign: Int -> if (letter == 0 && sign == 13) 0f else -1f }
+    assertArrayEquals(intArrayOf(13, 8, 8), better("گفت", 13, 12, 8, odds = odds))  // gofit
+    assertArrayEquals(intArrayOf(13, 8, 11), better("گفت", 13, 12, 11, odds = odds))  // its ezafe stays
+    assertArrayEquals(intArrayOf(8, 8, 8), better("گفت", 8, 8, 8, odds = odds))
+    for (form in listOf(intArrayOf(8, 6, 8, 4), intArrayOf(8, 6, 12, 11), intArrayOf(8, 6, 12, 7), intArrayOf(8, 6, 8, 7))) assertArrayEquals(form, better("گوشی", *form, odds = odds))
+  }
+
   @Test fun unknownAndCommonWordsStay() {
     assertArrayEquals(intArrayOf(9, 9, 9), better("دیر", 9, 9, 9))
     assertArrayEquals(intArrayOf(9, 9, 9), better("قشغ", 9, 9, 9))
@@ -64,7 +72,7 @@ class WordListsTest {
   @Test fun noEzafeStandsBeforeAVerb() {
     assertEquals(listOf(10, 8, 12, 0, 8) + listOf(8, 1), settled("تغییر را", 10, 8, 12, 0, 11, 8, 1))  // taqyir-e rA
     assertEquals(listOf(12, 9, 12, 8, 4, 13, 6, 8), settled("سیاسی بود", 12, 9, 12, 12, 11, 13, 6, 8).let { it.take(3) + it.drop(3) })  // siyAsiy-e bud
-    assertEquals(listOf(12, 9, 8, 12, 4, 10, 8, 8), settled("کتاب می\u200cکرد", 12, 9, 11, 12, 4, 10, 8, 8))
+    assertEquals(listOf(11, 8, 1, 8, 12, 4, 10, 8, 8), settled("کتاب می\u200cکرد", 11, 8, 1, 11, 12, 4, 10, 8, 8))
     for ((t, s) in listOf("مرد میان" to intArrayOf(10, 8, 11, 12, 9, 0, 8), "مرد بزرگ" to intArrayOf(10, 8, 11, 13, 13, 8, 8), "مرد، را" to intArrayOf(10, 8, 11, 8, 1), "خانه\u200cی که" to intArrayOf(9, 0, 8, 3, 11, 8, 3)))
       assertEquals(t, s.toList(), settled(t, *s))
   }
