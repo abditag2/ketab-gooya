@@ -1,9 +1,11 @@
 package app.ketabgooya
 
+import app.ketabgooya.voice.BigVoice
 import app.ketabgooya.voice.BytePieces
 import app.ketabgooya.voice.Marks
 import app.ketabgooya.voice.Reader
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
 import java.io.File
@@ -34,6 +36,11 @@ class BigVoiceTest {
     assertEquals("آشنایی", Marks.write("آشنایی", listOf(9, 8, 9, 0, 8, 4)))
     assertEquals("خُوک\u200cها", Marks.write("خوک\u200cها", listOf(8, 6, 8, 8, 1)))
     assertEquals("خوب", Marks.write("خوب", listOf(8, 6, 8)))
+  }
+
+  @Test fun anEnglishSentenceIsToldAsEnglish() {
+    assertTrue("<|lang_start|>en<|lang_end|>" in BigVoice.head("It was a bright cold day in April, and the clocks were striking 13."))
+    for (persian in listOf("کِتابِ The Great Gatsby را خواند.", "صَفحه‌یِ ۱۲", "…")) assertTrue(persian, "<|lang_start|>fa<|lang_end|>" in BigVoice.head(persian))
   }
 
   @Test fun aSentenceIsMarked() {

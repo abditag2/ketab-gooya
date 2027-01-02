@@ -31,7 +31,7 @@ class BigVoice(dir: File, override val front: FrontEnd, threads: Int) : Narrator
   override fun speak(text: String, before: String, after: String): FloatArray {
     val marked = front.marked(text, before, after)
     val take = say(marked) ?: return FloatArray(0)
-    return finished(if (ear == null) take else checked(take, marked, ear, Ear.words(front.clauses(text, before, after, together = true))))
+    return finished(if (ear == null || marked.any(::latin)) take else checked(take, marked, ear, Ear.words(front.clauses(text, before, after, together = true))))  // it knows Persian only
   }
 
   override fun word(written: String, signs: List<Int>) = synchronized(alone) { (if (closed) null else say(Marks.write(written, signs)))?.let(::finished) ?: FloatArray(0) }
@@ -58,7 +58,7 @@ class BigVoice(dir: File, override val front: FrontEnd, threads: Int) : Narrator
 
   /** [take], with every word that the [ear] finds wrong said again between what stands around it. */
   private fun checked(take: Take, marked: String, ear: Ear, words: List<String>): Take =
-    if (words.isEmpty()) take else Ear.mended(take, ear.hear(take.speech, words), words, marked.split(' '), EMPTY, { x, text -> x.also { fill(it, HEAD, text, room, AGAIN) } }, ::speech, ear::hear)
+    if (words.isEmpty()) take else Ear.mended(take, ear.hear(take.speech, words), words, marked.split(' '), EMPTY, { x, text -> x.also { fill(it, head(text), text, room, AGAIN) } }, ::speech, ear::hear)
 
   private fun take(sounds: List<IntArray>) = Take(sounds, speech(sounds, 0, sounds[0].size))
 
@@ -80,7 +80,7 @@ class BigVoice(dir: File, override val front: FrontEnd, threads: Int) : Narrator
   /** The sounds of [text]. [after]: they go on from the whole of [lead]. */
   private fun sounds(text: String, after: Boolean = false): List<IntArray> {
     val x = List(LAYERS) { IntArray(frames(text)) { EMPTY } }
-    if (after) fill(x, "<|denoise|>$HEAD", "${lead.text} $text", lead.sound, ROUNDS) else fill(x, HEAD, text, room, ROUNDS)
+    if (after) "${lead.text} $text".let { fill(x, "<|denoise|>${head(it)}", it, lead.sound, ROUNDS) } else fill(x, head(text), text, room, ROUNDS)
     return x
   }
 
@@ -127,12 +127,16 @@ class BigVoice(dir: File, override val front: FrontEnd, threads: Int) : Narrator
     private const val ALONE = 2  // of them
     private val HERS = 130.0..250.0  // Hz
     private const val PAUSE = 45  // hundredths of a second: at a comma it may be silent this long; 97 of 100 commas of a narrator are shorter
-    private const val HEAD = "<|lang_start|>fa<|lang_end|><|instruct_start|>None<|instruct_end|>"
 
     private fun share(round: Int, rounds: Int) = (round.toDouble() / rounds).let { 0.1 * it / (1 - 0.9 * it) }
 
     /** How long the speech will be, in frames; short texts get a little more. */
     fun frames(text: String): Int = (weight(text) / PACE).let { if (it >= 50) it else 50 * cbrt(it / 50) }.toInt().coerceAtLeast(1)
+
+    /** What the voice reads before [text]. Told that an English sentence is Persian, it says one word in twelve wrong; told that it is English, one in sixty. */
+    fun head(text: String) = "<|lang_start|>${if (text.any(::latin) && text.none { it in '\u0600'..'\u06FF' && it.isLetter() }) "en" else "fa"}<|lang_end|><|instruct_start|>None<|instruct_end|>"
+
+    private fun latin(c: Char) = c in 'a'..'z' || c in 'A'..'Z'
 
     fun weight(text: String): Double = text.sumOf { c ->
       when {

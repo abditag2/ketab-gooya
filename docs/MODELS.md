@@ -161,6 +161,8 @@ to say exactly the vowels and ezafes that the reader found. The website and the 
    sentence in view on each side. At most twice; the take with the least wrong stays. A foreign word or a name that the reader got wrong is *not* caught: the checker only knows what the voice was told.
    It also hears where the voice stops in the middle of what belongs together (سیب ‖ زمینی): a fifth of a second or more after a word where fewer than one person in ten would pause (`breath.onnx`). That happens 5 to 10 times in
    1,000 words. Then only the joint is said again, the last sounds of the one word and the first of the next, in the time that they need; 95 of 100 such pauses go away.
+6. Latin words stay in Latin letters. A sentence of nothing else is told as English: of 411 words in ten English sentences, each said three times, a recogniser (Whisper small) got 7 wrong, told as Persian 35.
+   The checker knows Persian sounds only and leaves a sentence with Latin words alone.
 
 Of 1,000 words of four novels, given the right vowels, the voice says 5.9 wrongly, with the checker 2.4; two people reading a magazine aloud: 4.9 (counted when this network and a second one both hear it, three takes; as this one also chooses, the 2.4 may be up to 1 too low).
 A real listener (Gemini 4 Helium) hears it too: 17 faulty words of 638 instead of 23. A book takes 43 % longer with it. On the phone it works only where there are 6 GB of memory or more (`Maker.kt`): with it the app takes 1.5 GB at work and 1.8 GB at most, without it 1.2.
